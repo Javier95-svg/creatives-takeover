@@ -1,4 +1,11 @@
-export const SERVICE_CATEGORIES = ["sales", "marketing", "ops", "tech_support"] as const;
+export const SERVICE_CATEGORIES = [
+  "sales",
+  "marketing",
+  "website_design",
+  "app_design",
+  "ops",
+  "tech_support",
+] as const;
 
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
 export type ServicePitchDeckType = "pdf" | "pptx";
@@ -7,7 +14,10 @@ export type ServiceBookingProvider = "calendly" | "koalendar" | "other" | "manua
 export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
   sales: "Sales",
   marketing: "Marketing",
-  ops: "Ops",
+  website_design: "Website Design",
+  app_design: "App Design",
+  // Stored key stays "ops"; the label names what these partners actually do.
+  ops: "Ops & Automation",
   tech_support: "Tech Support",
 };
 
