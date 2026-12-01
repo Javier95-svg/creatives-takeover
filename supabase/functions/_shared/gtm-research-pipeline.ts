@@ -248,17 +248,20 @@ const LIST_PAGE = /\b(top|best|list|lists|directory|members|network|association|
 const QUERIES_PER_BATCH = 4;
 
 async function exclusions(db: SupabaseClient, run: ResearchRun): Promise<string[]> {
-  const [{ data: suppressed }, { data: existing }] = await Promise.all([
+  const [{ data: suppressed }, { data: existing }, { data: contacted }] = await Promise.all([
     db.from("gtm_suppressions").select("domain").is("email", null),
     run.project_id
       ? db.from("gtm_prospect_companies").select("domain").eq("user_id", run.user_id).eq("project_id", run.project_id)
       : db.from("gtm_prospect_companies").select("domain").eq("user_id", run.user_id).is("project_id", null),
+    // The founder's already-contacted list (an Instantly or CRM export): never proposed again.
+    db.from("gtm_contacted").select("value").eq("user_id", run.user_id).eq("kind", "domain").limit(20_000),
   ]);
   return [
     normalizeDomain(String(run.counts.ownDomain ?? run.input.websiteUrl ?? "")) ?? "",
     ...run.competitors.map((competitor) => competitor.domain),
     ...(suppressed ?? []).map((row) => row.domain as string),
     ...(existing ?? []).map((row) => row.domain as string),
+    ...(contacted ?? []).map((row) => row.value as string),
   ].filter(Boolean);
 }
 

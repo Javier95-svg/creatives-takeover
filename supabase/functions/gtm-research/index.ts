@@ -158,10 +158,14 @@ async function findContactFor(db: SupabaseClient, userId: string, prospect: Pros
       if (!response.ok) throw new Error(`contact provider ${response.status}`);
       return response.json();
     };
+    // Opted out, or already on the founder's own already-contacted list.
     const suppressedOf = async (emails: string[]) => {
       if (!emails.length) return new Set<string>();
-      const { data } = await db.from("gtm_suppressions").select("email").not("email", "is", null).in("email", emails);
-      return new Set((data ?? []).map((row) => String(row.email).toLowerCase()));
+      const [{ data }, { data: contacted }] = await Promise.all([
+        db.from("gtm_suppressions").select("email").not("email", "is", null).in("email", emails),
+        db.from("gtm_contacted").select("value").eq("user_id", userId).eq("kind", "email").in("value", emails),
+      ]);
+      return new Set([...(data ?? []).map((row) => String(row.email).toLowerCase()), ...(contacted ?? []).map((row) => String(row.value).toLowerCase())]);
     };
     const verify = async (email: string) => emailStatusFromVerifier(await lookup(`email-verifier?email=${encodeURIComponent(email)}`));
     const mainDomain = registrableDomain(prospect.domain);

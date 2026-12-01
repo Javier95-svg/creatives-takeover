@@ -7,7 +7,7 @@ type Row = Record<string, any>;
 export class ResearchDb {
   tables: Record<string, Row[]> = {
     gtm_research_runs: [], gtm_research_steps: [], gtm_prospect_companies: [], gtm_outreach_drafts: [],
-    gtm_domain_cache: [], gtm_suppressions: [], provider_spend_ledger: [], community_notifications: [],
+    gtm_domain_cache: [], gtm_suppressions: [], provider_spend_ledger: [], community_notifications: [], gtm_contacted: [],
   };
   rpcCalls: Array<{ name: string; args: Row }> = [];
   private seq = 0;

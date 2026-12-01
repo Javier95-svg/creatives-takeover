@@ -333,6 +333,53 @@ export function registrableDomain(domain: string): string {
   return labels.slice(-keep).join('.');
 }
 
+// ---- The founder's already-contacted list (Phase 4, 2026-11-30 audit) -------------------------
+
+// Webmail: an address there says nothing about which organisation was contacted.
+const FREE_MAIL = new Set([
+  'gmail.com', 'googlemail.com', 'yahoo.com', 'yahoo.co.uk', 'yahoo.es', 'hotmail.com', 'hotmail.co.uk', 'hotmail.es', 'outlook.com', 'outlook.es', 'live.com',
+  'msn.com', 'icloud.com', 'me.com', 'mac.com', 'aol.com', 'proton.me', 'protonmail.com', 'gmx.de', 'gmx.net', 'gmx.com', 'web.de', 't-online.de',
+  'yandex.com', 'yandex.ru', 'mail.com', 'zoho.com', 'qq.com', '163.com', 'libero.it', 'orange.fr', 'free.fr', 'laposte.net', 'hey.com', 'fastmail.com',
+]);
+
+export interface ContactedEntry { kind: 'domain' | 'email'; value: string }
+
+/**
+ * Domains and addresses from any CSV or text export (Instantly, a CRM, a
+ * spreadsheet): every email address, plus the organisation's main domain for
+ * work addresses, plus cells that are a website. Social networks and
+ * platforms are never listed as organisations.
+ */
+export function parseContactedList(text: string, limit = 20_000): ContactedEntry[] {
+  const seen = new Set<string>();
+  const entries: ContactedEntry[] = [];
+  const add = (entry: ContactedEntry) => {
+    const key = `${entry.kind}:${entry.value}`;
+    if (seen.has(key) || entries.length >= limit) return;
+    seen.add(key);
+    entries.push(entry);
+  };
+  const addDomain = (host: string | null) => {
+    if (!host || FREE_MAIL.has(host)) return;
+    const main = registrableDomain(host);
+    if (FREE_MAIL.has(main) || isExcludedDomain(main)) return;
+    add({ kind: 'domain', value: main });
+  };
+  for (const match of text.matchAll(/[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi)) {
+    const email = match[0].toLowerCase().replace(/^[._%+-]+/, '');
+    if (email.length > 254) continue;
+    add({ kind: 'email', value: email });
+    addDomain(normalizeDomain(email.split('@')[1]));
+  }
+  for (const cell of text.split(/[\n\r,;\t"]+/)) {
+    const value = cell.trim();
+    if (!value || value.includes('@') || /\s/.test(value)) continue;
+    if (!/^(https?:\/\/)?(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(\/\S*)?$/i.test(value)) continue;
+    addDomain(normalizeDomain(value));
+  }
+  return entries;
+}
+
 export function isExcludedDomain(domain: string, alsoExclude: readonly string[] = []): boolean {
   const matches = (blocked: string) => domain === blocked || domain.endsWith(`.${blocked}`);
   return NOT_A_PROSPECT.some(matches) || alsoExclude.some((blocked) => blocked && matches(blocked));

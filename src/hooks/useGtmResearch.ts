@@ -7,7 +7,7 @@ import type {
   BusinessProfile, BuyingSignal, Competitor, ContactDetails, ContactRoute, CriterionVerdict, DraftStatus, FitTier, ResearchRunKind, ResearchRunStatus,
   ResearchStepKey, ResearchStepStatus, Segment, SitePerson,
 } from '@/lib/gtmResearch';
-import { cleanStoredContacts, EMPTY_CONTACT_DETAILS } from '@/lib/gtmResearch';
+import { cleanStoredContacts, EMPTY_CONTACT_DETAILS, isExcludedDomain, parseContactedList } from '@/lib/gtmResearch';
 
 export interface ResearchRunRow {
   id: string;
@@ -357,6 +357,46 @@ export function useGtmResearch(projectId: string | null) {
     return { found: Boolean(data.contact), message: typeof data.message === 'string' ? data.message : null };
   }), [act, loadDetails, run]);
 
+  /**
+   * The founder's already-contacted list (2026-11-30 audit: leads that were
+   * already in a live campaign). `available` is false until the table exists,
+   * so the upload stays hidden rather than failing.
+   */
+  const [contactedList, setContactedList] = useState<{ available: boolean; count: number }>({ available: false, count: 0 });
+  const loadContacted = useCallback(async () => {
+    if (!userId) return;
+    const { count, error } = await db.from('gtm_contacted').select('id', { count: 'exact', head: true }).eq('user_id', userId);
+    setContactedList({ available: !error, count: count ?? 0 });
+  }, [userId]);
+  useEffect(() => { void loadContacted(); }, [loadContacted]);
+
+  /** Adds every domain and address in an export to the list, and marks matching leads as contacted. */
+  const importContacted = useCallback(async (text: string) => {
+    if (!userId) throw new Error('Sign in first');
+    const entries = parseContactedList(text);
+    if (!entries.length) return { domains: 0, emails: 0, marked: 0 };
+    for (let index = 0; index < entries.length; index += 500) {
+      const { error } = await db.from('gtm_contacted').upsert(entries.slice(index, index + 500).map((entry) => ({ ...entry, user_id: userId })),
+        { onConflict: 'user_id,kind,value', ignoreDuplicates: true });
+      if (error) throw error;
+    }
+    const domains = entries.filter((entry) => entry.kind === 'domain').map((entry) => entry.value);
+    const emails = new Set(entries.filter((entry) => entry.kind === 'email').map((entry) => entry.value));
+    const matches = prospects.filter((prospect) => prospect.status !== 'contacted' && prospect.status !== 'dismissed'
+      && (isExcludedDomain(prospect.domain, domains) || (prospect.contact?.email && emails.has(prospect.contact.email.toLowerCase()))));
+    for (const prospect of matches) await updateProspect(prospect.id, { status: 'contacted' });
+    await loadContacted();
+    captureEvent('gtm_contacted_imported', { domains: domains.length, emails: emails.size, marked: matches.length });
+    return { domains: domains.length, emails: emails.size, marked: matches.length };
+  }, [loadContacted, prospects, updateProspect, userId]);
+
+  const clearContacted = useCallback(async () => {
+    if (!userId) return;
+    const { error } = await db.from('gtm_contacted').delete().eq('user_id', userId);
+    if (error) throw error;
+    await loadContacted();
+  }, [loadContacted, userId]);
+
   /** Named people for up to 10 strong and good fits without one. 1 credit each, only when found. */
   const findContacts = useCallback(() => act(async () => {
     if (!rootId) return { found: 0, charged: 0, checked: 0 };
@@ -367,7 +407,7 @@ export function useGtmResearch(projectId: string | null) {
   }), [act, loadDetails, rootId, run]);
 
   return {
-    findContacts, contactPlan,
+    findContacts, contactPlan, contactedList, importContacted, clearContacted,
     run, root, searches, steps, prospects, loading, busy,
     analyze, retry, edit, start, cancel, followUp, branch, setAutoRefresh, selectSearch, startOver, refresh,
     updateProspect, updateDraft, ensureContact, markSent, markReplied, findContact,

@@ -1,5 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Download, Lock, Mail, Phone, Search } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { Download, Lock, Mail, Phone, Search, Upload } from 'lucide-react';
+import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -43,7 +44,52 @@ function ContactCell({ prospect }: { prospect: ProspectRow }) {
   );
 }
 
-export function ProspectsTable({ prospects, onOpen }: { prospects: readonly ProspectRow[]; onOpen: (prospect: ProspectRow) => void }) {
+/** The founder's already-contacted list: hidden until the server has it. */
+export interface ContactedListControls {
+  available: boolean;
+  count: number;
+  onImport: (text: string) => Promise<{ domains: number; emails: number; marked: number }>;
+  onClear: () => Promise<void>;
+}
+
+/** Upload an export of people and companies already contacted, so research never proposes them again. */
+function ContactedListButton({ list }: { list: ContactedListControls }) {
+  const input = useRef<HTMLInputElement>(null);
+  const [working, setWorking] = useState(false);
+  if (!list.available) return null;
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5_000_000) { toast.error('That file is over 5 MB. Export only the email and website columns.'); return; }
+    setWorking(true);
+    try {
+      const result = await list.onImport(await file.text());
+      toast.success(result.domains || result.emails
+        ? `Added ${result.domains} ${result.domains === 1 ? 'organisation' : 'organisations'} and ${result.emails} ${result.emails === 1 ? 'address' : 'addresses'}. Research won't propose them again${result.marked ? `, and ${result.marked} ${result.marked === 1 ? 'lead is' : 'leads are'} now marked contacted` : ''}.`
+        : 'No email addresses or websites found in that file.');
+    } catch {
+      toast.error('Could not add that list. Nothing was changed.');
+    } finally {
+      setWorking(false);
+      if (input.current) input.current.value = '';
+    }
+  };
+  const clear = async () => {
+    if (!window.confirm(`Remove all ${list.count} entries from your already-contacted list?`)) return;
+    try { await list.onClear(); toast.success('Your already-contacted list is empty.'); } catch { toast.error('Could not clear the list.'); }
+  };
+  return (
+    <>
+      <input ref={input} type="file" accept=".csv,.txt,text/csv,text/plain" className="hidden" onChange={(event) => void upload(event.target.files?.[0])} />
+      <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" disabled={working} title="Upload a CSV of people and companies you have already contacted (for example an Instantly or CRM export). Research won't propose them again."
+        onClick={() => input.current?.click()}>
+        <Upload className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Already contacted{list.count ? ` (${list.count.toLocaleString()})` : ''}
+      </Button>
+      {list.count ? <Button type="button" variant="ghost" size="sm" className="w-full sm:w-auto" onClick={() => void clear()}>Clear list</Button> : null}
+    </>
+  );
+}
+
+export function ProspectsTable({ prospects, onOpen, contactedList }: { prospects: readonly ProspectRow[]; onOpen: (prospect: ProspectRow) => void; contactedList?: ContactedListControls }) {
   const [query, setQuery] = useState('');
   const [tier, setTier] = useState<'all' | 'A' | 'B' | 'C'>('all');
   const [status, setStatus] = useState<'active' | ProspectRow['status'] | 'all'>('active');
@@ -108,6 +154,7 @@ export function ProspectsTable({ prospects, onOpen }: { prospects: readonly Pros
           </SelectContent>
         </Select>
         <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={exportCsv} disabled={!visible.length}><Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Export CSV</Button>
+        {contactedList ? <ContactedListButton list={contactedList} /> : null}
         </div>
       </div>
 

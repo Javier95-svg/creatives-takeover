@@ -10,7 +10,7 @@ import {
   cleanStoredContacts, isContactPageUrl, isNonSalesInbox, isUsableRoute, phoneForExport, whyItFitsText,
   isPartOfLargerInstitution, parseEmailFinder, parseSitePeople, pickSitePeople, teamPageLinks,
   defaultExcludedKinds, excludedByKind, locationParts, prospectScore, sameOrganisation,
-  draftProblems, finishDraft, greetingFor, registerFor, signatureFor,
+  draftProblems, finishDraft, greetingFor, registerFor, signatureFor, parseContactedList,
 } from '../src/lib/gtmResearch.ts';
 import { toE164 } from '../src/lib/phoneNumbers.ts';
 import { extractLinks, parseRobots, parseRobotsDisallow, pickInternalPages, robotsAllows } from '../supabase/functions/_shared/site-crawler.ts';
@@ -323,6 +323,37 @@ test('a draft that cannot be sent as written is rejected', () => {
   assert.deepEqual(draftProblems({ subject: 'Hi', body: 'Hi there, see https://a.com and https://b.com' }), ['more than one link']);
   assert.deepEqual(draftProblems({ subject: 'Hi', body: Array.from({ length: 140 }, () => 'word').join(' ') }), ['too long']);
   assert.deepEqual(draftProblems({ subject: 'Fewer no-shows', body: 'Hi Amy, short and clear. Worth a 15-minute call?' }), []);
+});
+
+// ---- Phase 4: the founder's already-contacted list ----------------------------------------------
+
+test('an Instantly or CRM export becomes domains and addresses research never proposes again', () => {
+  const csv = [
+    'Email,First Name,Company,Website,LinkedIn',
+    'davekwok@yorku.ca,Dave,YSpace,https://yspace.yorku.ca,https://www.linkedin.com/in/dave',
+    'someone@gmail.com,Sam,Freelance,,',
+    '"ana@uic.edu","Ana","UIC","www.uic.edu/innovation",""',
+    'DAVEKWOK@yorku.ca,Dave,YSpace,yorku.ca,',
+  ].join('\n');
+  const entries = parseContactedList(csv);
+  const domains = entries.filter((entry) => entry.kind === 'domain').map((entry) => entry.value).sort();
+  const emails = entries.filter((entry) => entry.kind === 'email').map((entry) => entry.value).sort();
+  assert.deepEqual(emails, ['ana@uic.edu', 'davekwok@yorku.ca', 'someone@gmail.com']);
+  assert.deepEqual(domains, ['uic.edu', 'yorku.ca'], 'main domains only; webmail and LinkedIn are never organisations');
+  assert.ok(isExcludedDomain('yspace.yorku.ca', domains), 'every program at an institution already contacted is left out');
+  assert.ok(isExcludedDomain('otm.uic.edu', domains));
+  assert.equal(isExcludedDomain('utrechtinc.nl', domains), false);
+  assert.deepEqual(parseContactedList('no emails or websites here, just 3.14 and e.g. notes'), []);
+});
+
+test('the already-contacted list is private to each founder and capped', () => {
+  const sql = readFileSync(new URL('../supabase/migrations/20261201020000_gtm_contacted_list.sql', import.meta.url), 'utf8');
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/);
+  assert.match(sql, /FOR SELECT TO authenticated USING \(user_id = auth\.uid\(\)\)/);
+  assert.match(sql, /FOR INSERT TO authenticated WITH CHECK \(user_id = auth\.uid\(\)\)/);
+  assert.match(sql, /REVOKE ALL ON public\.gtm_contacted FROM anon, authenticated;/);
+  assert.match(sql, /REFERENCES auth\.users\(id\) ON DELETE CASCADE/, 'removed with the account');
+  assert.match(sql, />= 20000/);
 });
 
 test('audit: "Why it fits" exports every confirmed reason with its proof, not "+2 more"', () => {

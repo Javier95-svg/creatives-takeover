@@ -492,7 +492,8 @@ export default function FindCustomers({ projectId, plan, onUpdatePlan, defaultWe
       {working
         ? <ResearchTimeline run={run} steps={research.steps} phase="research" onStop={() => void research.cancel().catch(onError)} stopping={research.busy} />
         : <ResultsHeader research={research} onNewSearch={research.startOver} onError={onError} />}
-      {research.prospects.length ? <ProspectsTable prospects={research.prospects} onOpen={(prospect) => setOpenId(prospect.id)} /> : null}
+      {research.prospects.length ? <ProspectsTable prospects={research.prospects} onOpen={(prospect) => setOpenId(prospect.id)}
+        contactedList={{ ...research.contactedList, onImport: research.importContacted, onClear: research.clearContacted }} /> : null}
       <ProspectSheet
         prospect={open}
         onClose={() => setOpenId(null)}
