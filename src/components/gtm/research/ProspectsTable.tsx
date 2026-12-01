@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { captureEvent } from '@/lib/analytics';
-import { personalizeDraft, prospectsToCsv, whyItFitsText } from '@/lib/gtmResearch';
+import { exportLeadFrom, prospectsToCsv, readyToSendCsv } from '@/lib/gtmResearch';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { ProspectRow } from '@/hooks/useGtmResearch';
 import { cn } from '@/lib/utils';
 import { availableText, FitBadge, TIER_TEXT } from './ProspectSheet';
@@ -103,26 +104,18 @@ export function ProspectsTable({ prospects, onOpen, contactedList }: { prospects
   }), [prospects, query, tier, status, showPossible]);
   const possibleCount = prospects.filter((prospect) => prospect.fit_tier === 'C' && prospect.status !== 'dismissed').length;
 
-  const exportCsv = () => {
-    const csv = prospectsToCsv(visible.map((prospect) => ({
-      name: prospect.name, domain: prospect.domain, fitTier: prospect.fit_tier, fitScore: prospect.fit_score, location: prospect.location,
-      sizeBand: prospect.size_band, status: STATUS_TEXT[prospect.status], whyItFits: whyItFitsText(prospect.criteria),
-      contactName: prospect.contact?.full_name ?? (prospect.people[0] ? `${prospect.people[0].firstName} ${prospect.people[0].lastName}` : null),
-      contactTitle: prospect.contact ? prospect.contact.role : prospect.people[0]?.title ?? null,
-      contactEmail: prospect.contact?.email ?? null, emailStatus: prospect.contact?.email_status ?? null,
-      publishedEmail: prospect.contact_details?.emails[0]?.value ?? null,
-      phone: prospect.contact_details?.phones[0]?.value ?? null,
-      contactPage: prospect.contact_routes[0]?.value ?? null,
-      draftSubject: (prospect.draft?.chosen_variant === 'b' ? prospect.draft.variant_b_subject : prospect.draft?.subject) ?? '',
-      // Never exported as "Hi {{first_name}},": the person's name, or a greeting that needs none.
-      draftBody: prospect.draft ? personalizeDraft((prospect.draft.chosen_variant === 'b' ? prospect.draft.variant_b_body : prospect.draft.body) ?? '',
-        prospect.contact?.first_name ?? prospect.contact?.full_name.split(' ')[0] ?? prospect.people[0]?.firstName ?? null, prospect.draft.language) : '',
-    })));
+  const leads = useMemo(() => visible.map((prospect) => exportLeadFrom(prospect, STATUS_TEXT[prospect.status])), [visible]);
+  const readyCount = leads.filter((lead) => lead.contactStatus === 'ready').length;
+  const download = (csv: string, filename: string) => {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
-    link.href = url; link.download = 'customer-research.csv'; link.click();
+    link.href = url; link.download = filename; link.click();
     URL.revokeObjectURL(url);
-    captureEvent('gtm_prospects_exported', { count: visible.length });
+  };
+  // Every organisation, or only named people with a deliverable email (Instantly and Clay columns).
+  const exportCsv = (kind: 'companies' | 'ready') => {
+    download(kind === 'ready' ? readyToSendCsv(leads) : prospectsToCsv(leads), kind === 'ready' ? 'ready-to-send.csv' : 'customer-research.csv');
+    captureEvent('gtm_prospects_exported', { count: kind === 'ready' ? readyCount : leads.length, kind, ready: readyCount });
   };
 
   return (
@@ -153,7 +146,21 @@ export function ProspectsTable({ prospects, onOpen, contactedList }: { prospects
             <SelectItem value="all">All</SelectItem>
           </SelectContent>
         </Select>
-        <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" onClick={exportCsv} disabled={!visible.length}><Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Export CSV</Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="outline" size="sm" className="w-full sm:w-auto" disabled={!visible.length}><Download className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Export CSV</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-72">
+            <DropdownMenuItem onSelect={() => exportCsv('companies')} className="flex-col items-start gap-0.5">
+              <span className="font-medium">All companies ({leads.length})</span>
+              <span className="text-xs text-muted-foreground">One row each, with whoever is named so far</span>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => exportCsv('ready')} disabled={!readyCount} className="flex-col items-start gap-0.5">
+              <span className="font-medium">Ready to send ({readyCount})</span>
+              <span className="text-xs text-muted-foreground">{readyCount ? 'Named people with a deliverable email, for Instantly or Clay' : 'Use "Find the right person" to get named contacts first'}</span>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
         {contactedList ? <ContactedListButton list={contactedList} /> : null}
         </div>
       </div>

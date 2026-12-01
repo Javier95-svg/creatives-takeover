@@ -11,6 +11,7 @@ import {
   isPartOfLargerInstitution, parseEmailFinder, parseSitePeople, pickSitePeople, teamPageLinks,
   defaultExcludedKinds, excludedByKind, locationParts, prospectScore, sameOrganisation,
   draftProblems, finishDraft, greetingFor, registerFor, signatureFor, parseContactedList,
+  exportLeadFrom, readyToSendCsv, type ExportSource,
 } from '../src/lib/gtmResearch.ts';
 import { toE164 } from '../src/lib/phoneNumbers.ts';
 import { extractLinks, parseRobots, parseRobotsDisallow, pickInternalPages, robotsAllows } from '../supabase/functions/_shared/site-crawler.ts';
@@ -145,14 +146,39 @@ test('drafts are written in the prospect\'s language and exports cannot run spre
   assert.equal(languageForLocation('Lyon, France'), 'fr');
   assert.equal(languageForLocation('Leeds, United Kingdom'), 'en');
   assert.equal(languageForLocation(null), 'en');
-  const csv = prospectsToCsv([{ name: '=HYPERLINK("x")', domain: 'a.com', fitTier: 'A', fitScore: 90, location: 'Leeds', sizeBand: null, status: 'New',
-    whyItFits: 'Independent, UK', contactName: null, contactTitle: null, contactEmail: null, emailStatus: null, publishedEmail: 'info@a.com',
-    phone: '+442079115000', contactPage: 'https://a.com/contact', draftSubject: 'Hi', draftBody: 'Line one\nline two' }]);
-  assert.match(csv, /^Company,Website,Fit tier/);
+  const source = (extra: Partial<ExportSource> = {}): ExportSource => ({
+    name: '=HYPERLINK("x")', domain: 'a.com', fit_tier: 'A', fit_score: 90, criteria: [], location: 'Leeds, United Kingdom',
+    contact: null, contact_details: { emails: [{ value: 'info@a.com', sourceUrl: 's' }], phones: [{ value: '+442079115000', sourceUrl: 's' }] },
+    contact_routes: [{ kind: 'contact_page', value: 'https://a.com/contact', sourceUrl: 's' }],
+    draft: { subject: 'Hi', body: 'Hi {{first_name}},\nLine one\nline two', variant_b_subject: null, variant_b_body: null, chosen_variant: 'a', language: 'en' }, ...extra,
+  });
+  const csv = prospectsToCsv([exportLeadFrom(source(), 'New')]);
+  assert.match(csv, /^Company,Website,Parent domain,Kind,City,Region,Country,Fit tier/);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
-  assert.match(csv, /"Line one\nline two"/);
+  assert.match(csv, /"Hi there,\nLine one\nline two"/, 'no merge tag reaches the export');
   assert.match(csv, /,\+442079115000,/, 'a phone number is written without the spreadsheet escape');
   assert.doesNotMatch(csv, /'\+44/);
+  assert.match(csv, /,Leeds,,GB,/, 'city and country in their own columns');
+  assert.match(csv, /,Needs contact,/);
+});
+
+// ---- Phase 5: exports -------------------------------------------------------------------------
+
+test('ready to send: only named people with a deliverable email, in Instantly and Clay columns', () => {
+  const base: ExportSource = { name: 'UtrechtInc', domain: 'utrechtinc.nl', fit_tier: 'A', fit_score: 88, criteria: [verdict('c1', 'met', 'incubator for startups')],
+    location: 'Utrecht, Netherlands', program_url: null, contact: null, contact_details: { emails: [{ value: 'info@utrechtinc.nl', sourceUrl: 's' }], phones: [] }, contact_routes: [],
+    draft: { subject: 'Cohort reports', body: 'Beste {{first_name}},\n\nKort bericht.', variant_b_subject: null, variant_b_body: null, chosen_variant: 'a', language: 'nl' } };
+  const withEmail = exportLeadFrom({ ...base, contact: { full_name: 'Anna de Vries', first_name: 'Anna', last_name: 'de Vries', role: 'Program Manager', email: 'anna@utrechtinc.nl', email_status: 'valid', source: 'team_page', linkedin_url: null } }, 'New');
+  const namedOnly = exportLeadFrom({ ...base, domain: 'b.nl', people: [{ firstName: 'Piet', lastName: 'Jansen', title: 'Director', quote: '', sourceUrl: '' }] }, 'New');
+  const nobody = exportLeadFrom({ ...base, domain: 'c.nl' }, 'New');
+  assert.deepEqual([withEmail.contactStatus, namedOnly.contactStatus, nobody.contactStatus], ['ready', 'needs_email', 'needs_contact']);
+  const ready = readyToSendCsv([withEmail, namedOnly, nobody]).split('\n');
+  assert.equal(ready[0], 'Email,First Name,Last Name,Job Title,Company Name,Program Name,Website,Parent Domain,LinkedIn,City,Country,Fit Tier,Fit Score,Why It Fits,Email Status,Source,Status,Subject,Email Body');
+  assert.equal(ready.filter((line) => /@/.test(line.split(',')[0])).length, 1, 'one row: the named person with an address; never the shared inbox');
+  assert.match(ready[1], /^anna@utrechtinc\.nl,Anna,de Vries,Program Manager,UtrechtInc,,https:\/\/utrechtinc\.nl,utrechtinc\.nl,,Utrecht,NL,A,88,/);
+  assert.match(readyToSendCsv([withEmail]), /"Beste Anna,\n\nKort bericht\."/);
+  assert.equal(namedOnly.person?.firstName, 'Piet', 'a person named on their site is exported with the company, flagged as needing an email');
+  assert.equal(exportLeadFrom({ ...base, program_url: 'https://www.uu.nl/incubator/' }, 'New').website, 'https://www.uu.nl/incubator/', 'the program page, not the university homepage');
 });
 
 // ---- 2026-11-30 lead list audit (Phase 0) ------------------------------------------------------

@@ -1159,30 +1159,104 @@ export function phoneForExport(value: string | null | undefined, location: strin
   return toE164(value, countriesInText(location)[0] ?? countryFromDomain(domain));
 }
 
-export interface ProspectExportRow {
-  name: string; domain: string; fitTier: FitTier; fitScore: number; location: string | null; sizeBand: string | null;
-  status: string; whyItFits: string;
-  contactName: string | null; contactTitle: string | null; contactEmail: string | null; emailStatus: string | null;
+/**
+ * Whether a lead can be emailed: "ready" with a named person and a
+ * deliverable address, "needs_email" when someone is named but has no
+ * address yet, "needs_contact" when nobody is named (2026-11-30 audit).
+ */
+export type ContactStatus = 'ready' | 'needs_email' | 'needs_contact';
+
+/** One lead as exported. Built from the app's prospect row by exportLeadFrom. */
+export interface ExportLead {
+  name: string; domain: string; website: string; parentDomain: string; programName: string | null;
+  city: string | null; region: string | null; countryCode: string | null; location: string | null; kind: string | null;
+  fitTier: FitTier; fitScore: number; whyItFits: string; status: string;
+  person: { firstName: string; lastName: string; title: string | null; email: string | null; emailStatus: string | null; linkedinUrl: string | null; source: 'team_page' | 'provider' | 'site' } | null;
+  contactStatus: ContactStatus;
   publishedEmail: string | null; phone: string | null; contactPage: string | null;
   draftSubject: string; draftBody: string;
+}
+
+/** What the export needs from a prospect row (structural, so the app's row type fits). */
+export interface ExportSource {
+  name: string; domain: string; fit_tier: FitTier; fit_score: number; criteria: readonly CriterionVerdict[]; location: string | null;
+  program_url?: string | null; parent_domain?: string | null; city?: string | null; region?: string | null; country_code?: string | null; organisation_kind?: string | null;
+  people?: readonly SitePerson[] | null;
+  contact: { full_name: string; first_name?: string | null; last_name?: string | null; role: string | null; email: string; email_status: string; linkedin_url?: string | null; source?: string | null } | null;
+  contact_details: ContactDetails | null; contact_routes: readonly ContactRoute[];
+  draft: { subject: string; body: string; variant_b_subject: string | null; variant_b_body: string | null; chosen_variant: 'a' | 'b'; language: string } | null;
+}
+
+export function exportLeadFrom(prospect: ExportSource, statusText: string): ExportLead {
+  const sitePerson = prospect.people?.[0] ?? null;
+  const contact = prospect.contact;
+  const [first, ...rest] = (contact?.full_name ?? '').split(' ');
+  const person: ExportLead['person'] = contact
+    ? { firstName: contact.first_name ?? first, lastName: contact.last_name ?? rest.join(' '), title: contact.role, email: contact.email, emailStatus: contact.email_status,
+      linkedinUrl: contact.linkedin_url ?? null, source: contact.source === 'team_page' ? 'team_page' : 'provider' }
+    : sitePerson ? { firstName: sitePerson.firstName, lastName: sitePerson.lastName, title: sitePerson.title, email: null, emailStatus: null, linkedinUrl: null, source: 'site' } : null;
+  const parts = locationParts(prospect.location, prospect.country_code);
+  const draft = prospect.draft;
+  const variantB = draft?.chosen_variant === 'b' && draft.variant_b_body;
+  return {
+    name: prospect.name, domain: prospect.domain,
+    website: prospect.program_url || `https://${prospect.domain}`,
+    parentDomain: prospect.parent_domain || registrableDomain(prospect.domain),
+    programName: hasSpecificPage(prospect.program_url) ? prospect.name : null,
+    city: prospect.city ?? parts.city, region: prospect.region ?? parts.region, countryCode: prospect.country_code ?? parts.countryCode,
+    location: prospect.location, kind: prospect.organisation_kind ?? null,
+    fitTier: prospect.fit_tier, fitScore: prospect.fit_score, whyItFits: whyItFitsText(prospect.criteria), status: statusText,
+    person,
+    contactStatus: person?.email ? 'ready' : person ? 'needs_email' : 'needs_contact',
+    publishedEmail: prospect.contact_details?.emails[0]?.value ?? null,
+    phone: prospect.contact_details?.phones[0]?.value ?? null,
+    contactPage: prospect.contact_routes[0]?.value ?? null,
+    draftSubject: (variantB ? draft?.variant_b_subject : draft?.subject) ?? '',
+    // Never exported as "Hi {{first_name}},": the person's name, or a greeting that needs none.
+    draftBody: draft ? personalizeDraft((variantB ? draft.variant_b_body : draft.body) ?? '', person?.firstName ?? null, draft.language) : '',
+  };
 }
 
 // A value that is only a phone number in international form cannot run as a
 // formula, so it is written as is for Instantly, Clay and other importers.
 const PHONE_VALUE = /^\+\d{7,15}$/;
 
-const csvCell = (value: string | number | null) => {
-  const text = value === null ? '' : String(value);
+const csvCell = (value: string | number | null | undefined) => {
+  const text = value === null || value === undefined ? '' : String(value);
   // Leading = + - @ would run as a formula in a spreadsheet.
   const safe = /^[=+\-@\t\r]/.test(text) && !PHONE_VALUE.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
-export function prospectsToCsv(rows: readonly ProspectExportRow[]): string {
-  const header = ['Company', 'Website', 'Fit tier', 'Fit score', 'Location', 'Size', 'Status', 'Why it fits',
-    'Contact name', 'Contact title', 'Contact email', 'Email status', 'Published email', 'Phone', 'Contact page', 'Draft subject', 'Draft email'];
-  const lines = rows.map((row) => [row.name, `https://${row.domain}`, row.fitTier, row.fitScore, row.location, row.sizeBand, row.status, row.whyItFits,
-    row.contactName, row.contactTitle, row.contactEmail, row.emailStatus, row.publishedEmail, row.phone, row.contactPage,
-    row.draftSubject, row.draftBody].map(csvCell).join(','));
-  return [header.join(','), ...lines].join('\n');
+const toCsv = (header: readonly string[], rows: ReadonlyArray<ReadonlyArray<string | number | null | undefined>>) =>
+  [header.map(csvCell).join(','), ...rows.map((row) => row.map(csvCell).join(','))].join('\n');
+
+const CONTACT_STATUS_TEXT: Record<ContactStatus, string> = { ready: 'Ready', needs_email: 'Needs email', needs_contact: 'Needs contact' };
+
+/** Every organisation, one row each: the account list, with whoever is named so far. */
+export function prospectsToCsv(rows: readonly ExportLead[]): string {
+  return toCsv(
+    ['Company', 'Website', 'Parent domain', 'Kind', 'City', 'Region', 'Country', 'Fit tier', 'Fit score', 'Why it fits',
+      'Contact status', 'First name', 'Last name', 'Job title', 'Email', 'Email status', 'LinkedIn', 'Published email', 'Phone', 'Contact page',
+      'Status', 'Draft subject', 'Draft email'],
+    rows.map((row) => [row.name, row.website, row.parentDomain, row.kind, row.city, row.region, row.countryCode, row.fitTier, row.fitScore, row.whyItFits,
+      CONTACT_STATUS_TEXT[row.contactStatus], row.person?.firstName, row.person?.lastName, row.person?.title, row.person?.email, row.person?.emailStatus,
+      row.person?.linkedinUrl, row.publishedEmail, row.phone, row.contactPage, row.status, row.draftSubject, row.draftBody]),
+  );
+}
+
+/**
+ * Only leads with a named person and a deliverable address, one row per
+ * person, in the columns Instantly and Clay import (2026-11-30 audit). Never
+ * a shared inbox, never a row without a name.
+ */
+export function readyToSendCsv(rows: readonly ExportLead[]): string {
+  const ready = rows.filter((row) => row.contactStatus === 'ready' && row.person?.email);
+  return toCsv(
+    ['Email', 'First Name', 'Last Name', 'Job Title', 'Company Name', 'Program Name', 'Website', 'Parent Domain', 'LinkedIn', 'City', 'Country',
+      'Fit Tier', 'Fit Score', 'Why It Fits', 'Email Status', 'Source', 'Status', 'Subject', 'Email Body'],
+    ready.map((row) => [row.person!.email, row.person!.firstName, row.person!.lastName, row.person!.title, row.name, row.programName, row.website, row.parentDomain,
+      row.person!.linkedinUrl, row.city, row.countryCode, row.fitTier, row.fitScore, row.whyItFits, row.person!.emailStatus,
+      row.person!.source === 'team_page' ? 'Their website + verified' : 'Contact database + verified', row.status, row.draftSubject, row.draftBody]),
+  );
 }
