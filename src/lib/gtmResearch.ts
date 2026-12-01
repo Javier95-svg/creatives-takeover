@@ -61,6 +61,122 @@ export interface Segment {
   sizeBand: string;
   roles: string[];
   examples: string[];
+  /**
+   * Kinds of organisation that look similar but are not this segment (a
+   * licensing office for a startup-program segment). Older segments have
+   * none and use defaultExcludedKinds.
+   */
+  excludedKinds?: OrganisationKind[];
+}
+
+// ---- What kind of organisation it is (Phase 2, 2026-11-30 audit) -----------------------------
+
+export const ORGANISATION_KINDS = ['company', 'program', 'agency', 'association', 'whole_institution', 'tech_transfer', 'research_facility', 'careers_service', 'admissions', 'other'] as const;
+export type OrganisationKind = (typeof ORGANISATION_KINDS)[number];
+
+/** What each kind means, for the prompts. */
+export const ORGANISATION_KIND_TEXT: Record<OrganisationKind, string> = {
+  company: 'a company or practice selling its own products or services',
+  program: 'a program, centre, accelerator, incubator or hub with its own offering (also one inside a university)',
+  agency: 'an agency, studio or consultancy serving clients',
+  association: 'an association, network, chamber or community organisation',
+  whole_institution: 'a whole university, college or institution as such, with no specific program named',
+  tech_transfer: 'a technology transfer, licensing or IP commercialisation office',
+  research_facility: 'a research institute, lab, building or campus',
+  careers_service: 'a careers or employability service',
+  admissions: 'admissions, recruitment or a degree course',
+  other: 'something else',
+};
+
+export function cleanKinds(value: unknown): OrganisationKind[] {
+  return Array.isArray(value) ? [...new Set(value.filter((kind): kind is OrganisationKind => (ORGANISATION_KINDS as readonly unknown[]).includes(kind)))] : [];
+}
+
+const PROGRAM_SEGMENT = /\b(programs?|programmes?|accelerators?|incubators?|entrepreneurship|venture|startup (centre|center|hub)|innovation (centre|center|hub)|hubs?)\b/i;
+
+/**
+ * For a segment saved before excludedKinds existed: a segment of programs
+ * (accelerators, incubators, entrepreneurship centres) is never a whole
+ * university, a licensing office, a research building, careers or admissions.
+ */
+export function defaultExcludedKinds(segment: Pick<Segment, 'name' | 'criteria'>): OrganisationKind[] {
+  const text = `${segment.name} ${segment.criteria.map((criterion) => criterion.label).join(' ')}`;
+  return PROGRAM_SEGMENT.test(text) ? ['whole_institution', 'tech_transfer', 'research_facility', 'careers_service', 'admissions'] : [];
+}
+
+/**
+ * Whether an organisation is left out for being the wrong kind. The model's
+ * judgement counts only with a quote found on its own pages; a whole
+ * university also counts when it was reached only through an academic
+ * homepage (no program page), which is itself the evidence.
+ */
+export function excludedByKind(
+  kind: OrganisationKind | null, quoteProven: boolean, segment: Pick<Segment, 'name' | 'criteria' | 'excludedKinds'>,
+  where: { domain: string; programUrl?: string | null },
+): boolean {
+  const excluded = segment.excludedKinds?.length ? segment.excludedKinds : defaultExcludedKinds(segment);
+  if (!kind || !excluded.includes(kind)) return false;
+  if (quoteProven) return true;
+  return kind === 'whole_institution' && /(\.edu|\.ac\.[a-z]{2}|\.edu\.[a-z]{2})$/i.test(where.domain) && !hasSpecificPage(where.programUrl);
+}
+
+/** True when the organisation was found on a page of its own inside a larger site (not a homepage). */
+export function hasSpecificPage(programUrl: string | null | undefined): boolean {
+  try { return Boolean(programUrl && new URL(programUrl).pathname.replace(/\/+$/, '')); } catch { return false; }
+}
+
+/**
+ * A 0-100 score with real spread for ranking (the tier stays the must-have
+ * rule): verified must-haves 60, nice-to-haves 15, then what makes it
+ * reachable and specific. A unit of a large institution reached only through
+ * the institution's homepage loses points: nobody there owns the program.
+ */
+export function prospectScore(input: {
+  verdicts: readonly CriterionVerdict[]; criteria: readonly SegmentCriterion[]; partOfLarger: boolean; specificPage: boolean;
+  hasContactRoute: boolean; signals?: number; people?: number;
+}): number {
+  const byId = new Map(input.verdicts.map((verdict) => [verdict.criterionId, verdict.verdict]));
+  const must = input.criteria.filter((criterion) => criterion.mustHave);
+  const nice = input.criteria.filter((criterion) => !criterion.mustHave);
+  const met = must.filter((criterion) => byId.get(criterion.id) === 'met').length;
+  const unknown = must.filter((criterion) => (byId.get(criterion.id) ?? 'unknown') === 'unknown').length;
+  const mustShare = must.length ? (met + unknown * 0.35) / must.length : 1;
+  const niceShare = nice.length ? nice.filter((criterion) => byId.get(criterion.id) === 'met').length / nice.length : 0;
+  let score = mustShare * 60 + niceShare * 15;
+  if (!input.partOfLarger || input.specificPage) score += 5;
+  if (input.partOfLarger && !input.specificPage) score -= 10;
+  if (input.hasContactRoute) score += 5;
+  if ((input.signals ?? 0) > 0) score += 5;
+  if ((input.people ?? 0) > 0) score += 10;
+  return Math.max(1, Math.min(100, Math.round(score)));
+}
+
+const orgWords = (name: string) => normaliseText(name).split(' ').filter((word) => word.length > 1 && !['the', 'of', 'and', 'at', 'for', 'der', 'die', 'de', 'la', 'le'].includes(word));
+
+/**
+ * Two rows that are the same organisation under different addresses
+ * ("Imperial Enterprise" and "Imperial Enterprise Lab"): same main domain and
+ * one name inside the other, or nearly the same words. Different programs of
+ * one university keep their own rows.
+ */
+export function sameOrganisation(a: { name: string; domain: string }, b: { name: string; domain: string }): boolean {
+  if (a.domain === b.domain) return true;
+  if (registrableDomain(a.domain) !== registrableDomain(b.domain)) return false;
+  const left = orgWords(a.name);
+  const right = orgWords(b.name);
+  if (!left.length || !right.length) return false;
+  const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
+  if (shorter.join(' ').length >= 6 && ` ${longer.join(' ')} `.includes(` ${shorter.join(' ')} `)) return true;
+  const shared = shorter.filter((word) => longer.includes(word)).length;
+  return shared / new Set([...left, ...right]).size >= 0.8;
+}
+
+/** City and region from "Boston, MA" / "Leeds, United Kingdom" style text; the country is kept as its code. */
+export function locationParts(location: string | null | undefined, country: string | null | undefined): { city: string | null; region: string | null; countryCode: string | null } {
+  const parts = clean(location, 160).split(',').map((part) => part.trim()).filter(Boolean)
+    .filter((part) => !countriesInText(part).length && !/^(usa|u\.s\.a?\.?|uk|u\.k\.)$/i.test(part));
+  const code = cleanCountryCodes([country])[0] ?? countriesInText(location)[0] ?? null;
+  return { city: parts[0] ?? null, region: parts[1] ?? null, countryCode: code };
 }
 
 export interface Competitor { name: string; domain: string; why: string }
@@ -434,6 +550,7 @@ export function parseSegments(raw: unknown): Segment[] {
       sizeBand: clean(value.sizeBand, 60),
       roles: cleanList(value.roles, 4, 60),
       examples: cleanList(value.examples, 3, 120),
+      ...(Array.isArray(value.excludedKinds) ? { excludedKinds: cleanKinds(value.excludedKinds) } : {}),
     }];
   }).slice(0, 3);
 }

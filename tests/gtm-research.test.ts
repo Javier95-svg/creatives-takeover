@@ -9,6 +9,7 @@ import {
   verifyVerdicts, type CriterionVerdict, type SegmentCriterion,
   cleanStoredContacts, isContactPageUrl, isNonSalesInbox, isUsableRoute, phoneForExport, whyItFitsText,
   isPartOfLargerInstitution, parseEmailFinder, parseSitePeople, pickSitePeople, teamPageLinks,
+  defaultExcludedKinds, excludedByKind, locationParts, prospectScore, sameOrganisation,
 } from '../src/lib/gtmResearch.ts';
 import { toE164 } from '../src/lib/phoneNumbers.ts';
 import { extractLinks, parseRobots, parseRobotsDisallow, pickInternalPages, robotsAllows } from '../supabase/functions/_shared/site-crawler.ts';
@@ -251,6 +252,53 @@ test('the email finder answer is used only at the organisation\'s own domain', (
   assert.equal(parseEmailFinder({ data: { email: 'tom@gmail.com' } }, 'uvic.ca'), null);
   assert.equal(parseEmailFinder({ data: { email: null } }, 'uvic.ca'), null);
   assert.equal(parseEmailFinder({ data: { email: 'a@uvic.ca', linkedin_url: 'javascript:alert(1)' } }, 'uvic.ca')?.linkedinUrl, null);
+});
+
+// ---- Phase 2: stricter qualification ----------------------------------------------------------
+
+const programSegment = { name: 'University entrepreneurship centres', criteria: [{ id: 'c1', label: 'Runs a startup incubator or accelerator program', mustHave: true }] };
+
+test('the wrong kind of organisation is left out when its own pages show it', () => {
+  assert.deepEqual(defaultExcludedKinds(programSegment), ['whole_institution', 'tech_transfer', 'research_facility', 'careers_service', 'admissions']);
+  assert.deepEqual(defaultExcludedKinds({ name: 'Independent dental clinics', criteria: [{ id: 'c1', label: 'Independent clinic', mustHave: true }] }), [], 'other segments keep every kind');
+  assert.equal(excludedByKind('tech_transfer', true, programSegment, { domain: 'uic.edu', programUrl: 'https://otm.uic.edu/' }), true, 'UIC licensing office');
+  assert.equal(excludedByKind('tech_transfer', false, programSegment, { domain: 'uic.edu' }), false, 'a judgement without a quote on the page proves nothing');
+  assert.equal(excludedByKind('whole_institution', false, programSegment, { domain: 'ucl.ac.uk', programUrl: null }), true, 'a university reached only through its homepage');
+  assert.equal(excludedByKind('whole_institution', false, programSegment, { domain: 'ucl.ac.uk', programUrl: 'https://www.ucl.ac.uk/enterprise/' }), false, 'a program page inside it is evidence of a program');
+  assert.equal(excludedByKind('program', true, programSegment, { domain: 'bu.edu' }), false);
+  assert.equal(excludedByKind('tech_transfer', true, { ...programSegment, excludedKinds: ['admissions'] }, { domain: 'uic.edu' }), false, 'the segment\'s own list wins');
+  assert.deepEqual(parseSegments({ segments: [{ name: 'Programs', criteria: ['Runs a program'], excludedKinds: ['tech_transfer', 'nonsense'] }] })[0].excludedKinds, ['tech_transfer']);
+});
+
+test('scores spread: verified fit, a specific page, a contact route, news and a named person all count', () => {
+  const criteria2: SegmentCriterion[] = [{ id: 'c1', label: 'a', mustHave: true }, { id: 'c2', label: 'b', mustHave: true }, { id: 'c3', label: 'c', mustHave: false }];
+  const all = [verdict('c1', 'met'), verdict('c2', 'met'), verdict('c3', 'met')];
+  const base = { verdicts: all, criteria: criteria2, partOfLarger: false, specificPage: false, hasContactRoute: false };
+  const scores = [
+    prospectScore({ ...base, verdicts: [verdict('c1', 'met'), verdict('c2', 'unknown')] }),
+    prospectScore({ ...base, partOfLarger: true }),
+    prospectScore(base),
+    prospectScore({ ...base, hasContactRoute: true }),
+    prospectScore({ ...base, hasContactRoute: true, signals: 1, people: 1 }),
+  ];
+  assert.deepEqual(scores, [...scores].sort((a, b) => a - b), `scores rise with each signal: ${scores.join(', ')}`);
+  assert.equal(new Set(scores).size, scores.length, 'no ties between these');
+  assert.ok(prospectScore({ ...base, partOfLarger: true }) < prospectScore({ ...base, partOfLarger: true, specificPage: true }), 'a program page beats an institution homepage');
+});
+
+test('the same organisation under two addresses is one lead; two programs of one university stay two', () => {
+  assert.ok(sameOrganisation({ name: 'Imperial Enterprise Lab', domain: 'enterpriselab.imperial.ac.uk' }, { name: 'Imperial Enterprise', domain: 'imperial.ac.uk' }));
+  assert.ok(sameOrganisation({ name: 'HTW Berlin Startup', domain: 'startup.htw-berlin.de' }, { name: 'Startup HTW Berlin', domain: 'htw-berlin.de' }));
+  assert.equal(sameOrganisation({ name: 'University of Toronto Entrepreneurship', domain: 'entrepreneurs.utoronto.ca' }, { name: 'SICIEEIL (U of T Scarborough)', domain: 'utsc.utoronto.ca' }), false);
+  assert.equal(sameOrganisation({ name: 'DE:HIVE Game Hub', domain: 'dehive.htw-berlin.de' }, { name: 'HTW Berlin Startup', domain: 'startup.htw-berlin.de' }), false);
+  assert.equal(sameOrganisation({ name: 'Acme', domain: 'acme.com' }, { name: 'Acme', domain: 'acme.io' }), false, 'different main domains are different organisations');
+});
+
+test('location in parts: city, region and the country as a code', () => {
+  assert.deepEqual(locationParts('Boston, United States', null), { city: 'Boston', region: null, countryCode: 'US' });
+  assert.deepEqual(locationParts('Seattle, Washington, USA', 'US'), { city: 'Seattle', region: 'Washington', countryCode: 'US' });
+  assert.deepEqual(locationParts('Chicago, IL', 'US'), { city: 'Chicago', region: 'IL', countryCode: 'US' });
+  assert.deepEqual(locationParts(null, 'DE'), { city: null, region: null, countryCode: 'DE' });
 });
 
 test('audit: "Why it fits" exports every confirmed reason with its proof, not "+2 more"', () => {

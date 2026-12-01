@@ -68,6 +68,7 @@ const prospect = (id: string, name: string, domain: string, tier: 'A' | 'B' | 'C
   contact_routes: [{ kind: 'contact_page', value: `https://${domain}/contact`, sourceUrl: `https://${domain}/` }, { kind: 'generic_email', value: `hello@${domain}`, sourceUrl: `https://${domain}/contact` }],
   suggested_roles: ['Practice manager', 'Principal dentist'], blocked: false, status: 'new', feedback: null, pipeline_entry_id: null, contact_id: null,
   last_checked_at: at(2), signals: [], contact: null, program_url: null, people: [],
+  parent_domain: domain, city: location.split(',')[0]?.trim() || null, region: null, country_code: 'GB', organisation_kind: 'company',
   contact_unlocked: false, contact_available: { emails: 1, phones: 1 },
   contact_details: null,
   draft: tier === 'C' ? null : {

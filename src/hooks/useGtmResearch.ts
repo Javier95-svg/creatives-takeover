@@ -60,6 +60,10 @@ export interface ProspectRow {
   program_url: string | null;
   /** People the organisation names on its own team pages, best match first. */
   people: SitePerson[];
+  /** The institution's main domain (umd.edu for innovate.umd.edu). Null on rows from before 2026-12-01. */
+  parent_domain: string | null;
+  city: string | null; region: string | null; country_code: string | null;
+  organisation_kind: string | null;
   draft: ProspectDraft | null;
   contact: ProspectContact | null;
   /** Published emails and phones, present only when the plan includes this lead's contact data. */
@@ -70,7 +74,7 @@ export interface ProspectRow {
 }
 
 /** Every column the app may read: contact_details is handed out only by gtm_prospect_contact_access_v1. */
-const PROSPECT_COLUMNS = 'id, run_id, user_id, project_id, domain, name, description, location, size_band, industry, fit_score, fit_tier, criteria, contact_routes, suggested_roles, blocked, status, feedback, pipeline_entry_id, last_checked_at, created_at, updated_at, contact_id, signals, program_url, people';
+const PROSPECT_COLUMNS = 'id, run_id, user_id, project_id, domain, name, description, location, size_band, industry, fit_score, fit_tier, criteria, contact_routes, suggested_roles, blocked, status, feedback, pipeline_entry_id, last_checked_at, created_at, updated_at, contact_id, signals, program_url, people, parent_domain, city, region, country_code, organisation_kind';
 
 type ContactAccessRow = { prospect_id: string; contact_details: ContactDetails | null; unlocked: boolean; emails_available: number; phones_available: number; plan: string };
 
