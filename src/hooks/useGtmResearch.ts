@@ -7,7 +7,7 @@ import type {
   BusinessProfile, BuyingSignal, Competitor, ContactDetails, ContactRoute, CriterionVerdict, DraftStatus, FitTier, ResearchRunKind, ResearchRunStatus,
   ResearchStepKey, ResearchStepStatus, Segment,
 } from '@/lib/gtmResearch';
-import { EMPTY_CONTACT_DETAILS } from '@/lib/gtmResearch';
+import { cleanStoredContacts, EMPTY_CONTACT_DETAILS } from '@/lib/gtmResearch';
 
 export interface ResearchRunRow {
   id: string;
@@ -153,9 +153,11 @@ export function useGtmResearch(projectId: string | null) {
     type Joined = Omit<ProspectRow, 'contact_details' | 'contact_unlocked' | 'contact_available'> & { gtm_outreach_drafts?: ProspectDraft[] | ProspectDraft | null; gtm_prospect_contacts?: ProspectContact[] | null };
     setProspects(((prospectRows ?? []) as Joined[]).map(({ gtm_outreach_drafts: drafts, gtm_prospect_contacts: contacts, ...row }) => {
       const granted = access.get(row.id);
+      // Older rows are held to today's contact rules (no careers pages, HR inboxes or local-only phones).
+      const cleaned = cleanStoredContacts(row, granted?.unlocked ? granted.contact_details ?? EMPTY_CONTACT_DETAILS : null);
       return {
-        ...row, signals: row.signals ?? [], draft: Array.isArray(drafts) ? drafts[0] ?? null : drafts ?? null, contact: contacts?.[0] ?? null,
-        contact_details: granted?.unlocked ? granted.contact_details ?? EMPTY_CONTACT_DETAILS : null,
+        ...row, contact_routes: cleaned.routes, signals: row.signals ?? [], draft: Array.isArray(drafts) ? drafts[0] ?? null : drafts ?? null, contact: contacts?.[0] ?? null,
+        contact_details: cleaned.details,
         contact_unlocked: Boolean(granted?.unlocked),
         contact_available: { emails: granted?.emails_available ?? 0, phones: granted?.phones_available ?? 0 },
       };

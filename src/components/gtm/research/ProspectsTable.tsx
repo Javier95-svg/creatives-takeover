@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { captureEvent } from '@/lib/analytics';
-import { prospectsToCsv } from '@/lib/gtmResearch';
+import { prospectsToCsv, whyItFitsText } from '@/lib/gtmResearch';
 import type { ProspectRow } from '@/hooks/useGtmResearch';
 import { cn } from '@/lib/utils';
 import { availableText, FitBadge, TIER_TEXT } from './ProspectSheet';
@@ -58,13 +58,12 @@ export function ProspectsTable({ prospects, onOpen }: { prospects: readonly Pros
   const exportCsv = () => {
     const csv = prospectsToCsv(visible.map((prospect) => ({
       name: prospect.name, domain: prospect.domain, fitTier: prospect.fit_tier, fitScore: prospect.fit_score, location: prospect.location,
-      sizeBand: prospect.size_band, status: STATUS_TEXT[prospect.status], whyItFits: topReason(prospect),
-      contactRoutes: [
-        ...(prospect.contact ? [`${prospect.contact.full_name} <${prospect.contact.email}>`] : []),
-        ...(prospect.contact_details?.emails ?? []).map((item) => item.value),
-        ...(prospect.contact_details?.phones ?? []).map((item) => item.value),
-        ...prospect.contact_routes.filter((route) => route.kind !== 'generic_email').map((route) => route.value),
-      ].join(' | '),
+      sizeBand: prospect.size_band, status: STATUS_TEXT[prospect.status], whyItFits: whyItFitsText(prospect.criteria),
+      contactName: prospect.contact?.full_name ?? null, contactTitle: prospect.contact?.role ?? null,
+      contactEmail: prospect.contact?.email ?? null, emailStatus: prospect.contact?.email_status ?? null,
+      publishedEmail: prospect.contact_details?.emails[0]?.value ?? null,
+      phone: prospect.contact_details?.phones[0]?.value ?? null,
+      contactPage: prospect.contact_routes[0]?.value ?? null,
       draftSubject: (prospect.draft?.chosen_variant === 'b' ? prospect.draft.variant_b_subject : prospect.draft?.subject) ?? '',
       draftBody: (prospect.draft?.chosen_variant === 'b' ? prospect.draft.variant_b_body : prospect.draft?.body) ?? '',
     })));

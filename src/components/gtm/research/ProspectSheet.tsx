@@ -188,9 +188,9 @@ export function ProspectSheet({ prospect, onClose, canAddToPipeline, onUpdate, o
               {prospect.contact.sources.length ? <p className="mt-1 text-xs text-muted-foreground">Found on: {prospect.contact.sources.map((source) => source.replace(/^https?:\/\//, '')).join(', ')}</p> : null}
             </div>
           ) : null}
-          {prospect.contact_routes.some((route) => route.kind !== 'generic_email') ? (
+          {prospect.contact_routes.length ? (
             <ul className="mt-2 space-y-1 text-sm">
-              {prospect.contact_routes.filter((route) => route.kind !== 'generic_email').map((route) => (
+              {prospect.contact_routes.map((route) => (
                 <li key={route.value}>
                   <span className="text-muted-foreground">{ROUTE_TEXT[route.kind]}: </span>
                   <a href={route.value} target="_blank" rel="noreferrer" className="text-foreground underline-offset-4 hover:underline">{route.value.replace(/^https?:\/\//, '')}</a>

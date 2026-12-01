@@ -7,7 +7,9 @@ import {
   registrableDomain,
   cleanPhone, extractContactDetails, personalizeDraft, pickDecisionMaker, prospectsToCsv, quoteAppearsIn, rerunEligible, runPrice, sanitizeSegment, scoreFit, STEP_TITLES, variantStats,
   verifyVerdicts, type CriterionVerdict, type SegmentCriterion,
+  cleanStoredContacts, isContactPageUrl, isNonSalesInbox, isUsableRoute, phoneForExport, whyItFitsText,
 } from '../src/lib/gtmResearch.ts';
+import { toE164 } from '../src/lib/phoneNumbers.ts';
 import { extractLinks, parseRobots, parseRobotsDisallow, pickInternalPages, robotsAllows } from '../supabase/functions/_shared/site-crawler.ts';
 import { driveResearchRun, ResearchDb } from './helpers/researchDatabase.ts';
 
@@ -107,10 +109,11 @@ test('contact pages, published inboxes and phone numbers: company-level, named p
     mailto: ['info@smiles.co.uk', 'jane@smiles.co.uk'], tel: ['01134960000'],
   };
   const routes = extractContactRoutes([page], 'smiles.co.uk');
-  assert.deepEqual(routes.map((route) => [route.kind, route.value]), [['contact_page', 'https://smiles.co.uk/contact'], ['careers', 'https://smiles.co.uk/careers/']], 'pages only: addresses are plan-gated');
-  const details = extractContactDetails([page], 'smiles.co.uk');
+  assert.deepEqual(routes.map((route) => [route.kind, route.value]), [['contact_page', 'https://smiles.co.uk/contact']], 'the contact page only: careers pages reach HR, addresses are plan-gated');
+  const details = extractContactDetails([page], 'smiles.co.uk', 'GB');
   assert.deepEqual(details.emails.map((item) => item.value), ['info@smiles.co.uk', 'hello@smiles.co.uk'], 'mailto first, shared inboxes only, own domain only');
-  assert.deepEqual(details.phones.map((item) => item.value), ['01134960000', '+441134960000'], 'tel links, then international numbers; postcodes and references ignored');
+  assert.deepEqual(details.phones.map((item) => item.value), ['+441134960000'], 'the local tel link and the written international number are the same phone; postcodes and references ignored');
+  assert.deepEqual(extractContactDetails([page], 'smiles.co.uk').phones.map((item) => item.value), ['+441134960000'], 'with no known country a local number is dropped, not guessed');
   assert.equal(extractContactDetails([{ url: 'https://innovate.umd.edu/', text: 'Contact: info@umd.edu' }], 'innovate.umd.edu').emails.length, 1, 'the main domain counts');
   assert.equal(cleanPhone('+1 (555) 010-0100'), '+15550100100');
   assert.equal(cleanPhone('12-34'), null);
@@ -140,10 +143,70 @@ test('drafts are written in the prospect\'s language and exports cannot run spre
   assert.equal(languageForLocation('Leeds, United Kingdom'), 'en');
   assert.equal(languageForLocation(null), 'en');
   const csv = prospectsToCsv([{ name: '=HYPERLINK("x")', domain: 'a.com', fitTier: 'A', fitScore: 90, location: 'Leeds', sizeBand: null, status: 'New',
-    whyItFits: 'Independent, UK', contactRoutes: '', draftSubject: 'Hi', draftBody: 'Line one\nline two' }]);
+    whyItFits: 'Independent, UK', contactName: null, contactTitle: null, contactEmail: null, emailStatus: null, publishedEmail: 'info@a.com',
+    phone: '+442079115000', contactPage: 'https://a.com/contact', draftSubject: 'Hi', draftBody: 'Line one\nline two' }]);
   assert.match(csv, /^Company,Website,Fit tier/);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
   assert.match(csv, /"Line one\nline two"/);
+  assert.match(csv, /,\+442079115000,/, 'a phone number is written without the spreadsheet escape');
+  assert.doesNotMatch(csv, /'\+44/);
+});
+
+// ---- 2026-11-30 lead list audit (Phase 0) ------------------------------------------------------
+
+test('audit: careers, HR, legal and house-rules pages are never contact routes', () => {
+  const links = [
+    'https://www.fu-berlin.de/kontakt/hausordnung', 'https://www.fu-berlin.de/kontakt/', 'https://www.bentley.edu/offices/human-resources/careers',
+    'https://www.htw.de/impressum', 'https://www.htw.de/barrierefreiheit/kontakt', 'https://www.kcl.ac.uk/jobs', 'https://www.uni.edu/about/campus-hours',
+    'https://www.fu-berlin.de/kontakt/?lang=en',
+  ];
+  const routes = extractContactRoutes([{ url: 'https://www.fu-berlin.de/', text: '', links }], 'fu-berlin.de');
+  assert.deepEqual(routes.map((route) => route.value), ['https://www.fu-berlin.de/kontakt/'], 'the contact page itself, once');
+  assert.equal(isContactPageUrl('https://x.de/kontakt/hausordnung'), false);
+  assert.equal(isContactPageUrl('https://x.edu/innovation/contact-us'), true);
+  assert.equal(isUsableRoute({ kind: 'careers', value: 'https://x.edu/careers', sourceUrl: 'https://x.edu/' }), false, 'older rows: careers routes are hidden');
+});
+
+test('audit: recruiting, admissions and housekeeping inboxes are left out', () => {
+  for (const email of ['careers@bbk.ac.uk', 'jobs@uni.edu', 'hr@acme.com', 'admissions@uni.edu', 'no-reply@acme.com', 'recruitment.office@uni.ac.uk']) assert.ok(isNonSalesInbox(email), email);
+  for (const email of ['info@utrechtinc.nl', 'engine@hpi.de', 'hello@acme.com', 'info.sric@utoronto.ca']) assert.equal(isNonSalesInbox(email), false, email);
+  const details = extractContactDetails([{ url: 'https://bbk.ac.uk/', text: 'Write to careers@bbk.ac.uk or info@bbk.ac.uk' }], 'bbk.ac.uk');
+  assert.deepEqual(details.emails.map((item) => item.value), ['info@bbk.ac.uk']);
+});
+
+test('audit: phones are international, completed only from a confirmed country', () => {
+  assert.equal(toE164('6175738000', 'US'), '+16175738000');
+  assert.equal(toE164('1-617-573-8000', 'US'), '+16175738000');
+  assert.equal(toE164('020 7911 5000', 'GB'), '+442079115000');
+  assert.equal(toE164('+44 (0)20 7911 5000'), '+442079115000');
+  assert.equal(toE164('0044 20 7911 5000'), '+442079115000');
+  assert.equal(toE164('030 838 5000', 'DE'), '+49308385000');
+  assert.equal(toE164('06 1234 5678', 'IT'), '+390612345678', 'Italian numbers keep their 0');
+  assert.equal(toE164('6175738000'), null, 'no country, no guess');
+  assert.equal(toE164('617', 'US'), null);
+  assert.equal(phoneForExport('6175738000', 'Boston, United States'), '+16175738000', 'older rows: completed from the stored location');
+  assert.equal(phoneForExport('020 7911 5000', null, 'westminster.ac.uk'), '+442079115000', 'or from a country web ending');
+});
+
+test('audit: older stored contacts are held to the same rules', () => {
+  const cleaned = cleanStoredContacts(
+    { domain: 'uvic.ca', location: 'Victoria, Canada', contact_routes: [
+      { kind: 'careers', value: 'https://www.uvic.ca/faculty-staff/careers', sourceUrl: 'https://www.uvic.ca/' },
+      { kind: 'contact_page', value: 'https://www.uvic.ca/innovation/contact', sourceUrl: 'https://www.uvic.ca/' },
+    ] },
+    { emails: [{ value: 'careers@uvic.ca', sourceUrl: 's' }, { value: 'innovate@uvic.ca', sourceUrl: 's' }], phones: [{ value: '2507216000', sourceUrl: 's' }, { value: '+12507216000', sourceUrl: 's' }] },
+  );
+  assert.deepEqual(cleaned.routes.map((route) => route.value), ['https://www.uvic.ca/innovation/contact']);
+  assert.deepEqual(cleaned.details?.emails.map((item) => item.value), ['innovate@uvic.ca']);
+  assert.deepEqual(cleaned.details?.phones.map((item) => item.value), ['+12507216000']);
+});
+
+test('audit: "Why it fits" exports every confirmed reason with its proof, not "+2 more"', () => {
+  const text = whyItFitsText([
+    verdict('c1', 'met', 'Offers student startup incubation', 'https://x.nl/'), verdict('c2', 'unknown'), verdict('c3', 'met', 'cohorts of 12 teams', 'https://x.nl/'),
+  ]);
+  assert.equal(text, 'c1: “Offers student startup incubation”; c3: “cohorts of 12 teams”');
+  assert.doesNotMatch(text, /more/);
 });
 
 test('the crawler picks useful internal pages and honours robots.txt', () => {

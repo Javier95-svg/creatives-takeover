@@ -430,9 +430,9 @@ async function companyPages(db: SupabaseClient, candidate: Candidate): Promise<{
  * the check show no email or phone but link to a contact page, that page is
  * read too (one extra request, cached with the rest).
  */
-async function contactFor(db: SupabaseClient, candidate: Candidate, pages: CrawledPage[]): Promise<{ routes: ContactRoute[]; details: ContactDetails }> {
+async function contactFor(db: SupabaseClient, candidate: Candidate, pages: CrawledPage[], country: string | null): Promise<{ routes: ContactRoute[]; details: ContactDetails }> {
   let routes = extractContactRoutes(pages, candidate.domain);
-  let details = extractContactDetails(pages, candidate.domain);
+  let details = extractContactDetails(pages, candidate.domain, country);
   const contactPage = routes.find((route) => route.kind === "contact_page")?.value;
   if (!details.emails.length && !details.phones.length && contactPage && !pages.some((page) => urlKey(page.url) === urlKey(contactPage))) {
     const cacheKey = urlKey(contactPage);
@@ -445,7 +445,7 @@ async function contactFor(db: SupabaseClient, candidate: Candidate, pages: Crawl
     }
     if (extra.length) {
       routes = extractContactRoutes([...pages, ...extra], candidate.domain);
-      details = extractContactDetails([...pages, ...extra], candidate.domain);
+      details = extractContactDetails([...pages, ...extra], candidate.domain, country);
     }
   }
   return { routes, details };
@@ -504,7 +504,7 @@ async function qualifyCompanies(db: SupabaseClient, run: ResearchRun, step: Rese
     // evidence phrase), never counted or charged.
     if (!fit && !(item.blocked && item.candidate.foundVia)) continue;
     const place = assessment?.location ? String(assessment.location).slice(0, 120) : location.country ? countryNames([location.country])[0] : null;
-    const contact = await contactFor(db, item.candidate, item.pages);
+    const contact = await contactFor(db, item.candidate, item.pages, location.country);
     const row = {
       run_id: run.id, user_id: run.user_id, project_id: run.project_id, domain: item.candidate.domain,
       name: String(assessment?.name ?? item.candidate.name).slice(0, 120) || item.candidate.domain,

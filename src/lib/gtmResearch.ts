@@ -8,6 +8,7 @@
  */
 
 import { cleanCountryCodes, countriesInText, countryByCode, countryFromDomain, describeCountries } from './researchCountries.ts';
+import { toE164 } from './phoneNumbers.ts';
 
 export type ResearchRunStatus = 'analyzing' | 'needs_review' | 'queued' | 'running' | 'partial' | 'completed' | 'failed' | 'cancelled';
 export type ResearchStepKey = 'read_site' | 'understand_business' | 'find_competitors' | 'propose_segments'
@@ -483,24 +484,57 @@ export function parseDraft(raw: unknown): { subject: string; body: string } | nu
 
 const PERSONAL_EMAIL = /^(?!info|hello|contact|sales|support|team|office|admin|enquiries|enquiry|inquiries|hi|press|partners|partnerships|business|bookings|reservations|help|careers|jobs)[a-z]+[._-]?[a-z]*@/i;
 
+// Inboxes for recruiting, admissions and housekeeping: they reach HR or a
+// robot, never someone who buys (2026-11-30 audit: careers@, jobs@).
+const NOT_A_SALES_INBOX = new Set([
+  'career', 'careers', 'job', 'jobs', 'hr', 'humanresources', 'recruit', 'recruiting', 'recruitment', 'talent', 'vacancies', 'vacancy',
+  'admission', 'admissions', 'apply', 'applications', 'bewerbung', 'karriere', 'empleo', 'empleos', 'noreply', 'donotreply', 'no',
+  'webmaster', 'postmaster', 'abuse', 'privacy', 'datenschutz', 'gdpr', 'dpo', 'accessibility', 'barrierefreiheit', 'payroll', 'accounts', 'invoices',
+]);
+
+/** True for an address that reaches recruiting, admissions or housekeeping rather than the organisation. */
+export function isNonSalesInbox(email: string): boolean {
+  const local = email.split('@')[0]?.toLowerCase() ?? '';
+  return local.split(/[._+-]+/).some((token) => NOT_A_SALES_INBOX.has(token.replace(/\d+$/, '')));
+}
+
+// Pages that are not a way to reach the organisation: jobs, HR, legal notices,
+// house rules, accessibility and opening hours (2026-11-30 audit).
+const NOT_A_CONTACT_PAGE = /(career|\bjobs?\b|vacanc|recruit|human-resources|\bhr\b|stellen|karriere|bewerb|impressum|imprint|legal|privacy|datenschutz|cookie|terms|hausordnung|barrierefreiheit|accessibility|campus-hours|opening-hours|oeffnungszeiten|faculty-staff)/i;
+const CONTACT_PAGE = /\/(contact|contact-us|contactus|get-in-touch|kontakt|contacto|contactanos|contactenos|contatti|contato|contactez-nous|nous-contacter)\/?(?:[?#]|$)/i;
+
+/** A page that is itself the organisation's contact page, not a page filed under it. */
+export function isContactPageUrl(url: string): boolean {
+  let path: string;
+  try { path = new URL(url).pathname; } catch { return false; }
+  return CONTACT_PAGE.test(path) && !NOT_A_CONTACT_PAGE.test(path);
+}
+
+/** Whether a stored route still counts: older rows carry careers pages and pages filed under /kontakt/. */
+export function isUsableRoute(route: ContactRoute): boolean {
+  return route.kind === 'contact_page' && isContactPageUrl(route.value);
+}
+
 /**
- * Company-level pages to reach an organisation: its contact page and its
- * careers page. Email addresses and phone numbers are kept apart
- * (extractContactDetails) because only some plans receive them. Older rows
- * may still carry a "generic_email" route.
+ * Company-level pages to reach an organisation: its contact page. Email
+ * addresses and phone numbers are kept apart (extractContactDetails) because
+ * only some plans receive them. Careers pages are no longer collected (they
+ * reach HR, not a buyer); older rows may still carry "careers" and
+ * "generic_email" routes, which isUsableRoute leaves out.
  */
 export function extractContactRoutes(pages: ReadonlyArray<{ url: string; text: string; links?: readonly string[] }>, domain: string): ContactRoute[] {
   const routes: ContactRoute[] = [];
   const seen = new Set<string>();
-  const add = (route: ContactRoute) => { if (!seen.has(route.value)) { seen.add(route.value); routes.push(route); } };
   for (const page of pages) {
     for (const link of page.links ?? []) {
-      if (normalizeDomain(link) !== domain) continue;
-      if (/\/(contact|contact-us|get-in-touch|kontakt|contacto|nous-contacter)(\/|$|\?)/i.test(link)) add({ kind: 'contact_page', value: link, sourceUrl: page.url });
-      else if (/\/(careers|jobs|join-us|work-with-us)(\/|$|\?)/i.test(link)) add({ kind: 'careers', value: link, sourceUrl: page.url });
+      if (normalizeDomain(link) !== domain || !isContactPageUrl(link)) continue;
+      const key = link.replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      routes.push({ kind: 'contact_page', value: link, sourceUrl: page.url });
     }
   }
-  return routes.slice(0, 4);
+  return routes.slice(0, 2);
 }
 
 // ---- Published email addresses and phone numbers (plan-gated) -----------------------
@@ -509,34 +543,37 @@ export interface ContactPoint { value: string; sourceUrl: string }
 /** Kept apart from the rest of a prospect: only plans that include contact data receive it. */
 export interface ContactDetails { emails: ContactPoint[]; phones: ContactPoint[] }
 
-/** A number written for dialling: digits with a leading + kept; null when too short or too long to be a phone. */
-export function cleanPhone(raw: string): string | null {
-  // "+44 (0)113 ...": the bracketed trunk 0 is not dialled from abroad.
-  const value = raw.trim().replace(/\(0\)/g, '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
-  const digits = value.replace(/\D/g, '');
-  return digits.length >= 7 && digits.length <= 15 ? value : null;
+/**
+ * A number in international form (+ country code), completing a local number
+ * from the organisation's confirmed country; null when that can't be done
+ * with certainty. Never written with a spreadsheet escape.
+ */
+export function cleanPhone(raw: string, country?: string | null): string | null {
+  return toE164(raw, country);
 }
 
 /**
  * The enquiry addresses and phone numbers an organisation publishes on its
  * own pages: mailto: and tel: links first, then international numbers (+...)
  * and addresses in the text. Addresses must be at the organisation's own
- * domain and look like a shared inbox; named people come only from the
- * contact lookup.
+ * domain and look like a shared inbox that reaches the organisation (not
+ * recruiting or admissions); named people come only from the contact lookup.
+ * Phones are stored in international form; a local number is kept only when
+ * the organisation's country is known.
  */
-export function extractContactDetails(pages: ReadonlyArray<{ url: string; text: string; mailto?: readonly string[]; tel?: readonly string[] }>, domain: string): ContactDetails {
+export function extractContactDetails(pages: ReadonlyArray<{ url: string; text: string; mailto?: readonly string[]; tel?: readonly string[] }>, domain: string, country?: string | null): ContactDetails {
   const main = registrableDomain(domain);
   const emails = new Map<string, ContactPoint>();
   const phones = new Map<string, ContactPoint>();
   const addEmail = (raw: string, sourceUrl: string) => {
     const email = raw.trim().toLowerCase();
     const host = normalizeDomain(email.split('@')[1]);
-    if (!host || registrableDomain(host) !== main || PERSONAL_EMAIL.test(email) || emails.has(email)) return;
+    if (!host || registrableDomain(host) !== main || PERSONAL_EMAIL.test(email) || isNonSalesInbox(email) || emails.has(email)) return;
     emails.set(email, { value: email, sourceUrl });
   };
   const addPhone = (raw: string, sourceUrl: string) => {
-    const phone = cleanPhone(raw);
-    if (phone && !phones.has(phone.replace(/\D/g, ''))) phones.set(phone.replace(/\D/g, ''), { value: phone, sourceUrl });
+    const phone = cleanPhone(raw, country);
+    if (phone && !phones.has(phone)) phones.set(phone, { value: phone, sourceUrl });
   };
   for (const page of pages) {
     for (const email of page.mailto ?? []) addEmail(email, page.url);
@@ -552,6 +589,25 @@ export function extractContactDetails(pages: ReadonlyArray<{ url: string; text: 
 }
 
 export const EMPTY_CONTACT_DETAILS: ContactDetails = { emails: [], phones: [] };
+
+/**
+ * Stored contact data held to today's rules: rows saved before 2026-11-30
+ * carry careers pages, pages filed under /kontakt/, HR inboxes and phones
+ * written for local dialling.
+ */
+export function cleanStoredContacts(
+  row: { domain: string; location: string | null; contact_routes: readonly ContactRoute[] | null },
+  details: ContactDetails | null,
+): { routes: ContactRoute[]; details: ContactDetails | null } {
+  const routes = (row.contact_routes ?? []).filter(isUsableRoute);
+  if (!details) return { routes, details };
+  const phones = new Map<string, ContactPoint>();
+  for (const item of details.phones) {
+    const value = phoneForExport(item.value, row.location, row.domain);
+    if (value && !phones.has(value)) phones.set(value, { ...item, value });
+  }
+  return { routes, details: { emails: details.emails.filter((item) => !isNonSalesInbox(item.value)), phones: [...phones.values()] } };
+}
 
 // ---- Outreach language -----------------------------------------------------------
 
@@ -708,21 +764,42 @@ export function researchSummary(
 
 // ---- Export ------------------------------------------------------------------------
 
+/** Every confirmed reason with the words on the organisation's page that prove it, for exports. */
+export function whyItFitsText(criteria: readonly CriterionVerdict[]): string {
+  return criteria.filter((item) => item.verdict === 'met')
+    .map((item) => (item.quote ? `${item.criterion}: “${item.quote}”` : item.criterion))
+    .join('; ');
+}
+
+/** A stored phone in international form; older rows were saved as written on the page. */
+export function phoneForExport(value: string | null | undefined, location: string | null | undefined, domain = ''): string | null {
+  return toE164(value, countriesInText(location)[0] ?? countryFromDomain(domain));
+}
+
 export interface ProspectExportRow {
   name: string; domain: string; fitTier: FitTier; fitScore: number; location: string | null; sizeBand: string | null;
-  status: string; whyItFits: string; contactRoutes: string; draftSubject: string; draftBody: string;
+  status: string; whyItFits: string;
+  contactName: string | null; contactTitle: string | null; contactEmail: string | null; emailStatus: string | null;
+  publishedEmail: string | null; phone: string | null; contactPage: string | null;
+  draftSubject: string; draftBody: string;
 }
+
+// A value that is only a phone number in international form cannot run as a
+// formula, so it is written as is for Instantly, Clay and other importers.
+const PHONE_VALUE = /^\+\d{7,15}$/;
 
 const csvCell = (value: string | number | null) => {
   const text = value === null ? '' : String(value);
   // Leading = + - @ would run as a formula in a spreadsheet.
-  const safe = /^[=+\-@\t\r]/.test(text) ? `'${text}` : text;
+  const safe = /^[=+\-@\t\r]/.test(text) && !PHONE_VALUE.test(text) ? `'${text}` : text;
   return /[",\n\r]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 };
 
 export function prospectsToCsv(rows: readonly ProspectExportRow[]): string {
-  const header = ['Company', 'Website', 'Fit tier', 'Fit score', 'Location', 'Size', 'Status', 'Why it fits', 'Contact routes', 'Draft subject', 'Draft email'];
-  const lines = rows.map((row) => [row.name, `https://${row.domain}`, row.fitTier, row.fitScore, row.location, row.sizeBand, row.status,
-    row.whyItFits, row.contactRoutes, row.draftSubject, row.draftBody].map(csvCell).join(','));
+  const header = ['Company', 'Website', 'Fit tier', 'Fit score', 'Location', 'Size', 'Status', 'Why it fits',
+    'Contact name', 'Contact title', 'Contact email', 'Email status', 'Published email', 'Phone', 'Contact page', 'Draft subject', 'Draft email'];
+  const lines = rows.map((row) => [row.name, `https://${row.domain}`, row.fitTier, row.fitScore, row.location, row.sizeBand, row.status, row.whyItFits,
+    row.contactName, row.contactTitle, row.contactEmail, row.emailStatus, row.publishedEmail, row.phone, row.contactPage,
+    row.draftSubject, row.draftBody].map(csvCell).join(','));
   return [header.join(','), ...lines].join('\n');
 }
