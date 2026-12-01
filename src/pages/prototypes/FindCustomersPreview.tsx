@@ -67,7 +67,7 @@ const prospect = (id: string, name: string, domain: string, tier: 'A' | 'B' | 'C
   ],
   contact_routes: [{ kind: 'contact_page', value: `https://${domain}/contact`, sourceUrl: `https://${domain}/` }, { kind: 'generic_email', value: `hello@${domain}`, sourceUrl: `https://${domain}/contact` }],
   suggested_roles: ['Practice manager', 'Principal dentist'], blocked: false, status: 'new', feedback: null, pipeline_entry_id: null, contact_id: null,
-  last_checked_at: at(2), signals: [], contact: null,
+  last_checked_at: at(2), signals: [], contact: null, program_url: null, people: [],
   contact_unlocked: false, contact_available: { emails: 1, phones: 1 },
   contact_details: null,
   draft: tier === 'C' ? null : {
@@ -99,7 +99,8 @@ const prospects: ProspectRow[] = [
 // One reply and one sent message, so the A/B line and the named contact show.
 prospects[1] = {
   ...prospects[1], status: 'contacted', contact_id: 'preview-contact',
-  contact: { id: 'pc2', full_name: 'Amelia Hart', role: 'Practice Manager', email: 'amelia.hart@harbourdental.co.uk', email_status: 'valid', provider: 'hunter', sources: ['https://harbourdental.co.uk/team'], found_at: at(1) },
+  contact: { id: 'pc2', full_name: 'Amelia Hart', role: 'Practice Manager', email: 'amelia.hart@harbourdental.co.uk', email_status: 'valid', provider: 'hunter', sources: ['https://harbourdental.co.uk/team'], found_at: at(1),
+    first_name: 'Amelia', last_name: 'Hart', linkedin_url: null, source: 'team_page' },
   draft: { ...prospects[1].draft!, status: 'replied', sent_at: at(1), replied_at: at(0.5) },
 };
 prospects[3] = { ...prospects[3], status: 'contacted', draft: { ...prospects[3].draft!, chosen_variant: 'b', status: 'sent_manually', sent_at: at(1) } };

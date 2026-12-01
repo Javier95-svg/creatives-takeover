@@ -32,8 +32,8 @@ import { sendAdminEmail } from "../_shared/admin-alert.ts";
 import { kickResearchWorker } from "../_shared/gtm-research-kick.ts";
 import { finalizeRun, type ResearchRun } from "../_shared/gtm-research-pipeline.ts";
 import {
-  CONTACT_FIND_CREDITS, emailStatusFromVerifier, FOLLOW_UP_TARGET, parseDomainSearchPeople, pickDecisionMaker, RESEARCH_RUN_CREDITS,
-  registrableDomain, rerunEligible, runPrice, sanitizeSegment, type BusinessProfile, type FitTier, type ResearchRunKind,
+  CONTACT_FIND_CREDITS, emailStatusFromVerifier, FOLLOW_UP_TARGET, isPartOfLargerInstitution, parseDomainSearchPeople, parseEmailFinder, pickDecisionMaker, RESEARCH_RUN_CREDITS,
+  registrableDomain, rerunEligible, runPrice, sanitizeSegment, type BusinessProfile, type FitTier, type ResearchRunKind, type SitePerson,
 } from "../../../src/lib/gtmResearch.ts";
 
 const corsHeaders = {
@@ -129,14 +129,21 @@ async function createFollowUp(db: SupabaseClient, root: Run, kind: ResearchRunKi
   return data.id as string;
 }
 
-interface ProspectForContact { id: string; run_id: string | null; domain: string; suggested_roles: string[] | null }
+interface ProspectForContact { id: string; run_id: string | null; domain: string; name?: string | null; program_url?: string | null; people?: SitePerson[] | null; suggested_roles: string[] | null }
 type ContactOutcome = { status: "found"; contact: Record<string, unknown>; charged: number } | { status: "none" } | { status: "credits"; errorCode?: string };
+const CONTACT_COLUMNS = "id, run_id, domain, name, program_url, people, suggested_roles, fit_tier";
+
+interface ChosenContact { firstName: string; lastName: string; position: string; email: string; sources: string[]; linkedinUrl: string | null; status: "valid" | "catch_all"; source: "team_page" | "provider" }
 
 /**
- * One named decision-maker at a company from the contact-data provider:
- * people at the organisation's main domain (staff of innovate.umd.edu write
- * from umd.edu), the closest job title, then a deliverability check. One
- * credit is held and charged only when a deliverable address is found.
+ * One named decision-maker at a company, with a deliverable email:
+ *   1. the people the organisation names on its own team pages (find_people),
+ *      each looked up by name at its main domain (email finder), then verified;
+ *   2. otherwise the provider's people at that domain, by job title. For a
+ *      unit of a larger institution (a university program) the title must
+ *      name the program's area, so a random member of staff is never picked.
+ * Addresses are never guessed from a pattern. One credit is held and charged
+ * only when a deliverable address is found.
  */
 async function findContactFor(db: SupabaseClient, userId: string, prospect: ProspectForContact, idempotencyKey: string, apiKey: string): Promise<ContactOutcome> {
   const { data: existing } = await db.from("gtm_prospect_contacts").select("*").eq("prospect_id", prospect.id).limit(1);
@@ -146,26 +153,50 @@ async function findContactFor(db: SupabaseClient, userId: string, prospect: Pros
   const reservationId = reserved.reservationId!;
   try {
     const lookup = async (path: string) => {
+      await ledger(db, prospect.run_id, "contacts:hunter", CONTACT_LOOKUP_COST_USD / 2);
       const response = await fetch(`https://api.hunter.io/v2/${path}&api_key=${encodeURIComponent(apiKey)}`, { signal: AbortSignal.timeout(15_000) });
       if (!response.ok) throw new Error(`contact provider ${response.status}`);
       return response.json();
     };
-    await ledger(db, prospect.run_id, "contacts:hunter", CONTACT_LOOKUP_COST_USD);
+    const suppressedOf = async (emails: string[]) => {
+      if (!emails.length) return new Set<string>();
+      const { data } = await db.from("gtm_suppressions").select("email").not("email", "is", null).in("email", emails);
+      return new Set((data ?? []).map((row) => String(row.email).toLowerCase()));
+    };
+    const verify = async (email: string) => emailStatusFromVerifier(await lookup(`email-verifier?email=${encodeURIComponent(email)}`));
     const mainDomain = registrableDomain(prospect.domain);
-    const people = parseDomainSearchPeople(await lookup(`domain-search?domain=${encodeURIComponent(mainDomain)}&type=personal&limit=20`), prospect.domain);
-    const { data: suppressed } = people.length
-      ? await db.from("gtm_suppressions").select("email").not("email", "is", null).in("email", people.map((person) => person.email))
-      : { data: [] };
-    const blockedEmails = new Set((suppressed ?? []).map((row) => String(row.email).toLowerCase()));
-    const person = pickDecisionMaker(people.filter((candidate) => !blockedEmails.has(candidate.email)), prospect.suggested_roles ?? []);
-    const emailStatus = person ? emailStatusFromVerifier(await lookup(`email-verifier?email=${encodeURIComponent(person.email)}`)) : null;
-    if (!person || !emailStatus) {
+    let chosen: ChosenContact | null = null;
+
+    for (const person of (prospect.people ?? []).slice(0, 2)) {
+      const found = parseEmailFinder(await lookup(`email-finder?domain=${encodeURIComponent(mainDomain)}&first_name=${encodeURIComponent(person.firstName)}&last_name=${encodeURIComponent(person.lastName)}`), prospect.domain);
+      if (!found || (await suppressedOf([found.email])).has(found.email)) continue;
+      const status = await verify(found.email);
+      if (!status) continue;
+      chosen = { firstName: person.firstName, lastName: person.lastName, position: person.title, email: found.email, linkedinUrl: found.linkedinUrl, status, source: "team_page",
+        sources: [person.sourceUrl, ...found.sources.filter((source) => source !== person.sourceUrl)].slice(0, 3) };
+      break;
+    }
+
+    if (!chosen) {
+      const people = parseDomainSearchPeople(await lookup(`domain-search?domain=${encodeURIComponent(mainDomain)}&type=personal&limit=20`), prospect.domain);
+      const blocked = await suppressedOf(people.map((person) => person.email));
+      const person = pickDecisionMaker(people.filter((candidate) => !blocked.has(candidate.email)), prospect.suggested_roles ?? [],
+        { strict: isPartOfLargerInstitution(prospect.domain, prospect.program_url), organisationName: prospect.name ?? "" });
+      const status = person ? await verify(person.email) : null;
+      if (person && status) {
+        chosen = { firstName: person.firstName, lastName: person.lastName, position: person.position, email: person.email, sources: person.sources,
+          linkedinUrl: person.linkedinUrl ?? null, status, source: "provider" };
+      }
+    }
+
+    if (!chosen) {
       await release(db, reservationId, "no_contact_found");
       return { status: "none" };
     }
     const { data: contact, error } = await db.from("gtm_prospect_contacts").insert({
-      prospect_id: prospect.id, user_id: userId, full_name: `${person.firstName} ${person.lastName}`.trim(), role: person.position || null,
-      email: person.email, email_status: emailStatus, provider: "hunter", sources: person.sources,
+      prospect_id: prospect.id, user_id: userId, full_name: `${chosen.firstName} ${chosen.lastName}`.trim(), role: chosen.position || null,
+      first_name: chosen.firstName, last_name: chosen.lastName || null, linkedin_url: chosen.linkedinUrl, source: chosen.source,
+      email: chosen.email, email_status: chosen.status, provider: "hunter", sources: chosen.sources,
     }).select("*").single();
     if (error) throw new Error(error.message);
     const { data: charged } = await db.rpc("finalize_credit_reservation_v1", { p_reservation_id: reservationId, p_charge: CONTACT_FIND_CREDITS, p_metadata: { prospectId: prospect.id } });
@@ -478,7 +509,7 @@ serve(async (req) => {
       if (!idempotencyHeader) return json({ error: "Missing Idempotency-Key." }, 400);
       const prospectId = typeof body.prospectId === "string" && UUID.test(body.prospectId) ? body.prospectId : null;
       const { data: prospect } = prospectId
-        ? await db.from("gtm_prospect_companies").select("id, run_id, domain, suggested_roles, fit_tier").eq("id", prospectId).eq("user_id", user.id).maybeSingle()
+        ? await db.from("gtm_prospect_companies").select(CONTACT_COLUMNS).eq("id", prospectId).eq("user_id", user.id).maybeSingle()
         : { data: null };
       if (!prospect) return json({ error: "Company not found." }, 404);
       if (!(await unlockedIds([prospect.id as string])).has(prospect.id as string)) return json(PLAN_REQUIRED, 403);
@@ -499,7 +530,7 @@ serve(async (req) => {
       if (!root) return json({ error: "Research not found." }, 404);
       if (!(await withinBudget(db))) return json(PAUSED, 503);
       const { data: runs } = await db.from("gtm_research_runs").select("id").eq("user_id", user.id).or(`id.eq.${root.id},and(parent_run_id.eq.${root.id},kind.neq.initial)`);
-      const { data: candidates } = await db.from("gtm_prospect_companies").select("id, run_id, domain, suggested_roles, fit_tier, gtm_prospect_contacts(id)")
+      const { data: candidates } = await db.from("gtm_prospect_companies").select(`${CONTACT_COLUMNS}, gtm_prospect_contacts(id)`)
         .eq("user_id", user.id).in("run_id", (runs ?? []).map((row) => row.id as string)).in("fit_tier", ["A", "B"]).neq("status", "dismissed")
         .order("fit_score", { ascending: false }).limit(40);
       const withoutPerson = (candidates ?? []).filter((row) => !(row.gtm_prospect_contacts as unknown[] | null)?.length);

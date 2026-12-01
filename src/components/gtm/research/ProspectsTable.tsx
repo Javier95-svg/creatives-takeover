@@ -32,9 +32,11 @@ function ContactCell({ prospect }: { prospect: ProspectRow }) {
   }
   const email = prospect.contact?.email ?? prospect.contact_details?.emails[0]?.value ?? null;
   const phone = prospect.contact_details?.phones[0]?.value ?? null;
-  if (!email && !phone) return <span className="text-xs text-muted-foreground">Not published</span>;
+  const person = prospect.contact?.full_name ?? (prospect.people[0] ? `${prospect.people[0].firstName} ${prospect.people[0].lastName}` : null);
+  if (!email && !phone) return <span className="text-xs text-muted-foreground">{person ?? 'Not published'}</span>;
   return (
     <span className="block space-y-0.5 text-xs">
+      {person ? <span className="block truncate font-medium text-foreground">{person}</span> : null}
       {email ? <a href={`mailto:${email}`} onClick={stop} className="flex items-center gap-1.5 truncate text-foreground underline-offset-4 hover:underline"><Mail className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" /><span className="truncate">{email}</span></a> : null}
       {phone ? <a href={`tel:${phone}`} onClick={stop} className="flex items-center gap-1.5 text-foreground underline-offset-4 hover:underline"><Phone className="h-3 w-3 shrink-0 text-muted-foreground" aria-hidden="true" />{phone}</a> : null}
     </span>
@@ -59,7 +61,8 @@ export function ProspectsTable({ prospects, onOpen }: { prospects: readonly Pros
     const csv = prospectsToCsv(visible.map((prospect) => ({
       name: prospect.name, domain: prospect.domain, fitTier: prospect.fit_tier, fitScore: prospect.fit_score, location: prospect.location,
       sizeBand: prospect.size_band, status: STATUS_TEXT[prospect.status], whyItFits: whyItFitsText(prospect.criteria),
-      contactName: prospect.contact?.full_name ?? null, contactTitle: prospect.contact?.role ?? null,
+      contactName: prospect.contact?.full_name ?? (prospect.people[0] ? `${prospect.people[0].firstName} ${prospect.people[0].lastName}` : null),
+      contactTitle: prospect.contact ? prospect.contact.role : prospect.people[0]?.title ?? null,
       contactEmail: prospect.contact?.email ?? null, emailStatus: prospect.contact?.email_status ?? null,
       publishedEmail: prospect.contact_details?.emails[0]?.value ?? null,
       phone: prospect.contact_details?.phones[0]?.value ?? null,

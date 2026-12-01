@@ -5,7 +5,7 @@ import { createIdempotencyKey } from '@/lib/idempotency';
 import { captureEvent } from '@/lib/analytics';
 import type {
   BusinessProfile, BuyingSignal, Competitor, ContactDetails, ContactRoute, CriterionVerdict, DraftStatus, FitTier, ResearchRunKind, ResearchRunStatus,
-  ResearchStepKey, ResearchStepStatus, Segment,
+  ResearchStepKey, ResearchStepStatus, Segment, SitePerson,
 } from '@/lib/gtmResearch';
 import { cleanStoredContacts, EMPTY_CONTACT_DETAILS } from '@/lib/gtmResearch';
 
@@ -45,7 +45,10 @@ export interface ProspectDraft {
   sent_at: string | null; replied_at: string | null;
 }
 
-export interface ProspectContact { id: string; full_name: string; role: string | null; email: string; email_status: 'valid' | 'catch_all'; provider: string; sources: string[]; found_at: string }
+export interface ProspectContact {
+  id: string; full_name: string; role: string | null; email: string; email_status: 'valid' | 'catch_all'; provider: string; sources: string[]; found_at: string;
+  first_name: string | null; last_name: string | null; linkedin_url: string | null; source: 'team_page' | 'provider';
+}
 
 export interface ProspectRow {
   id: string; run_id: string | null; domain: string; name: string; description: string | null; location: string | null;
@@ -53,6 +56,10 @@ export interface ProspectRow {
   contact_routes: ContactRoute[]; suggested_roles: string[]; blocked: boolean; signals: BuyingSignal[];
   status: 'new' | 'shortlisted' | 'dismissed' | 'in_pipeline' | 'contacted'; feedback: { reason?: string; at?: string } | null;
   pipeline_entry_id: string | null; contact_id: string | null; last_checked_at: string;
+  /** The page where it was found, when more specific than its homepage. */
+  program_url: string | null;
+  /** People the organisation names on its own team pages, best match first. */
+  people: SitePerson[];
   draft: ProspectDraft | null;
   contact: ProspectContact | null;
   /** Published emails and phones, present only when the plan includes this lead's contact data. */
@@ -63,7 +70,7 @@ export interface ProspectRow {
 }
 
 /** Every column the app may read: contact_details is handed out only by gtm_prospect_contact_access_v1. */
-const PROSPECT_COLUMNS = 'id, run_id, user_id, project_id, domain, name, description, location, size_band, industry, fit_score, fit_tier, criteria, contact_routes, suggested_roles, blocked, status, feedback, pipeline_entry_id, last_checked_at, created_at, updated_at, contact_id, signals';
+const PROSPECT_COLUMNS = 'id, run_id, user_id, project_id, domain, name, description, location, size_band, industry, fit_score, fit_tier, criteria, contact_routes, suggested_roles, blocked, status, feedback, pipeline_entry_id, last_checked_at, created_at, updated_at, contact_id, signals, program_url, people';
 
 type ContactAccessRow = { prospect_id: string; contact_details: ContactDetails | null; unlocked: boolean; emails_available: number; phones_available: number; plan: string };
 
@@ -140,7 +147,7 @@ export function useGtmResearch(projectId: string | null) {
     ]);
     const runIds = [searchRoot.id, ...((family ?? []) as Array<{ id: string }>).map((row) => row.id)];
     const { data: prospectRows } = await db.from('gtm_prospect_companies')
-      .select(`${PROSPECT_COLUMNS}, gtm_outreach_drafts(id, subject, body, language, status, edited, variant_b_subject, variant_b_body, chosen_variant, sent_at, replied_at), gtm_prospect_contacts(id, full_name, role, email, email_status, provider, sources, found_at)`)
+      .select(`${PROSPECT_COLUMNS}, gtm_outreach_drafts(id, subject, body, language, status, edited, variant_b_subject, variant_b_body, chosen_variant, sent_at, replied_at), gtm_prospect_contacts(id, full_name, role, email, email_status, provider, sources, found_at, first_name, last_name, linkedin_url, source)`)
       .in('run_id', runIds).order('fit_score', { ascending: false });
     // Contact data comes from the server by plan; on failure everything stays locked.
     const ids = ((prospectRows ?? []) as Array<{ id: string }>).map((row) => row.id);
@@ -156,7 +163,7 @@ export function useGtmResearch(projectId: string | null) {
       // Older rows are held to today's contact rules (no careers pages, HR inboxes or local-only phones).
       const cleaned = cleanStoredContacts(row, granted?.unlocked ? granted.contact_details ?? EMPTY_CONTACT_DETAILS : null);
       return {
-        ...row, contact_routes: cleaned.routes, signals: row.signals ?? [], draft: Array.isArray(drafts) ? drafts[0] ?? null : drafts ?? null, contact: contacts?.[0] ?? null,
+        ...row, contact_routes: cleaned.routes, signals: row.signals ?? [], people: row.people ?? [], draft: Array.isArray(drafts) ? drafts[0] ?? null : drafts ?? null, contact: contacts?.[0] ?? null,
         contact_details: cleaned.details,
         contact_unlocked: Boolean(granted?.unlocked),
         contact_available: { emails: granted?.emails_available ?? 0, phones: granted?.phones_available ?? 0 },

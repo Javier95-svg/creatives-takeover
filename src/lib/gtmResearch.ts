@@ -12,7 +12,7 @@ import { toE164 } from './phoneNumbers.ts';
 
 export type ResearchRunStatus = 'analyzing' | 'needs_review' | 'queued' | 'running' | 'partial' | 'completed' | 'failed' | 'cancelled';
 export type ResearchStepKey = 'read_site' | 'understand_business' | 'find_competitors' | 'propose_segments'
-  | 'discover_companies' | 'qualify_companies' | 'find_signals' | 'draft_outreach' | 'finalize';
+  | 'discover_companies' | 'qualify_companies' | 'find_signals' | 'find_people' | 'draft_outreach' | 'finalize';
 /**
  * initial: a full run after the founder confirms a segment (also a second
  * segment started from an earlier analysis). The rest add companies to an
@@ -95,7 +95,7 @@ export function listFrom(raw: unknown, ...keys: string[]): unknown[] {
 }
 
 export const ANALYSIS_STEPS: readonly ResearchStepKey[] = ['read_site', 'understand_business', 'find_competitors', 'propose_segments'];
-export const RESEARCH_STEPS: readonly ResearchStepKey[] = ['discover_companies', 'qualify_companies', 'find_signals', 'draft_outreach', 'finalize'];
+export const RESEARCH_STEPS: readonly ResearchStepKey[] = ['discover_companies', 'qualify_companies', 'find_signals', 'find_people', 'draft_outreach', 'finalize'];
 
 /** What each step is called on the timeline. */
 export const STEP_TITLES: Record<ResearchStepKey, string> = {
@@ -106,6 +106,7 @@ export const STEP_TITLES: Record<ResearchStepKey, string> = {
   discover_companies: 'Find companies',
   qualify_companies: 'Check each company',
   find_signals: 'Look for recent news',
+  find_people: 'Find the people to contact',
   draft_outreach: 'Write outreach drafts',
   finalize: 'Prepare your results',
 };
@@ -664,7 +665,7 @@ export function parseSignals(raw: unknown, allowedUrls: ReadonlySet<string>, now
 
 // ---- Named decision-makers (Phase B, contact-data provider) ------------------------
 
-export interface ContactCandidate { firstName: string; lastName: string; position: string; email: string; confidence: number; sources: string[] }
+export interface ContactCandidate { firstName: string; lastName: string; position: string; email: string; confidence: number; sources: string[]; linkedinUrl?: string | null }
 
 /** People a domain search returned; generic inboxes and nameless rows are left out. */
 export function parseDomainSearchPeople(raw: unknown, domain: string): ContactCandidate[] {
@@ -680,25 +681,161 @@ export function parseDomainSearchPeople(raw: unknown, domain: string): ContactCa
     const sources = (Array.isArray(value.sources) ? value.sources : [])
       .map((source) => (source && typeof source === 'object' ? clean((source as Record<string, unknown>).uri, 300) : ''))
       .filter(Boolean).slice(0, 3);
-    return [{ firstName, lastName: clean(value.last_name, 60), position: clean(value.position, 120), email, confidence: Number(value.confidence) || 0, sources }];
+    const linkedin = clean(value.linkedin, 300);
+    return [{ firstName, lastName: clean(value.last_name, 60), position: clean(value.position, 120), email, confidence: Number(value.confidence) || 0, sources,
+      linkedinUrl: /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i.test(linkedin) ? linkedin : null }];
   });
 }
 
 const SENIOR = /\b(founder|co-founder|owner|ceo|chief|president|director|head|partner|principal|vp|manager|lead)\b/i;
 const words = (value: string) => value.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2);
 
-/** The person whose job title best matches the roles to contact; senior titles break ties. */
-export function pickDecisionMaker(people: readonly ContactCandidate[], roles: readonly string[]): ContactCandidate | null {
+// Title words every department has: on their own they say nothing about
+// whether a director runs the program or the car parks.
+const GENERIC_TITLE_WORDS = new Set([
+  'director', 'directors', 'manager', 'head', 'lead', 'leader', 'officer', 'coordinator', 'senior', 'executive', 'assistant', 'associate',
+  'chief', 'vice', 'deputy', 'interim', 'acting', 'principal', 'partner', 'managing', 'general', 'program', 'programme', 'programs', 'programmes',
+  'and', 'the', 'for', 'office', 'team', 'department', 'university', 'college', 'school', 'centre', 'center', 'institute',
+]);
+
+/**
+ * How well a job title matches the roles to contact. `specific` counts the
+ * words that name the area (entrepreneurship, incubator, practice) from the
+ * roles or the organisation's own name, not the generic "director".
+ */
+export function titleMatch(title: string, roles: readonly string[], organisationName = ''): { overlap: number; specific: number; senior: boolean; score: number } {
   const wanted = new Set(roles.flatMap(words));
+  const named = new Set(words(organisationName).filter((word) => !GENERIC_TITLE_WORDS.has(word)));
+  const titleWords = words(title);
+  const overlap = titleWords.filter((word) => wanted.has(word)).length;
+  const specific = titleWords.filter((word) => !GENERIC_TITLE_WORDS.has(word) && (wanted.has(word) || named.has(word) || [...named].some((name) => name.length > 5 && word.startsWith(name.slice(0, 6))))).length;
+  const senior = SENIOR.test(title);
+  return { overlap, specific, senior, score: overlap * 10 + specific * 8 + (senior ? 5 : 0) };
+}
+
+/**
+ * The person whose job title best matches the roles to contact; senior titles
+ * break ties. `strict` is for a large institution's whole staff (a university
+ * domain): the title must name the area, so a "Director of Facilities" is not
+ * picked for an incubator (2026-11-30 audit).
+ */
+export function pickDecisionMaker(people: readonly ContactCandidate[], roles: readonly string[], options: { strict?: boolean; organisationName?: string } = {}): ContactCandidate | null {
   let best: { person: ContactCandidate; score: number } | null = null;
   for (const person of people) {
     if (!person.position) continue;
-    const overlap = words(person.position).filter((word) => wanted.has(word)).length;
-    const score = overlap * 10 + (SENIOR.test(person.position) ? 5 : 0) + person.confidence / 100;
-    if (overlap === 0 && !SENIOR.test(person.position)) continue;
+    const match = titleMatch(person.position, roles, options.organisationName);
+    if (options.strict ? match.specific === 0 : match.overlap === 0 && !match.senior) continue;
+    const score = match.score + person.confidence / 100;
     if (!best || score > best.score) best = { person, score };
   }
   return best?.person ?? null;
+}
+
+// ---- Named people on the organisation's own pages (Phase 1, 2026-11-30) ------------------
+
+/** Someone the organisation names on its own site, with the words that prove it. */
+export interface SitePerson { firstName: string; lastName: string; title: string; quote: string; sourceUrl: string }
+
+const TEAM_PAGE = /\/(team|our-team|the-team|meet-the-team|staff|our-staff|people|our-people|leadership|management|who-we-are|about|about-us|contact|contact-us|kontakt|ansprechpartner|ansprechpersonen|mitarbeiter|mitarbeitende|personen|team-und-kontakt|ueber-uns|uber-uns|equipo|nuestro-equipo|quienes-somos|equipe|notre-equipe|chi-siamo|organisatie|organisation|staff-directory|faculty-and-staff)(\/|$)/i;
+const STRONG_TEAM_PAGE = /\/(team|our-team|the-team|meet-the-team|staff|our-staff|people|our-people|leadership|ansprechpartner|ansprechpersonen|mitarbeiter|mitarbeitende|equipo|nuestro-equipo|equipe|notre-equipe)(\/|$)/i;
+const pageKey = (value: string) => value.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
+
+/**
+ * The organisation's team, staff or about pages not read yet, best first.
+ * Inside a larger site (a program on a university domain) only pages in the
+ * program's own section count: the university's about page names its rector.
+ */
+export function teamPageLinks(pages: ReadonlyArray<{ url: string; links?: readonly string[] }>, domain: string, programUrl: string | null | undefined, limit = 2): string[] {
+  const read = new Set(pages.map((page) => pageKey(page.url)));
+  let section = '';
+  try { section = programUrl ? new URL(programUrl).pathname.replace(/\/+$/, '') : ''; } catch { section = ''; }
+  const scored = new Map<string, number>();
+  for (const page of pages) {
+    for (const link of page.links ?? []) {
+      if (normalizeDomain(link) !== domain) continue;
+      let path: string;
+      try { path = new URL(link).pathname; } catch { continue; }
+      if (!TEAM_PAGE.test(path) || NOT_A_CONTACT_PAGE.test(path) || read.has(pageKey(link))) continue;
+      const inSection = Boolean(section) && path.startsWith(`${section}/`);
+      if (section && !inSection) continue;
+      const url = link.replace(/[?#].*$/, '');
+      const score = (STRONG_TEAM_PAGE.test(path) ? 2 : 1) + (inSection ? 1 : 0);
+      if ((scored.get(url) ?? 0) < score) scored.set(url, score);
+    }
+  }
+  return [...scored.entries()].sort((a, b) => b[1] - a[1]).slice(0, limit).map(([url]) => url);
+}
+
+const NAME_PART = /^[\p{Lu}][\p{L}'’.-]*(?:[ -][\p{L}'’.-]+){0,3}$/u;
+
+/**
+ * People named on the pages we read. Each is kept only when the quote is on
+ * one of those pages and contains the person's last name and job title: the
+ * model may read, only the page may prove.
+ */
+export function parseSitePeople(raw: unknown, pages: ReadonlyArray<{ url: string; text: string }>, limit = 6): SitePerson[] {
+  const seen = new Set<string>();
+  const result: SitePerson[] = [];
+  for (const item of listFrom(raw, 'people', 'team', 'contacts')) {
+    if (!item || typeof item !== 'object') continue;
+    const value = item as Record<string, unknown>;
+    const firstName = clean(value.firstName ?? value.first_name, 40);
+    const lastName = clean(value.lastName ?? value.last_name, 60);
+    const title = clean(value.title ?? value.position ?? value.role, 120);
+    const quote = clean(value.quote, 300);
+    if (!NAME_PART.test(firstName) || !NAME_PART.test(lastName) || firstName.replace(/[^\p{L}]/gu, '').length < 2 || lastName.replace(/[^\p{L}]/gu, '').length < 2) continue;
+    if (title.length < 3 || /@|https?:/i.test(`${firstName} ${lastName} ${title}`)) continue;
+    const quoteText = normaliseText(quote);
+    if (!quoteText.includes(normaliseText(lastName))) continue;
+    const titleWords = words(title);
+    if (!titleWords.length || titleWords.filter((word) => quoteText.includes(normaliseText(word))).length * 2 < titleWords.length) continue;
+    const cited = typeof value.sourceUrl === 'string' ? pages.find((page) => page.url === value.sourceUrl) : undefined;
+    const page = cited && quoteAppearsIn(quote, cited.text) ? cited : pages.find((candidate) => quoteAppearsIn(quote, candidate.text));
+    if (!page) continue;
+    const key = `${firstName} ${lastName}`.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    result.push({ firstName, lastName, title, quote, sourceUrl: page.url });
+    if (result.length >= limit) break;
+  }
+  return result;
+}
+
+/** The (at most two) people on the organisation's own pages whose titles best match the roles to contact. */
+export function pickSitePeople(people: readonly SitePerson[], roles: readonly string[], organisationName = '', limit = 2): SitePerson[] {
+  return people
+    .map((person) => ({ person, match: titleMatch(person.title, roles, organisationName) }))
+    .filter(({ match }) => match.overlap > 0 || match.specific > 0 || match.senior)
+    .sort((a, b) => b.match.score - a.match.score)
+    .slice(0, limit)
+    .map(({ person }) => person);
+}
+
+const ACADEMIC_DOMAIN = /(\.edu|\.edu\.[a-z]{2}|\.ac\.[a-z]{2}|\.ac\.[a-z]{2}\.[a-z]{2})$/i;
+
+/**
+ * True when the organisation is a unit of a larger institution: a university
+ * domain, a subdomain, or a program page inside a larger site. Its domain's
+ * staff list is the whole institution, so a domain-wide people search needs a
+ * title that names the program's area.
+ */
+export function isPartOfLargerInstitution(domain: string, programUrl?: string | null): boolean {
+  if (ACADEMIC_DOMAIN.test(domain) || registrableDomain(domain) !== domain) return true;
+  try { return Boolean(programUrl && new URL(programUrl).pathname.replace(/\/+$/, '')); } catch { return false; }
+}
+
+/** The address the provider's email finder returned for one named person, at the organisation's domain. */
+export function parseEmailFinder(raw: unknown, domain: string): { email: string; linkedinUrl: string | null; sources: string[] } | null {
+  const data = (raw as { data?: Record<string, unknown> } | null)?.data;
+  if (!data || typeof data !== 'object') return null;
+  const email = clean(data.email, 200).toLowerCase();
+  const host = normalizeDomain(email.split('@')[1]);
+  if (!/^[^@\s]+@[^@\s]+$/.test(email) || !host || registrableDomain(host) !== registrableDomain(domain)) return null;
+  const sources = (Array.isArray(data.sources) ? data.sources : [])
+    .map((source) => (source && typeof source === 'object' ? clean((source as Record<string, unknown>).uri, 300) : ''))
+    .filter(Boolean).slice(0, 3);
+  const linkedin = clean(data.linkedin_url ?? data.linkedin, 300);
+  return { email, linkedinUrl: /^https:\/\/([a-z]{2,3}\.)?linkedin\.com\//i.test(linkedin) ? linkedin : null, sources };
 }
 
 /** Only deliverable answers are kept: "valid", or a domain that accepts every address. */

@@ -20,7 +20,7 @@ import { resolvePulseContext } from "./pulse-context.ts";
 import {
   chargeForRun, checkLocation, dedupeCandidates, extractContactDetails, extractContactRoutes, feedbackLessons, languageForLocation, listFrom, MAX_CANDIDATES, MAX_SEARCHES_PER_RUN,
   MAX_SIGNAL_SEARCHES, normalizeDomain, parseBusinessProfile, parseCandidates, parseCompetitors, parseDraft, parseSegments, parseSignals,
-  parseVerdicts, QUALIFY_BATCH_SIZE, quoteAppearsIn, scoreFit, verifyVerdicts, type BusinessProfile, type BuyingSignal, type Candidate, type Competitor,
+  parseSitePeople, parseVerdicts, pickSitePeople, QUALIFY_BATCH_SIZE, quoteAppearsIn, scoreFit, teamPageLinks, verifyVerdicts, type BusinessProfile, type BuyingSignal, type Candidate, type Competitor,
   type ContactDetails, type ContactRoute, type ResearchRunKind, type ResearchStepKey, type Segment,
 } from "../../../src/lib/gtmResearch.ts";
 
@@ -430,19 +430,22 @@ async function companyPages(db: SupabaseClient, candidate: Candidate): Promise<{
  * the check show no email or phone but link to a contact page, that page is
  * read too (one extra request, cached with the rest).
  */
+/** One page, read at most once every 30 days (cached with the organisations' pages). */
+async function readPageCached(db: SupabaseClient, url: string): Promise<CrawledPage[]> {
+  const cacheKey = urlKey(url);
+  const { data: cached } = await db.from("gtm_domain_cache").select("pages, fetched_at").eq("domain", cacheKey).maybeSingle();
+  if (cached && Date.now() - Date.parse(cached.fetched_at as string) < 30 * 86_400_000) return (cached.pages ?? []) as CrawledPage[];
+  const crawl = await crawlSite(url, { maxPages: 1, timeoutMs: 6_000 });
+  await db.from("gtm_domain_cache").upsert({ domain: cacheKey, pages: crawl.pages, blocked: crawl.blocked, http_status: crawl.status, fetched_at: new Date().toISOString() });
+  return crawl.pages;
+}
+
 async function contactFor(db: SupabaseClient, candidate: Candidate, pages: CrawledPage[], country: string | null): Promise<{ routes: ContactRoute[]; details: ContactDetails }> {
   let routes = extractContactRoutes(pages, candidate.domain);
   let details = extractContactDetails(pages, candidate.domain, country);
   const contactPage = routes.find((route) => route.kind === "contact_page")?.value;
   if (!details.emails.length && !details.phones.length && contactPage && !pages.some((page) => urlKey(page.url) === urlKey(contactPage))) {
-    const cacheKey = urlKey(contactPage);
-    const { data: cached } = await db.from("gtm_domain_cache").select("pages, fetched_at").eq("domain", cacheKey).maybeSingle();
-    let extra = cached && Date.now() - Date.parse(cached.fetched_at as string) < 30 * 86_400_000 ? (cached.pages ?? []) as CrawledPage[] : null;
-    if (!extra) {
-      const crawl = await crawlSite(contactPage, { maxPages: 1, timeoutMs: 6_000 });
-      extra = crawl.pages;
-      await db.from("gtm_domain_cache").upsert({ domain: cacheKey, pages: crawl.pages, blocked: crawl.blocked, http_status: crawl.status, fetched_at: new Date().toISOString() });
-    }
+    const extra = await readPageCached(db, contactPage);
     if (extra.length) {
       routes = extractContactRoutes([...pages, ...extra], candidate.domain);
       details = extractContactDetails([...pages, ...extra], candidate.domain, country);
@@ -517,6 +520,8 @@ async function qualifyCompanies(db: SupabaseClient, run: ResearchRun, step: Rese
       contact_routes: contact.routes,
       contact_details: contact.details,
       suggested_roles: roles, blocked: item.blocked, last_checked_at: now, updated_at: now,
+      // The page where the organisation was found when more specific than its homepage (a program inside a university site).
+      program_url: item.candidate.url ?? null,
     };
     const existing = await (run.project_id
       ? db.from("gtm_prospect_companies").select("id, status").eq("user_id", run.user_id).eq("project_id", run.project_id).eq("domain", row.domain).maybeSingle()
@@ -541,12 +546,12 @@ async function qualifyCompanies(db: SupabaseClient, run: ResearchRun, step: Rese
 async function findSignals(db: SupabaseClient, run: ResearchRun): Promise<StepOutcome> {
   const { data: top } = await db.from("gtm_prospect_companies").select("id, name, domain")
     .eq("run_id", run.id).in("fit_tier", ["A", "B"]).order("fit_score", { ascending: false }).limit(MAX_SIGNAL_SEARCHES);
-  if (!top?.length) return { log: "No matching companies to look up", status: "partial", next: [{ key: "draft_outreach" }] };
+  if (!top?.length) return { log: "No matching companies to look up", status: "partial", next: [{ key: "find_people" }] };
   const results = await Promise.allSettled(top.map((prospect) =>
     search(db, run.id, `"${prospect.name}" ${prospect.domain} hiring OR funding OR launch OR expansion OR partnership`, 5, "year")));
   const found = top.map((prospect, index) => ({ prospect, sources: results[index].status === "fulfilled" ? (results[index] as PromiseFulfilledResult<WebSearchResult>).value.sources : [] }))
     .filter((item) => item.sources.length);
-  if (!found.length) return { log: "No recent news found", status: "partial", next: [{ key: "draft_outreach" }] };
+  if (!found.length) return { log: "No recent news found", status: "partial", next: [{ key: "find_people" }] };
   const today = new Date().toISOString().slice(0, 10);
   const raw = await askJson(db, run.id, "gtm-research-signals",
     `From search results about specific companies, list recent events about that exact company (same name or website): hiring, funding, a launch, an expansion, a partnership, other news. Each needs the date the result states (YYYY-MM-DD or YYYY-MM) and that result's URL as sourceUrl. Skip anything undated, about another company, or older than 12 months. Today is ${today}.`,
@@ -565,11 +570,72 @@ async function findSignals(db: SupabaseClient, run: ResearchRun): Promise<StepOu
     log: withNews ? `Found recent news for ${withNews} of ${top.length} top companies` : "No dated news in the last 12 months",
     status: withNews ? "done" : "partial",
     runPatch: { counts: { ...run.counts, signals: withNews } },
-    next: [{ key: "draft_outreach" }],
+    next: [{ key: "find_people" }],
   };
 }
 
-// ---- 8. Outreach drafts, two versions each (five companies per invocation) ---------------------
+// ---- 8. The people to contact, from each organisation's own pages (five per invocation) --------
+
+const PEOPLE_BATCH_SIZE = 5;
+const PEOPLE_LIMIT = 20;
+
+/**
+ * Named people for the strong and good fits, read from the organisation's own
+ * team, staff and about pages (2026-11-30 audit: a list of organisations with
+ * nobody to write to). Free: no contact-data provider is called. Every person
+ * is kept only when the quote with their name and title is on the page. The
+ * email lookup stays on the founder's "Find the right person" button.
+ */
+async function findPeople(db: SupabaseClient, run: ResearchRun, step: ResearchStep): Promise<StepOutcome> {
+  const { data: rows } = await db.from("gtm_prospect_companies").select("id, name, domain, program_url, suggested_roles, fit_tier")
+    .eq("run_id", run.id).in("fit_tier", ["A", "B"]).order("fit_score", { ascending: false }).limit(PEOPLE_LIMIT);
+  const done = new Set((await previousDetail(db, run.id, "find_people")).flatMap((detail) => (detail.checked as string[] | undefined) ?? []));
+  const waiting = (rows ?? []).filter((row) => !done.has(row.id as string));
+  const batch = waiting.slice(0, PEOPLE_BATCH_SIZE);
+  if (!batch.length) return { log: "No companies to look up", status: "partial", next: [{ key: "draft_outreach" }] };
+
+  const gathered = await Promise.all(batch.map(async (row) => {
+    const candidate: Candidate = { name: String(row.name), domain: String(row.domain), foundVia: "", ...(row.program_url ? { url: String(row.program_url) } : {}) };
+    const { pages } = await companyPages(db, candidate);
+    const extra = (await Promise.all(teamPageLinks(pages, candidate.domain, candidate.url).map((url) => readPageCached(db, url)))).flat();
+    // Team pages first: that is where names and titles are.
+    return { row, pages: [...extra, ...pages] };
+  }));
+  const readable = gathered.filter((item) => item.pages.length);
+  let answers: Array<Record<string, unknown>> = [];
+  if (readable.length) {
+    try {
+      const raw = await askJson(db, run.id, "gtm-research-people",
+        "From each organisation's own web pages, list the people who work there, with their job title. Include only people named on the pages given. For each, copy into quote, word for word from one page (at most 30 words), the text that shows their name and their title, and give that page's URL as sourceUrl. Leave out students, alumni, mentors, coaches, investors, founders of companies the organisation supports, speakers, jury members, advisory board members, people quoted in testimonials or news, and people from other organisations. Never guess a name or a title.",
+        `${readable.map((item) => `### id: ${item.row.id} — ${item.row.name} (${item.row.domain})\n${pagesBlock(item.pages.slice(0, 4), 1_800)}`).join("\n\n")}\n\nReturn JSON only: {"companies":[{"id":"","people":[{"firstName":"","lastName":"","title":"","quote":"","sourceUrl":""}]}]}`,
+        2_500, 50_000);
+      answers = listFrom(raw, "companies", "organisations", "results").filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object");
+    } catch (error) {
+      // Names are a bonus on top of the companies: a failed read never stops the run.
+      console.warn("gtm-research-people: no answer", error instanceof Error ? error.message : error);
+    }
+  }
+  let named = 0;
+  for (const item of gathered) {
+    const entry = answers.find((answer) => answer.id === item.row.id)
+      ?? answers.find((answer) => normalizeDomain(String(answer.domain ?? "")) === item.row.domain);
+    const people = pickSitePeople(parseSitePeople({ people: entry?.people }, item.pages), (item.row.suggested_roles ?? []) as string[], String(item.row.name));
+    if (!people.length) continue;
+    await db.from("gtm_prospect_companies").update({ people }).eq("id", item.row.id);
+    named += 1;
+  }
+  const total = (Number(run.counts.people) || 0) + named;
+  const more = waiting.length > batch.length && step.batch < 3;
+  return {
+    log: `Found the people to contact at ${total} of ${(rows ?? []).length} companies${more ? "…" : ""}`,
+    status: named ? "done" : "partial",
+    detail: { checked: batch.map((row) => row.id), named },
+    runPatch: { counts: { ...run.counts, people: total } },
+    next: more ? [{ key: "find_people", batch: step.batch + 1 }] : [{ key: "draft_outreach" }],
+  };
+}
+
+// ---- 9. Outreach drafts, two versions each (five companies per invocation) ---------------------
 
 async function draftOutreach(db: SupabaseClient, run: ResearchRun, step: ResearchStep): Promise<StepOutcome> {
   const { data: prospects } = await db.from("gtm_prospect_companies")
@@ -665,6 +731,7 @@ export const STEP_HANDLERS: Record<ResearchStepKey, (db: SupabaseClient, run: Re
   discover_companies: discoverCompanies,
   qualify_companies: qualifyCompanies,
   find_signals: (db, run) => findSignals(db, run),
+  find_people: findPeople,
   draft_outreach: draftOutreach,
   finalize: (db, run) => finalizeRun(db, run),
 };

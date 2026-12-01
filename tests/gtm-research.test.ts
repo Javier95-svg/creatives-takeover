@@ -8,6 +8,7 @@ import {
   cleanPhone, extractContactDetails, personalizeDraft, pickDecisionMaker, prospectsToCsv, quoteAppearsIn, rerunEligible, runPrice, sanitizeSegment, scoreFit, STEP_TITLES, variantStats,
   verifyVerdicts, type CriterionVerdict, type SegmentCriterion,
   cleanStoredContacts, isContactPageUrl, isNonSalesInbox, isUsableRoute, phoneForExport, whyItFitsText,
+  isPartOfLargerInstitution, parseEmailFinder, parseSitePeople, pickSitePeople, teamPageLinks,
 } from '../src/lib/gtmResearch.ts';
 import { toE164 } from '../src/lib/phoneNumbers.ts';
 import { extractLinks, parseRobots, parseRobotsDisallow, pickInternalPages, robotsAllows } from '../supabase/functions/_shared/site-crawler.ts';
@@ -201,6 +202,57 @@ test('audit: older stored contacts are held to the same rules', () => {
   assert.deepEqual(cleaned.details?.phones.map((item) => item.value), ['+12507216000']);
 });
 
+// ---- Phase 1: named decision makers -----------------------------------------------------------
+
+test('people come only from the organisation\'s own pages, with their name and title in a quote on the page', () => {
+  const pages = [{ url: 'https://www.uvic.ca/innovation/team', text: 'Our team. Tom West, Director, Innovation Centre, leads the venture program. Mentors include Sara Lee of Acme.' }];
+  const people = parseSitePeople({ people: [
+    { firstName: 'Tom', lastName: 'West', title: 'Director, Innovation Centre', quote: 'Tom West, Director, Innovation Centre, leads the venture program', sourceUrl: 'https://www.uvic.ca/innovation/team' },
+    { firstName: 'Tom', lastName: 'West', title: 'Director, Innovation Centre', quote: 'Tom West, Director, Innovation Centre, leads the venture program' },
+    { firstName: 'Ann', lastName: 'Made-Up', title: 'Program Manager', quote: 'Ann Made-Up, Program Manager of the incubator', sourceUrl: 'https://www.uvic.ca/innovation/team' },
+    { firstName: 'Tom', lastName: 'West', title: 'Chief Executive Officer', quote: 'Tom West, Director, Innovation Centre, leads the venture program' },
+    { firstName: 'info', lastName: 'uvic', title: 'Inbox', quote: 'x' },
+  ] }, pages);
+  assert.deepEqual(people.map((person) => `${person.firstName} ${person.lastName} · ${person.title}`), ['Tom West · Director, Innovation Centre'],
+    'deduplicated; invented names, and a title the quote does not show, are dropped');
+  assert.equal(people[0].sourceUrl, 'https://www.uvic.ca/innovation/team');
+});
+
+test('team pages are looked for inside the program\'s own section of a larger site', () => {
+  const pages = [{ url: 'https://www.uvic.ca/innovation/', links: ['https://www.uvic.ca/about', 'https://www.uvic.ca/innovation/our-team', 'https://www.uvic.ca/innovation/about',
+    'https://www.uvic.ca/faculty-staff/careers', 'https://other.org/team', 'https://www.uvic.ca/innovation/kontakt/impressum'] }];
+  assert.deepEqual(teamPageLinks(pages, 'uvic.ca', 'https://www.uvic.ca/innovation/'), ['https://www.uvic.ca/innovation/our-team', 'https://www.uvic.ca/innovation/about']);
+  assert.deepEqual(teamPageLinks([{ url: 'https://acme.io/', links: ['https://acme.io/about', 'https://acme.io/team'] }], 'acme.io', null), ['https://acme.io/team', 'https://acme.io/about']);
+});
+
+test('the right person by title: a university\'s whole staff needs a title that names the program\'s area', () => {
+  const staff = [
+    { firstName: 'Bob', lastName: 'Grey', position: 'Director of Facilities', email: 'bgrey@bu.edu', confidence: 99, sources: [] },
+    { firstName: 'Ana', lastName: 'Ruiz', position: 'Executive Director, Innovate@BU', email: 'aruiz@bu.edu', confidence: 70, sources: [] },
+  ];
+  const roles = ['Director of Entrepreneurship', 'Incubator Manager', 'Program Director'];
+  assert.equal(pickDecisionMaker(staff, roles, { strict: true, organisationName: 'Innovate@BU' })?.email, 'aruiz@bu.edu', 'the program\'s own name counts');
+  assert.equal(pickDecisionMaker(staff.slice(0, 1), roles, { strict: true, organisationName: 'Innovate@BU' }), null, '"Director" alone is not enough at a university');
+  assert.equal(pickDecisionMaker(staff.slice(0, 1), roles)?.email, 'bgrey@bu.edu', 'small organisations keep the looser rule');
+  assert.ok(isPartOfLargerInstitution('bu.edu'));
+  assert.ok(isPartOfLargerInstitution('engine.hpi.de'));
+  assert.ok(isPartOfLargerInstitution('fu-berlin.de', 'https://www.fu-berlin.de/sites/profund/'));
+  assert.equal(isPartOfLargerInstitution('utrechtinc.nl', 'https://utrechtinc.nl/'), false);
+  const site = pickSitePeople([
+    { firstName: 'Lea', lastName: 'Ng', title: 'Communications Assistant', quote: '', sourceUrl: '' },
+    { firstName: 'Tom', lastName: 'West', title: 'Director, Innovation Centre', quote: '', sourceUrl: '' },
+  ], roles, 'University of Victoria Innovation Centre');
+  assert.deepEqual(site.map((person) => person.lastName), ['West']);
+});
+
+test('the email finder answer is used only at the organisation\'s own domain', () => {
+  assert.deepEqual(parseEmailFinder({ data: { email: 'TWest21@uvic.ca', linkedin_url: 'https://www.linkedin.com/in/tomwest', sources: [{ uri: 'https://uvic.ca/team' }] } }, 'innovation.uvic.ca'),
+    { email: 'twest21@uvic.ca', linkedinUrl: 'https://www.linkedin.com/in/tomwest', sources: ['https://uvic.ca/team'] });
+  assert.equal(parseEmailFinder({ data: { email: 'tom@gmail.com' } }, 'uvic.ca'), null);
+  assert.equal(parseEmailFinder({ data: { email: null } }, 'uvic.ca'), null);
+  assert.equal(parseEmailFinder({ data: { email: 'a@uvic.ca', linkedin_url: 'javascript:alert(1)' } }, 'uvic.ca')?.linkedinUrl, null);
+});
+
 test('audit: "Why it fits" exports every confirmed reason with its proof, not "+2 more"', () => {
   const text = whyItFitsText([
     verdict('c1', 'met', 'Offers student startup incubation', 'https://x.nl/'), verdict('c2', 'unknown'), verdict('c3', 'met', 'cohorts of 12 teams', 'https://x.nl/'),
@@ -263,7 +315,8 @@ const SITES: Record<string, string> = {
   'https://brightsmile.app/': html('BrightSmile', 'BrightSmile is online booking software for independent dental clinics. It cuts no-shows with reminders.', ['/pricing']),
   'https://brightsmile.app/pricing': html('Pricing', 'Plans from £49 a month per clinic.'),
   'https://toplist.example/': html('Top dental clinics in Leeds', 'The best independent clinics in Leeds.', ['https://smilesleeds.co.uk/', 'https://gentledental.co.uk/', 'https://megadental.com/']),
-  'https://smilesleeds.co.uk/': html('Smiles Leeds', 'Smiles is an independent dental clinic in Leeds, United Kingdom. Book your appointment online any time. Contact hello@smilesleeds.co.uk', ['/contact']),
+  'https://smilesleeds.co.uk/': html('Smiles Leeds', 'Smiles is an independent dental clinic in Leeds, United Kingdom. Book your appointment online any time. Contact hello@smilesleeds.co.uk', ['/contact', '/our-team']),
+  'https://smilesleeds.co.uk/our-team': html('Our team', 'Meet the team. Amy Hart, Practice Manager, runs bookings and the front desk. Tom Reed, Dental Nurse, has been with us since 2019.'),
   'https://gentledental.co.uk/': html('Gentle Dental', 'Gentle Dental is an independent dental clinic run by Dr Shah. Family dentistry in a calm setting.'),
   'https://fakeclaims.co.uk/': html('Fake Claims Dental', 'A dental practice. Opening hours Monday to Friday.'),
   'https://megadental.com/': html('MegaDental Group', 'MegaDental is a corporate group operating 400 practices across Europe.'),
@@ -303,6 +356,13 @@ function mockNetwork(prompts: string[] = []) {
       return { drafts: ids.map((id) => ({ prospectId: id,
         a: { subject: 'Fewer no-shows', body: 'Hi {{first_name}}, I saw you take bookings online. BrightSmile helps independent clinics cut no-shows with reminders. Open to a 15-minute call next week?' },
         b: { subject: 'Empty chairs?', body: 'Hi {{first_name}}, most independent clinics lose a few slots a week to no-shows. BrightSmile fills them with reminders. Worth a 15-minute call?' } })) };
+    }
+    if (body.includes('list the people who work there')) {
+      const ids = [...body.matchAll(/### id: (id-\d+) — [^(]+\((smilesleeds\.co\.uk)\)/g)].map((match) => match[1]);
+      return { companies: ids.map((id) => ({ id, people: [
+        { firstName: 'Amy', lastName: 'Hart', title: 'Practice Manager', quote: 'Amy Hart, Practice Manager, runs bookings and the front desk', sourceUrl: 'https://smilesleeds.co.uk/our-team' },
+        { firstName: 'Jane', lastName: 'Invented', title: 'Owner', quote: 'Jane Invented, Owner of the clinic', sourceUrl: 'https://smilesleeds.co.uk/our-team' },
+      ] })) };
     }
     if (body.includes('recent events about that exact company')) {
       const ids = [...body.matchAll(/### id: (id-\d+)/g)].map((match) => match[1]);
@@ -399,6 +459,12 @@ test('a full research run: evidence-backed prospects, honest tiers, drafts, and 
     assert.equal(byDomain['blockedclinic.co.uk'].signals, undefined, 'possible fits are not looked up');
     const draftPrompt = prompts.find((prompt) => prompt.includes('first email from a founder')) ?? '';
     assert.match(draftPrompt, /recent news: \d{4}-\d{2}-\d{2}: Hiring a receptionist/, 'drafts can use the news');
+
+    // The people to contact come from the organisation's own team page, proven by the quote.
+    assert.deepEqual(byDomain['smilesleeds.co.uk'].people.map((person: Row) => `${person.firstName} ${person.lastName} · ${person.title}`), ['Amy Hart · Practice Manager'],
+      'a name that is not on the page is dropped');
+    assert.equal(byDomain['smilesleeds.co.uk'].people[0].sourceUrl, 'https://smilesleeds.co.uk/our-team');
+    assert.ok(logs.some((line) => line.startsWith('find_people: Found the people to contact at 1 of 2')), logs.join('\n'));
 
     const capture = db.rpcCalls.find((call) => call.name === 'finalize_credit_reservation_v1');
     assert.equal(capture?.args.p_charge, 2, 'two qualified companies cost 2 of the 10 held credits');
@@ -528,8 +594,11 @@ test('A/B counts come from the founder\'s own sent and reply marks', () => {
 
 test('the completion migration: every step the app knows is allowed, staff see counts only, allowances are admin-set', () => {
   const sql = readFileSync(new URL('../supabase/migrations/20261116120000_gtm_research_complete.sql', import.meta.url), 'utf8');
-  const keys = /gtm_research_steps_key_check CHECK \(key IN \(([^)]+)\)\)/.exec(sql)?.[1].match(/'([a-z_]+)'/g)?.map((key) => key.slice(1, -1)).sort();
+  // The latest step key constraint (2026-12-01 added find_people) matches the app.
+  const latest = readFileSync(new URL('../supabase/migrations/20261201004019_gtm_research_people.sql', import.meta.url), 'utf8');
+  const keys = /gtm_research_steps_key_check CHECK \(key IN \(([^)]+)\)\)/.exec(latest)?.[1].match(/'([a-z_]+)'/g)?.map((key) => key.slice(1, -1)).sort();
   assert.deepEqual(keys, Object.keys(STEP_TITLES).sort(), 'the step key constraint matches the app');
+  assert.match(latest, /GRANT SELECT \(program_url, people\) ON public\.gtm_prospect_companies TO authenticated;/, 'new columns are readable column by column, like the rest');
   assert.match(sql, /CHECK \(kind IN \('initial', 'more', 'similar', 'rerun', 'refresh'\)\)/);
   assert.match(sql, /CHECK \(status IN \('draft', 'approved', 'sent_manually', 'replied'\)\)/);
   assert.match(sql, /REVOKE INSERT, UPDATE ON public\.gtm_prospect_contacts FROM authenticated/, 'only the server writes named contacts');

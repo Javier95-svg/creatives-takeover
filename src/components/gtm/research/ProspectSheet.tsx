@@ -188,6 +188,20 @@ export function ProspectSheet({ prospect, onClose, canAddToPipeline, onUpdate, o
               {prospect.contact.sources.length ? <p className="mt-1 text-xs text-muted-foreground">Found on: {prospect.contact.sources.map((source) => source.replace(/^https?:\/\//, '')).join(', ')}</p> : null}
             </div>
           ) : null}
+          {prospect.people.filter((person) => `${person.firstName} ${person.lastName}` !== prospect.contact?.full_name).length ? (
+            <div className="mt-2 rounded-lg border border-border/60 p-3 text-sm">
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Named on their site</p>
+              <ul className="mt-1.5 space-y-1.5">
+                {prospect.people.filter((person) => `${person.firstName} ${person.lastName}` !== prospect.contact?.full_name).map((person) => (
+                  <li key={`${person.firstName} ${person.lastName}`}>
+                    <span className="font-medium text-foreground">{person.firstName} {person.lastName}</span>
+                    <span className="text-muted-foreground"> · {person.title}</span>
+                    <a href={person.sourceUrl} target="_blank" rel="noreferrer" className="ml-2 text-xs text-muted-foreground underline-offset-4 hover:underline">source</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
           {prospect.contact_routes.length ? (
             <ul className="mt-2 space-y-1 text-sm">
               {prospect.contact_routes.map((route) => (
