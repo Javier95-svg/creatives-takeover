@@ -11,7 +11,7 @@ import {
   isPartOfLargerInstitution, parseEmailFinder, parseSitePeople, pickSitePeople, teamPageLinks,
   defaultExcludedKinds, excludedByKind, locationParts, prospectScore, sameOrganisation,
   draftProblems, finishDraft, greetingFor, registerFor, signatureFor, parseContactedList,
-  exportLeadFrom, readyToSendCsv, type ExportSource,
+  exportLeadFrom, readyToSendCsv, type ExportSource, leadQuality,
 } from '../src/lib/gtmResearch.ts';
 import { toE164 } from '../src/lib/phoneNumbers.ts';
 import { extractLinks, parseRobots, parseRobotsDisallow, pickInternalPages, robotsAllows } from '../supabase/functions/_shared/site-crawler.ts';
@@ -315,6 +315,8 @@ test('scores spread: verified fit, a specific page, a contact route, news and a 
 
 test('the same organisation under two addresses is one lead; two programs of one university stay two', () => {
   assert.ok(sameOrganisation({ name: 'Imperial Enterprise Lab', domain: 'enterpriselab.imperial.ac.uk' }, { name: 'Imperial Enterprise', domain: 'imperial.ac.uk' }));
+  assert.ok(sameOrganisation({ name: 'Imperial Enterprise Lab', domain: 'imperialenterpriselab.com' }, { name: 'Imperial Enterprise', domain: 'imperial.ac.uk' }), 'the audited pair, on unrelated addresses');
+  assert.equal(sameOrganisation({ name: 'Startup Hub', domain: 'startuphub.de' }, { name: 'Startup Hub Berlin', domain: 'shb.berlin' }), false, 'a short, generic name on another address is not enough');
   assert.ok(sameOrganisation({ name: 'HTW Berlin Startup', domain: 'startup.htw-berlin.de' }, { name: 'Startup HTW Berlin', domain: 'htw-berlin.de' }));
   assert.equal(sameOrganisation({ name: 'University of Toronto Entrepreneurship', domain: 'entrepreneurs.utoronto.ca' }, { name: 'SICIEEIL (U of T Scarborough)', domain: 'utsc.utoronto.ca' }), false);
   assert.equal(sameOrganisation({ name: 'DE:HIVE Game Hub', domain: 'dehive.htw-berlin.de' }, { name: 'HTW Berlin Startup', domain: 'startup.htw-berlin.de' }), false);
@@ -380,6 +382,37 @@ test('the already-contacted list is private to each founder and capped', () => {
   assert.match(sql, /REVOKE ALL ON public\.gtm_contacted FROM anon, authenticated;/);
   assert.match(sql, /REFERENCES auth\.users\(id\) ON DELETE CASCADE/, 'removed with the account');
   assert.match(sql, />= 20000/);
+});
+
+// ---- Phase 6: measuring list quality -----------------------------------------------------------
+
+test('list quality is measured the way the audit did, and the cleaning rules move every number the right way', () => {
+  // Rows shaped like the audited export: shared inboxes, careers pages, local phones, a duplicate, a placeholder draft.
+  const draft = { subject: 'Hi', body: 'Hi {{first_name}},\nNote.', variant_b_subject: null, variant_b_body: null, chosen_variant: 'a' as const, language: 'en' };
+  const rows: ExportSource[] = [
+    { name: 'Imperial Enterprise Lab', domain: 'enterpriselab.imperial.ac.uk', fit_tier: 'B', fit_score: 83, criteria: [], location: 'London, United Kingdom', contact: null,
+      contact_details: { emails: [], phones: [{ value: '02075895111', sourceUrl: 's' }] }, contact_routes: [{ kind: 'careers', value: 'https://www.imperial.ac.uk/jobs', sourceUrl: 's' }], draft },
+    { name: 'Imperial Enterprise', domain: 'imperial.ac.uk', fit_tier: 'B', fit_score: 68, criteria: [], location: 'London, United Kingdom', contact: null,
+      contact_details: { emails: [{ value: 'careers@imperial.ac.uk', sourceUrl: 's' }], phones: [] }, contact_routes: [], draft: null },
+    { name: 'University of Victoria Innovation Centre', domain: 'uvic.ca', fit_tier: 'A', fit_score: 85, criteria: [], location: 'Victoria, Canada', contact: null,
+      people: [{ firstName: 'Tom', lastName: 'West', title: 'Director', quote: '', sourceUrl: '' }],
+      contact_details: { emails: [{ value: 'innovate@uvic.ca', sourceUrl: 's' }], phones: [{ value: '2507216000', sourceUrl: 's' }] }, contact_routes: [], draft },
+  ];
+  const before = leadQuality(rows.map((row) => exportLeadFrom(row, 'New')));
+  assert.equal(before.badRoutes, 1);
+  assert.equal(before.localPhones, 2);
+  assert.equal(before.duplicates, 1);
+  assert.equal(before.named, 1);
+  // The app loads rows through cleanStoredContacts and personalises drafts before export.
+  const after = leadQuality(rows.map((row) => {
+    const cleaned = cleanStoredContacts(row as never, row.contact_details);
+    return exportLeadFrom({ ...row, contact_routes: cleaned.routes, contact_details: cleaned.details }, 'New');
+  }));
+  assert.equal(after.badRoutes, 0, 'careers pages gone');
+  assert.equal(after.localPhones, 0, 'phones international');
+  assert.equal(after.placeholderDrafts, 0, 'no placeholder reaches the export');
+  assert.equal(after.sharedInboxOnly, 0, 'careers@ is not a contact route');
+  assert.equal(after.duplicates, 1, 'stored duplicates are still counted, so the report stays honest; new searches merge them');
 });
 
 test('audit: "Why it fits" exports every confirmed reason with its proof, not "+2 more"', () => {

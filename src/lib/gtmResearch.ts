@@ -161,12 +161,18 @@ const orgWords = (name: string) => normaliseText(name).split(' ').filter((word) 
  */
 export function sameOrganisation(a: { name: string; domain: string }, b: { name: string; domain: string }): boolean {
   if (a.domain === b.domain) return true;
-  if (registrableDomain(a.domain) !== registrableDomain(b.domain)) return false;
   const left = orgWords(a.name);
   const right = orgWords(b.name);
   if (!left.length || !right.length) return false;
   const [shorter, longer] = left.length <= right.length ? [left, right] : [right, left];
-  if (shorter.join(' ').length >= 6 && ` ${longer.join(' ')} `.includes(` ${shorter.join(' ')} `)) return true;
+  const contained = ` ${longer.join(' ')} `.includes(` ${shorter.join(' ')} `);
+  if (registrableDomain(a.domain) !== registrableDomain(b.domain)) {
+    // Different addresses: only a distinctive multi-word name inside the other
+    // ("Imperial Enterprise" / "Imperial Enterprise Lab" at imperial.ac.uk and
+    // imperialenterpriselab.com, 2026-11-30 audit). "Acme" / "Acme Labs" stay two.
+    return contained && shorter.length >= 2 && shorter.join(' ').length >= 12 && shorter[0] === longer[0];
+  }
+  if (shorter.join(' ').length >= 6 && contained) return true;
   const shared = shorter.filter((word) => longer.includes(word)).length;
   return shared / new Set([...left, ...right]).size >= 0.8;
 }
@@ -1214,6 +1220,51 @@ export function exportLeadFrom(prospect: ExportSource, statusText: string): Expo
     draftSubject: (variantB ? draft?.variant_b_subject : draft?.subject) ?? '',
     // Never exported as "Hi {{first_name}},": the person's name, or a greeting that needs none.
     draftBody: draft ? personalizeDraft((variantB ? draft.variant_b_body : draft.body) ?? '', person?.firstName ?? null, draft.language) : '',
+  };
+}
+
+// ---- Lead list quality (Phase 6, 2026-11-30 audit) ----------------------------------------------
+
+/**
+ * The audit's measures for a list, so every search can be compared with the
+ * 2026-11-30 baseline (28 leads: 0 named, 1 personal email, 9 careers routes,
+ * 5 placeholder drafts, 1 duplicate).
+ */
+export interface LeadQuality {
+  total: number;
+  /** A named person (from their site or the contact lookup). */
+  named: number;
+  /** A named person with a deliverable email. */
+  ready: number;
+  /** Nobody named; only a shared inbox. */
+  sharedInboxOnly: number;
+  /** Nobody named and no email, phone or contact page. */
+  noRoute: number;
+  /** Contact pages that are careers, HR or legal pages (should be 0). */
+  badRoutes: number;
+  /** Drafts that still carry a placeholder (should be 0). */
+  placeholderDrafts: number;
+  /** Pairs of rows that are the same organisation (should be 0). */
+  duplicates: number;
+  /** Phones not in international form (should be 0). */
+  localPhones: number;
+}
+
+export function leadQuality(leads: readonly ExportLead[]): LeadQuality {
+  let duplicates = 0;
+  leads.forEach((lead, index) => {
+    if (leads.slice(index + 1).some((other) => sameOrganisation({ name: lead.name, domain: lead.domain }, { name: other.name, domain: other.domain }))) duplicates += 1;
+  });
+  return {
+    total: leads.length,
+    named: leads.filter((lead) => lead.person).length,
+    ready: leads.filter((lead) => lead.contactStatus === 'ready').length,
+    sharedInboxOnly: leads.filter((lead) => !lead.person && lead.publishedEmail).length,
+    noRoute: leads.filter((lead) => !lead.person && !lead.publishedEmail && !lead.phone && !lead.contactPage).length,
+    badRoutes: leads.filter((lead) => lead.contactPage && !isContactPageUrl(lead.contactPage)).length,
+    placeholderDrafts: leads.filter((lead) => lead.draftBody && PLACEHOLDER.test(lead.draftBody)).length,
+    duplicates,
+    localPhones: leads.filter((lead) => lead.phone && !/^\+[1-9]\d{7,14}$/.test(lead.phone)).length,
   };
 }
 

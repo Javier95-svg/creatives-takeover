@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Download, Lock, Mail, Phone, Search, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { captureEvent } from '@/lib/analytics';
-import { exportLeadFrom, prospectsToCsv, readyToSendCsv } from '@/lib/gtmResearch';
+import { exportLeadFrom, leadQuality, prospectsToCsv, readyToSendCsv } from '@/lib/gtmResearch';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import type { ProspectRow } from '@/hooks/useGtmResearch';
 import { cn } from '@/lib/utils';
@@ -106,6 +106,16 @@ export function ProspectsTable({ prospects, onOpen, contactedList }: { prospects
 
   const leads = useMemo(() => visible.map((prospect) => exportLeadFrom(prospect, STATUS_TEXT[prospect.status])), [visible]);
   const readyCount = leads.filter((lead) => lead.contactStatus === 'ready').length;
+  // How usable the whole list is, measured the way the 2026-11-30 audit did; sent once per list state.
+  const quality = useMemo(() => leadQuality(prospects.filter((prospect) => prospect.fit_tier !== 'C' && prospect.status !== 'dismissed')
+    .map((prospect) => exportLeadFrom(prospect, STATUS_TEXT[prospect.status]))), [prospects]);
+  const qualityKey = `${prospects[0]?.run_id ?? ''}:${quality.total}:${quality.named}:${quality.ready}`;
+  const sentQuality = useRef('');
+  useEffect(() => {
+    if (!quality.total || sentQuality.current === qualityKey) return;
+    sentQuality.current = qualityKey;
+    captureEvent('gtm_lead_quality', { ...quality, namedShare: Math.round((quality.named / quality.total) * 100), readyShare: Math.round((quality.ready / quality.total) * 100) });
+  }, [quality, qualityKey]);
   const download = (csv: string, filename: string) => {
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');
@@ -164,6 +174,13 @@ export function ProspectsTable({ prospects, onOpen, contactedList }: { prospects
         {contactedList ? <ContactedListButton list={contactedList} /> : null}
         </div>
       </div>
+      {quality.total ? (
+        <p className="border-b border-border/60 px-4 py-2 text-xs text-muted-foreground">
+          <span className="font-medium text-foreground">{quality.named} of {quality.total}</span> with a named person ·{' '}
+          <span className="font-medium text-foreground">{quality.ready}</span> ready to send
+          {quality.total - quality.named ? ` · ${quality.total - quality.named} still need a contact` : ''}
+        </p>
+      ) : null}
 
       {visible.length ? (
         <div className="overflow-x-auto">
