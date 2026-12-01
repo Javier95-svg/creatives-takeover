@@ -10,6 +10,7 @@ import {
   cleanStoredContacts, isContactPageUrl, isNonSalesInbox, isUsableRoute, phoneForExport, whyItFitsText,
   isPartOfLargerInstitution, parseEmailFinder, parseSitePeople, pickSitePeople, teamPageLinks,
   defaultExcludedKinds, excludedByKind, locationParts, prospectScore, sameOrganisation,
+  draftProblems, finishDraft, greetingFor, registerFor, signatureFor,
 } from '../src/lib/gtmResearch.ts';
 import { toE164 } from '../src/lib/phoneNumbers.ts';
 import { extractLinks, parseRobots, parseRobotsDisallow, pickInternalPages, robotsAllows } from '../supabase/functions/_shared/site-crawler.ts';
@@ -301,6 +302,29 @@ test('location in parts: city, region and the country as a code', () => {
   assert.deepEqual(locationParts(null, 'DE'), { city: null, region: null, countryCode: 'DE' });
 });
 
+// ---- Phase 3: outreach drafts -----------------------------------------------------------------
+
+test('drafts greet the person or use a greeting that needs no name, and a person signs them', () => {
+  const signature = signatureFor({ fullName: 'Javier Alonso', founderRole: 'founder' }, 'Creatives Takeover');
+  assert.equal(signature, 'Javier Alonso, Founder\nCreatives Takeover');
+  assert.equal(signatureFor({}, 'Creatives Takeover'), 'Creatives Takeover', 'no name on the profile: the business only');
+  assert.equal(finishDraft('Hi {{first_name}}, short note.\n\nWould a call help?', { firstName: 'Tom', language: 'en', signature }),
+    'Hi Tom, short note.\n\nWould a call help?\n\nJavier Alonso, Founder\nCreatives Takeover');
+  assert.equal(finishDraft('Hi First Name,\n\nShort note.', { language: 'en', signature }), 'Hi there,\n\nShort note.\n\nJavier Alonso, Founder\nCreatives Takeover', 'the audit\'s "Hi First Name,"');
+  assert.equal(finishDraft('Hallo {{first_name}},\n\nKurz.', { language: 'de' }), 'Guten Tag,\n\nKurz.', 'German with no name: Guten Tag');
+  assert.equal(finishDraft('Hi Tom,\n\nNote.\n\nJavier Alonso, Founder\nCreatives Takeover', { firstName: 'Tom', signature }), 'Hi Tom,\n\nNote.\n\nJavier Alonso, Founder\nCreatives Takeover', 'the signature is not added twice');
+  assert.equal(greetingFor('nl', 'Anna'), 'Beste Anna,');
+  assert.match(registerFor('de'), /Sie/);
+});
+
+test('a draft that cannot be sent as written is rejected', () => {
+  assert.deepEqual(draftProblems({ subject: 'Hi', body: 'Hi {{first_name}}, hello' }), ['placeholder']);
+  assert.deepEqual(draftProblems({ subject: 'Hi', body: 'Hi [Name], hello' }), ['placeholder']);
+  assert.deepEqual(draftProblems({ subject: 'Hi', body: 'Hi there, see https://a.com and https://b.com' }), ['more than one link']);
+  assert.deepEqual(draftProblems({ subject: 'Hi', body: Array.from({ length: 140 }, () => 'word').join(' ') }), ['too long']);
+  assert.deepEqual(draftProblems({ subject: 'Fewer no-shows', body: 'Hi Amy, short and clear. Worth a 15-minute call?' }), []);
+});
+
 test('audit: "Why it fits" exports every confirmed reason with its proof, not "+2 more"', () => {
   const text = whyItFitsText([
     verdict('c1', 'met', 'Offers student startup incubation', 'https://x.nl/'), verdict('c2', 'unknown'), verdict('c3', 'met', 'cohorts of 12 teams', 'https://x.nl/'),
@@ -514,6 +538,14 @@ test('a full research run: evidence-backed prospects, honest tiers, drafts, and 
     assert.equal(byDomain['smilesleeds.co.uk'].people[0].sourceUrl, 'https://smilesleeds.co.uk/our-team');
     assert.ok(logs.some((line) => line.startsWith('find_people: Found the people to contact at 1 of 2')), logs.join('\n'));
 
+    // Drafts greet the named person, use a greeting that needs no name otherwise, and are signed.
+    const draftFor = (domain: string) => db.tables.gtm_outreach_drafts.find((draft) => draft.prospect_id === byDomain[domain].id);
+    assert.match(draftFor('smilesleeds.co.uk').body, /^Hi Amy, I saw you take bookings online/);
+    assert.match(draftFor('gentledental.co.uk').body, /^Hi there, I saw you take bookings online/);
+    assert.ok(db.tables.gtm_outreach_drafts.every((draft) => !/\{\{|first name/i.test(`${draft.body}${draft.variant_b_body}`)), 'no placeholder is ever saved');
+    assert.ok(db.tables.gtm_outreach_drafts.every((draft) => draft.body.endsWith('BrightSmile')), 'signed');
+    assert.match(draftPrompt, /reader: Amy Hart, Practice Manager/, 'the draft is written to the person on their team page');
+
     const capture = db.rpcCalls.find((call) => call.name === 'finalize_credit_reservation_v1');
     assert.equal(capture?.args.p_charge, 2, 'two qualified companies cost 2 of the 10 held credits');
     assert.equal(run.status, 'partial');
@@ -629,7 +661,7 @@ test('a named contact: real people at that domain, the closest title wins, only 
   assert.equal(emailStatusFromVerifier({ data: { status: 'invalid' } }), null);
   assert.equal(emailStatusFromVerifier({ data: { status: 'unknown' } }), null);
   assert.equal(personalizeDraft('Hi {{first_name}}, and {{ FIRST_NAME }}', 'Amy'), 'Hi Amy, and Amy');
-  assert.equal(personalizeDraft('Hi {{first_name}},', null), 'Hi {{first_name}},');
+  assert.equal(personalizeDraft('Hi {{first_name}},\n\nBody.', null), 'Hi there,\n\nBody.', 'no name: a greeting that needs none, never the merge tag');
 });
 
 test('A/B counts come from the founder\'s own sent and reply marks', () => {

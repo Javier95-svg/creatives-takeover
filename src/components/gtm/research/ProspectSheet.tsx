@@ -99,18 +99,19 @@ export function ProspectSheet({ prospect, onClose, canAddToPipeline, onUpdate, o
   const [working, setWorking] = useState<string | null>(null);
   const draft = prospect?.draft ?? null;
   const hasB = Boolean(draft?.variant_b_subject && draft?.variant_b_body);
-  const firstName = prospect?.contact?.full_name.split(' ')[0] ?? null;
+  // The named contact, or the person their own site names, greets the reader; otherwise a greeting that needs no name.
+  const firstName = prospect?.contact?.first_name ?? prospect?.contact?.full_name.split(' ')[0] ?? prospect?.people[0]?.firstName ?? null;
 
   useEffect(() => {
     const chosen = draft?.chosen_variant === 'b' && hasB ? 'b' : 'a';
     setVariant(chosen);
     setSubject((chosen === 'b' ? draft?.variant_b_subject : draft?.subject) ?? '');
-    setBody(personalizeDraft((chosen === 'b' ? draft?.variant_b_body : draft?.body) ?? '', firstName));
+    setBody(personalizeDraft((chosen === 'b' ? draft?.variant_b_body : draft?.body) ?? '', firstName, draft?.language));
     setFeedbackOpen(false);
   }, [prospect?.id, draft?.subject, draft?.body, draft?.variant_b_subject, draft?.variant_b_body, draft?.chosen_variant, hasB, firstName]);
   if (!prospect) return null;
 
-  const stored = draft ? { subject: variant === 'b' ? draft.variant_b_subject ?? '' : draft.subject, body: personalizeDraft((variant === 'b' ? draft.variant_b_body : draft.body) ?? '', firstName) } : null;
+  const stored = draft ? { subject: variant === 'b' ? draft.variant_b_subject ?? '' : draft.subject, body: personalizeDraft((variant === 'b' ? draft.variant_b_body : draft.body) ?? '', firstName, draft.language) } : null;
   const dirty = Boolean(stored && (subject !== stored.subject || body !== stored.body));
   const sent = draft?.status === 'sent_manually' || draft?.status === 'replied';
   const email = prospect.contact?.email ?? prospect.contact_details?.emails[0]?.value ?? '';
@@ -124,7 +125,7 @@ export function ProspectSheet({ prospect, onClose, canAddToPipeline, onUpdate, o
     if (!draft || next === variant) return;
     setVariant(next);
     setSubject((next === 'b' ? draft.variant_b_subject : draft.subject) ?? '');
-    setBody(personalizeDraft((next === 'b' ? draft.variant_b_body : draft.body) ?? '', firstName));
+    setBody(personalizeDraft((next === 'b' ? draft.variant_b_body : draft.body) ?? '', firstName, draft.language));
     if (!sent) void onUpdateDraft(prospect.id, { chosen_variant: next }).catch(() => undefined);
   };
   const copy = async () => {

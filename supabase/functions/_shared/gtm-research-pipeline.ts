@@ -22,7 +22,7 @@ import {
   MAX_SIGNAL_SEARCHES, normalizeDomain, parseBusinessProfile, parseCandidates, parseCompetitors, parseDraft, parseSegments, parseSignals,
   parseSitePeople, parseVerdicts, pickSitePeople, QUALIFY_BATCH_SIZE, quoteAppearsIn, scoreFit, teamPageLinks, verifyVerdicts, type BusinessProfile,
   cleanKinds, excludedByKind, hasSpecificPage, isPartOfLargerInstitution, locationParts, ORGANISATION_KIND_TEXT, ORGANISATION_KINDS, prospectScore,
-  registrableDomain, sameOrganisation, type BuyingSignal, type Candidate, type Competitor,
+  registrableDomain, sameOrganisation, draftProblems, finishDraft, greetingFor, registerFor, signatureFor, type SitePerson, type BuyingSignal, type Candidate, type Competitor,
   type ContactDetails, type ContactRoute, type ResearchRunKind, type ResearchStepKey, type Segment,
 } from "../../../src/lib/gtmResearch.ts";
 
@@ -674,14 +674,26 @@ async function findPeople(db: SupabaseClient, run: ResearchRun, step: ResearchSt
 
 async function draftOutreach(db: SupabaseClient, run: ResearchRun, step: ResearchStep): Promise<StepOutcome> {
   const { data: prospects } = await db.from("gtm_prospect_companies")
-    .select("id, name, domain, description, location, criteria, signals, fit_tier, gtm_outreach_drafts(id)")
+    .select("id, name, domain, description, location, criteria, signals, fit_tier, people, suggested_roles, gtm_outreach_drafts(id)")
     .eq("run_id", run.id).in("fit_tier", ["A", "B"]).order("fit_score", { ascending: false }).limit(20);
   const pending = (prospects ?? []).filter((prospect) => !(prospect.gtm_outreach_drafts as unknown[] | null)?.length).slice(0, 5);
   if (!pending.length) return { log: "Outreach drafts ready", next: [{ key: "finalize" }] };
   const profile = run.business_profile!;
+  // A person signs the email, not a brand (2026-11-30 audit).
+  let founder: { full_name?: string | null; founder_role?: string | null } | null = null;
+  try {
+    const { data } = await db.from("profiles").select("full_name, founder_role").eq("id", run.user_id).maybeSingle();
+    founder = data as typeof founder;
+  } catch { founder = null; }
+  const signature = signatureFor({ fullName: founder?.full_name, founderRole: founder?.founder_role }, profile.name);
+  const reader = (prospect: Record<string, unknown>) => {
+    const person = ((prospect.people ?? []) as SitePerson[])[0];
+    return person ? { firstName: person.firstName, text: `${person.firstName} ${person.lastName}, ${person.title}` }
+      : { firstName: null, text: `not named; someone working as ${(((prospect.suggested_roles ?? []) as string[]).join(" or ")) || "the person who decides"}` };
+  };
   const raw = await askJson(db, run.id, "gtm-research-drafts",
-    "Write two versions of a short first email from a founder to each company they have researched. Each under 120 words, in the language given for that company. Open with \"Hi {{first_name}},\" in that language. Version a opens with one specific fact from that company's evidence; version b opens with the problem the founder solves, or with the company's recent news when given. Both name the problem the founder solves and end with one low-commitment ask (a short call or quick feedback). Use only the facts given: no invented results, numbers, customers or familiarity, no flattery, no filler openers. Sign off with the founder's business name.",
-    `Founder's business: ${profile.name} — ${profile.offering.text}. Value: ${profile.valueProposition.text}.\nSegment pain: ${run.selected_segment?.pain ?? ""}\n\nCompanies:\n${pending.map((prospect) => `id: ${prospect.id}\nname: ${prospect.name} (${prospect.domain})\nlanguage: ${languageForLocation(prospect.location as string | null)}\nabout: ${prospect.description ?? ""}\nevidence: ${((prospect.criteria ?? []) as Array<{ verdict: string; quote: string | null }>).filter((item) => item.verdict === "met" && item.quote).map((item) => `"${item.quote}"`).join("; ")}\nrecent news: ${((prospect.signals ?? []) as BuyingSignal[]).map((signal) => `${signal.date}: ${signal.text}`).join("; ") || "none"}`).join("\n\n")}\n\nReturn JSON only: {"drafts":[{"prospectId":"","a":{"subject":"","body":""},"b":{"subject":"","body":""}}]}`,
+    "Write two versions of a short first email from a founder to one person at each organisation they have researched. Write to the reader given: what that person is responsible for and what changes for their organisation. Do not pitch benefits meant for the end users of the founder's product unless the reader is one of them. Each body under 110 words, plain text, at most one link, in the language and register given for that organisation. Start the body with exactly the greeting given for that organisation. Version a opens with one specific fact from that organisation's evidence; version b opens with the problem the reader's organisation has, or with its recent news when given. End with one low-commitment offer that gives the reader something: a short example made for their organisation, or a 15-minute call. Never ask for feedback or a favour. Use only the facts given: no invented results, numbers, customers or familiarity, no flattery, no filler openers. End the body with exactly the signature given, on its own lines. Never write placeholders such as [Name] or {{first_name}}.",
+    `Founder's business: ${profile.name} — ${profile.offering.text}. Value: ${profile.valueProposition.text}.\nThe reader's problem: ${run.selected_segment?.pain ?? ""}\nSignature:\n${signature}\n\nOrganisations:\n${pending.map((prospect) => { const to = reader(prospect); const language = languageForLocation(prospect.location as string | null); return `id: ${prospect.id}\nname: ${prospect.name} (${prospect.domain})\nlanguage: ${language}\nregister: ${registerFor(language)}\ngreeting: ${greetingFor(language, to.firstName)}\nreader: ${to.text}\nabout: ${prospect.description ?? ""}\nevidence: ${((prospect.criteria ?? []) as Array<{ verdict: string; quote: string | null }>).filter((item) => item.verdict === "met" && item.quote).map((item) => `"${item.quote}"`).join("; ")}\nrecent news: ${((prospect.signals ?? []) as BuyingSignal[]).map((signal) => `${signal.date}: ${signal.text}`).join("; ") || "none"}`; }).join("\n\n")}\n\nReturn JSON only: {"drafts":[{"prospectId":"","a":{"subject":"","body":""},"b":{"subject":"","body":""}}]}`,
     4_000, 55_000);
   const drafts = listFrom(raw, "drafts", "emails", "companies").filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object");
   let written = 0;
@@ -693,11 +705,22 @@ async function draftOutreach(db: SupabaseClient, run: ResearchRun, step: Researc
       ?? drafts.find((item) => normalizeDomain(String(item.domain ?? "")) === prospect.domain || String(item.name ?? item.company ?? "").trim().toLowerCase() === String(prospect.name).trim().toLowerCase())
       ?? (drafts.length === pending.length ? drafts[index] : undefined);
     // Older single-version answers ({subject, body}) still count as version a.
-    const draft = parseDraft(entry?.a ?? entry?.A ?? entry?.versionA ?? entry?.variantA ?? entry);
+    const language = languageForLocation(prospect.location as string | null);
+    const finish = (value: unknown) => {
+      const parsed = parseDraft(value);
+      if (!parsed) return null;
+      const finished = { subject: parsed.subject, body: finishDraft(parsed.body, { firstName: reader(prospect).firstName, language, signature }) };
+      // A draft that can't be sent as written (a placeholder, too long, several
+      // links) is not saved; the next batch writes it again.
+      const problems = draftProblems(finished, signature);
+      if (problems.length) { console.warn("gtm-research-drafts: draft rejected", { prospectId: prospect.id, problems }); return null; }
+      return finished;
+    };
+    const draft = finish(entry?.a ?? entry?.A ?? entry?.versionA ?? entry?.variantA ?? entry);
     if (!draft) continue;
-    const variantB = parseDraft(entry?.b ?? entry?.B ?? entry?.versionB ?? entry?.variantB);
+    const variantB = finish(entry?.b ?? entry?.B ?? entry?.versionB ?? entry?.variantB);
     const { error } = await db.from("gtm_outreach_drafts").upsert({
-      prospect_id: prospect.id, user_id: run.user_id, language: languageForLocation(prospect.location as string | null),
+      prospect_id: prospect.id, user_id: run.user_id, language,
       subject: draft.subject, body: draft.body, variant_b_subject: variantB?.subject ?? null, variant_b_body: variantB?.body ?? null,
       generated_from: { runId: run.id, tier: prospect.fit_tier },
     }, { onConflict: "prospect_id" });

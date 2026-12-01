@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { captureEvent } from '@/lib/analytics';
-import { prospectsToCsv, whyItFitsText } from '@/lib/gtmResearch';
+import { personalizeDraft, prospectsToCsv, whyItFitsText } from '@/lib/gtmResearch';
 import type { ProspectRow } from '@/hooks/useGtmResearch';
 import { cn } from '@/lib/utils';
 import { availableText, FitBadge, TIER_TEXT } from './ProspectSheet';
@@ -68,7 +68,9 @@ export function ProspectsTable({ prospects, onOpen }: { prospects: readonly Pros
       phone: prospect.contact_details?.phones[0]?.value ?? null,
       contactPage: prospect.contact_routes[0]?.value ?? null,
       draftSubject: (prospect.draft?.chosen_variant === 'b' ? prospect.draft.variant_b_subject : prospect.draft?.subject) ?? '',
-      draftBody: (prospect.draft?.chosen_variant === 'b' ? prospect.draft.variant_b_body : prospect.draft?.body) ?? '',
+      // Never exported as "Hi {{first_name}},": the person's name, or a greeting that needs none.
+      draftBody: prospect.draft ? personalizeDraft((prospect.draft.chosen_variant === 'b' ? prospect.draft.variant_b_body : prospect.draft.body) ?? '',
+        prospect.contact?.first_name ?? prospect.contact?.full_name.split(' ')[0] ?? prospect.people[0]?.firstName ?? null, prospect.draft.language) : '',
     })));
     const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     const link = document.createElement('a');

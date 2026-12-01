@@ -961,10 +961,92 @@ export function emailStatusFromVerifier(raw: unknown): 'valid' | 'catch_all' | n
   return status === 'valid' ? 'valid' : status === 'accept_all' ? 'catch_all' : null;
 }
 
-/** Puts the person's first name into a draft written with {{first_name}}. */
-export function personalizeDraft(text: string, firstName: string | null | undefined): string {
+// ---- Outreach drafts (Phase 3, 2026-11-30 audit) ---------------------------------------------
+
+// Greetings and register per language. German, French, Italian and Dutch keep
+// the formal "you" throughout; with no name, a greeting that needs none.
+const GREETINGS: Record<string, { named: (name: string) => string; fallback: string; register: string }> = {
+  en: { named: (name) => `Hi ${name},`, fallback: 'Hi there,', register: 'plain, friendly English' },
+  de: { named: (name) => `Hallo ${name},`, fallback: 'Guten Tag,', register: 'formal German, "Sie" throughout, never "du"' },
+  fr: { named: (name) => `Bonjour ${name},`, fallback: 'Bonjour,', register: 'formal French, "vous" throughout' },
+  es: { named: (name) => `Hola ${name},`, fallback: 'Hola,', register: 'Spanish with "usted" throughout' },
+  it: { named: (name) => `Buongiorno ${name},`, fallback: 'Buongiorno,', register: 'formal Italian, "Lei" throughout' },
+  pt: { named: (name) => `Olá ${name},`, fallback: 'Olá,', register: 'Portuguese with "você" throughout' },
+  nl: { named: (name) => `Beste ${name},`, fallback: 'Goedendag,', register: 'formal Dutch, "u" throughout' },
+};
+
+const greetingSet = (language: string | null | undefined) => GREETINGS[(language ?? 'en').slice(0, 2).toLowerCase()] ?? GREETINGS.en;
+
+/** The opening line: the person's first name when known, otherwise a greeting that needs no name. */
+export function greetingFor(language: string | null | undefined, firstName: string | null | undefined): string {
   const name = (firstName ?? '').trim();
-  return name ? text.replace(/\{\{\s*first_name\s*\}\}/gi, name) : text;
+  return name ? greetingSet(language).named(name) : greetingSet(language).fallback;
+}
+
+export function registerFor(language: string | null | undefined): string {
+  return greetingSet(language).register;
+}
+
+const ROLE_LABEL: Record<string, string> = { founder: 'Founder', 'co-founder': 'Co-founder', ceo: 'CEO', cto: 'CTO' };
+
+/** "Jane Doe, Founder" then the business: a person signs, not a brand. Business only when the profile has no name. */
+export function signatureFor(founder: { fullName?: string | null; founderRole?: string | null }, businessName: string): string {
+  const name = clean(founder.fullName, 80);
+  const role = ROLE_LABEL[clean(founder.founderRole, 30).toLowerCase()] ?? '';
+  const business = clean(businessName, 80);
+  return [name ? `${name}${role ? `, ${role}` : ''}` : '', business].filter(Boolean).join('\n');
+}
+
+const PLACEHOLDER = /\{\{[^}]*\}\}|\[[^\]]*(name|company|nombre|vorname)[^\]]*\]|<[^>]*name[^>]*>|\bfirst[ _-]?name\b|\bvorname\b|\bprénom\b|\bnombre de pila\b/i;
+
+/**
+ * Fills the greeting and the signature: a known first name replaces
+ * {{first_name}}; with none, the greeting line becomes one that needs no name
+ * ("Hi there,", "Guten Tag,"). Any other merge tag is removed with its line
+ * position kept. The signature is added when the model left it out.
+ */
+export function finishDraft(body: string, options: { firstName?: string | null; language?: string | null; signature?: string | null }): string {
+  const name = (options.firstName ?? '').trim();
+  let text = body.replace(/\r\n/g, '\n').trim();
+  if (name) text = text.replace(/\{\{\s*first_name\s*\}\}/gi, name);
+  else {
+    const lines = text.split('\n');
+    const first = lines.findIndex((line) => line.trim());
+    // Only the greeting is replaced ("Hi {{first_name}}," -> "Hi there,"): the rest of the line stays.
+    if (first >= 0) lines[first] = lines[first].replace(/^.*?(\{\{\s*first_name\s*\}\}|\bfirst[ _-]?name\b|\[name\])\s*[,:!]?/i, greetingFor(options.language, null));
+    text = lines.join('\n').replace(/\s*\{\{\s*first_name\s*\}\}/gi, '');
+  }
+  const signature = (options.signature ?? '').trim();
+  if (signature) {
+    const flat = (value: string) => value.replace(/\s+/g, ' ').trim().toLowerCase();
+    if (!flat(text).endsWith(flat(signature))) {
+      // A sign-off with the business alone ("BrightSmile") becomes the full signature.
+      const lines = text.split('\n');
+      const sigLines = signature.split('\n').map(flat);
+      while (lines.length > 1 && sigLines.includes(flat(lines[lines.length - 1]))) lines.pop();
+      text = `${lines.join('\n').trimEnd()}\n\n${signature}`;
+    }
+  }
+  return text.replace(/\n{3,}/g, '\n\n');
+}
+
+/** Why a finished draft can't be sent as written; empty when it can. */
+export function draftProblems(draft: { subject: string; body: string }, signature = ''): string[] {
+  const problems: string[] = [];
+  if (PLACEHOLDER.test(draft.subject) || PLACEHOLDER.test(draft.body)) problems.push('placeholder');
+  const content = signature && draft.body.endsWith(signature) ? draft.body.slice(0, -signature.length) : draft.body;
+  if (content.split(/\s+/).filter(Boolean).length > 130) problems.push('too long');
+  if ((draft.body.match(/https?:\/\/|www\./gi) ?? []).length > 1) problems.push('more than one link');
+  return problems;
+}
+
+/**
+ * Puts the person's first name into a draft written with {{first_name}}.
+ * With no name, the greeting becomes one that needs none, so nothing is ever
+ * shown or exported as "Hi {{first_name}}," (2026-11-30 audit).
+ */
+export function personalizeDraft(text: string, firstName: string | null | undefined, language?: string | null): string {
+  return finishDraft(text, { firstName, language });
 }
 
 // ---- A/B drafts (Phase C) ------------------------------------------------------------
