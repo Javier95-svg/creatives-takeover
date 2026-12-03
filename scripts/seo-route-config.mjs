@@ -363,7 +363,7 @@ export const INDEXABLE_ROUTES = [
       },
       {
         heading: "Your events on our platform.",
-        copy: "When you open a new cohort, host a webinar or have news to share, we post it in Rooms and notify founders on the platform, for as long as you are a client. The partnership also includes a Partner profile in Accelerator Hunt with your application dates, which Pulse can suggest to founders asking for programs in your sector, stage or region, and a profile under Programs in the Marketplace. Visibility on the platform, not a promise of applicants.",
+        copy: "When you open a new cohort, host a webinar or have news to share, we post it in Rooms and notify founders on the platform, for as long as you are a client. The partnership also includes a Partner profile in Accelerator Hunt with your application dates, which Pulse can suggest to founders asking for programs in your sector, stage or region, and a profile under Programs in the Marketplace. Visibility on the platform guaranteed as long as the partnership continues.",
       },
       {
         heading: "Your program. Our follow-through.",

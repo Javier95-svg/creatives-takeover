@@ -86,12 +86,13 @@ test('the pilot promises a process and evidence, and shows proof without inventi
     assert.match(enterprisePage, new RegExp(`@/assets/enterprise/${asset}\.webp`));
     assert.match(enterprisePage, new RegExp(`@/assets/enterprise/${asset}-light\.webp`));
   }
-  assert.match(enterprise.ENTERPRISE_PERKS.honesty, /not a promise of applicants/);
+  // Javier, 2026-12-03: visibility is ours to guarantee while the partnership lasts; outcomes never are.
+  assert.match(enterprise.ENTERPRISE_PERKS.honesty, /guaranteed as long as the partnership continues/);
   // Accelerator Hunt only (Javier, 2026-12-03): VC Search is not part of the partnership.
   assert.doesNotMatch(JSON.stringify(enterprise), /VC Search/);
   assert.match(enterprisePage, /ENTERPRISE_PERKS\.honesty/);
   assert.doesNotMatch(JSON.stringify(enterprise.ENTERPRISE_PERKS), /\d+\s*(founders|applicants|members|users)|ranks? (higher|first)|priority/i);
-  assert.doesNotMatch(JSON.stringify(enterprise), /guaranteed|get funded|achieve product-market fit|first (three|3) programs|free.pilot|ISO 27001/i);
+  assert.doesNotMatch(JSON.stringify(enterprise), /guaranteed (results|customers|funding|investment|applicants|outcomes)|get funded|achieve product-market fit|first (three|3) programs|free.pilot|ISO 27001/i);
   assert.match(enterprise.ENTERPRISE_FAQS[0].answer, /proposal/);
   assert.equal(enterprise.ENTERPRISE_HERO.secondaryCta.href, '#report');
   assert.match(enterprisePage, /id={REPORT_ID}/);

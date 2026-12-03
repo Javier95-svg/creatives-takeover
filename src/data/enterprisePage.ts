@@ -78,7 +78,7 @@ export const ENTERPRISE_PERKS = {
   ],
   /** Under the two screens of the events card. */
   captions: { post: 'Posted in Rooms by our team', notice: 'Founders get a notification' },
-  honesty: 'Visibility on the platform, not a promise of applicants.',
+  honesty: 'Visibility on the platform guaranteed as long as the partnership continues.',
 };
 export const ENTERPRISE_PILOT = {
   eyebrow: 'How we work together',
