@@ -1,0 +1,55 @@
+/* "Your events on our platform." on /enterprise: the flow (design A, 2026-12-03).
+   Three numbered steps from event to founders, then what stays on. Built on the
+   page's tokens (.ent) and window frame; real screens only. */
+
+.perks__head { max-width: 760px; }
+.perks__head .ent-h2 { margin: 0; }
+.perks__copy { margin: 18px 0 0; color: var(--ent-muted); font-size: 18px; line-height: 1.6; }
+
+/* Screens */
+.perks .perk-shot { margin: 0; }
+.perk-shot__media { position: relative; overflow: hidden; }
+.perk-shot--crop .perk-shot__media { aspect-ratio: var(--perk-ratio); }
+.perk-shot--crop .perk-shot__media img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.perk-shot--crop .perk-shot__media::after { content: ""; position: absolute; inset: auto 0 0; height: 22%; background: linear-gradient(180deg, transparent, var(--ent-card)); pointer-events: none; }
+/* Narrow frames: the "Real product · Sample data" tag wraps instead of clipping. */
+.perks .perk-shot .ent-window__bar { flex-wrap: wrap; row-gap: 6px; }
+
+/* The flow */
+.perks__flow { position: relative; display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.55fr) minmax(0, 1fr); align-items: start; gap: 32px; margin: 56px 0 0; padding: 0; list-style: none; }
+.perks__flow::before { content: ""; position: absolute; top: 19px; left: 20px; right: 20px; height: 2px; background: linear-gradient(90deg, var(--ent-blue), var(--ent-violet), var(--ent-green)); opacity: 0.45; }
+.perks__step { position: relative; display: grid; align-content: start; gap: 10px; min-width: 0; }
+.perks__step h3 { margin: 0; font: 600 21px/1.25 var(--ent-display); }
+.perks__step > p { margin: 0 0 8px; color: var(--ent-muted); font-size: 15px; line-height: 1.6; }
+.perks__num { position: relative; z-index: 1; display: grid; place-items: center; width: 40px; height: 40px; margin-bottom: 10px; border: 2px solid var(--ent-blue); border-radius: 50%; background: var(--ent-card); color: var(--ent-blue); font: 600 16px/1 var(--ent-display); box-shadow: 0 0 0 8px var(--ent-bg); }
+.perks__step.is-post .perks__num { border-color: var(--ent-violet); color: var(--ent-violet); }
+.perks__step.is-notify .perks__num { border-color: var(--ent-green); color: var(--ent-green); }
+.perks__events { display: grid; gap: 12px; margin: 4px 0 0; padding: 0; list-style: none; }
+.perks__events li { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--ent-line); border-radius: 16px; background: var(--ent-card); box-shadow: var(--ent-shadow); font-weight: 600; }
+.perks__events svg { width: 34px; height: 34px; flex-shrink: 0; padding: 8px; border-radius: 10px; background: var(--ent-blue-soft); color: var(--ent-blue); }
+
+/* Always on */
+.perks__always { margin-top: 80px; }
+.perks__always-label { display: flex; align-items: center; gap: 16px; margin: 0; color: var(--ent-muted); font-size: 13px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; }
+.perks__always-label::before, .perks__always-label::after { content: ""; flex: 1; height: 1px; background: var(--ent-line); }
+.perks__pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 28px; }
+.perks__perk { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); align-items: center; gap: 24px; padding: 28px; border: 1px solid var(--ent-line); border-radius: 22px; background: var(--ent-card); }
+.perks__perk h3 { margin: 14px 0 8px; font: 600 20px/1.25 var(--ent-display); }
+.perks__perk p { margin: 0; color: var(--ent-muted); font-size: 15px; line-height: 1.6; }
+.perks__perk-icon { width: 40px; height: 40px; padding: 9px; border-radius: 12px; background: var(--ent-blue-soft); color: var(--ent-blue); }
+.perks__perk .perk-shot { border-radius: 14px; }
+
+/* The guarantee */
+.perks__guarantee { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin: 56px auto 0; padding: 12px 20px; border: 1px solid color-mix(in srgb, var(--ent-green) 30%, transparent); border-radius: 999px; background: var(--ent-green-soft); color: var(--ent-ink); font-size: 15px; font-weight: 600; }
+.perks__guarantee svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--ent-green); }
+
+@media (max-width: 1000px) {
+  .perks__flow { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .perks__flow::before { top: 20px; bottom: 20px; left: 19px; right: auto; width: 2px; height: auto; background: linear-gradient(180deg, var(--ent-blue), var(--ent-violet), var(--ent-green)); }
+  .perks__step { padding-left: 60px; }
+  .perks__num { position: absolute; top: 0; left: 0; }
+  .perks__pair, .perks__perk { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .perks__guarantee { border-radius: 18px; }
+}

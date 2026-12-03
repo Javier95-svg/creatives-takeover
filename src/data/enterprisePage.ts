@@ -60,24 +60,36 @@ export const ENTERPRISE_REPORT = {
 };
 /**
  * Partner perks (Javier, 2026-12-02): they come with the partnership, beside
- * the dashboard, and last as long as the program is a client. Each line is something we do, never a reach or applicant
- * number. Sources: Rooms posts and platform_update notifications in the bell
- * are sent by our team (docs/enterprise/pilot-playbook.md); Pulse suggests
- * active accelerators and VCs by fit (supabase/functions/_shared/pulse-resources.ts)
- * and labels partners without ranking them higher; Marketplace profiles link to
- * the program's account for messages (AdminServiceEditor).
+ * the dashboard, and last as long as the program is a client. Laid out as
+ * "the flow" (design A, picked 2026-12-03): three steps from event to founders,
+ * then what stays on. Each line is something we do, never a reach or applicant
+ * number. Sources: Rooms posts (from the Creatives Takeover account) and
+ * platform_update notifications are sent by our team
+ * (docs/enterprise/pilot-playbook.md); Pulse suggests active accelerators by fit
+ * (supabase/functions/_shared/pulse-resources.ts) and labels partners without
+ * ranking them higher; Marketplace profiles link to the program's account for
+ * messages (AdminServiceEditor).
  */
 export const ENTERPRISE_PERKS = {
   eyebrow: 'Included with the partnership',
   title: 'Your events on our platform.',
   copy: 'When you open a new cohort, host a webinar or have news to share, we post it in Rooms and notify founders on the platform, for as long as you are a client.',
-  items: [
-    { key: 'post', when: 'Rooms and notifications', title: 'A post and a notification for every event', body: 'Founders see it in the Rooms feed and in their notifications, with your dates and how to apply.' },
-    { key: 'listing', when: 'Accelerator Hunt and Pulse', title: 'A Partner profile', body: 'Your profile in Accelerator Hunt carries a Partner label and your application dates. When founders ask Pulse for programs in your sector, stage or region, it can suggest yours.' },
-    { key: 'marketplace', when: 'Marketplace', title: 'A place in the Marketplace', body: 'Your program gets its own profile under Programs, and founders can message your team from it.' },
+  steps: [
+    { key: 'share', title: 'You share the event', body: 'Tell us what is coming and when.' },
+    { key: 'post', title: 'We post it in Rooms', body: 'From the Creatives Takeover account, with your dates and how to apply.' },
+    { key: 'notify', title: 'Founders get notified', body: 'A notification that opens the post.' },
   ],
-  /** Under the two screens of the events card. */
-  captions: { post: 'Posted in Rooms by our team', notice: 'Founders get a notification' },
+  /** What a program can share (step 1). */
+  events: [
+    { key: 'cohort', label: 'A new cohort' },
+    { key: 'webinar', label: 'A webinar' },
+    { key: 'news', label: 'News to share' },
+  ],
+  alwaysLabel: 'Also yours while the partnership continues',
+  items: [
+    { key: 'listing', title: 'A Partner profile', body: 'Your profile in Accelerator Hunt carries a Partner label and your application dates. When founders ask Pulse for programs in your sector, stage or region, it can suggest yours.' },
+    { key: 'marketplace', title: 'A place in the Marketplace', body: 'Your program gets its own profile under Programs, and founders can message your team from it.' },
+  ],
   honesty: 'Visibility on the platform guaranteed as long as the partnership continues.',
 };
 export const ENTERPRISE_PILOT = {

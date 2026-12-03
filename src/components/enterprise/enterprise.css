@@ -2534,32 +2534,6 @@
 .ent-process { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 40px; }
 .ent-process .ent-evidence-card { max-width: 100%; }
 
-/* Partner perks (2026-12-02): real product screens on sample data. The events card leads, full width. */
-.ent-perks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin: 28px 0 0; padding: 0; list-style: none; }
-.ent-perk-card { display: grid; align-content: start; gap: 18px; }
-.ent-perk-card .ent-outcome__when { margin-bottom: 10px; }
-.ent-perk-card .ent-outcome__title { margin-bottom: 8px; }
-.ent-perk-card .ent-shot { width: 100%; max-width: 460px; justify-self: center; }
-/* The events card: its text across the top, then the post and the notification side by side,
-   the notification set lower so the two read as one moment (posted, then notified). */
-.ent-perk-card.is-events { grid-column: 1 / -1; gap: 28px; }
-.ent-perk-card.is-events > div:first-child { max-width: 640px; }
-.ent-perk-card__shots { position: relative; display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); align-items: start; gap: 32px; padding: 8px 8px 0; }
-.ent-perk-card__shots::before { content: ""; position: absolute; inset: 12% 4% -4% 30%; z-index: 0; border-radius: 50%; background: radial-gradient(closest-side, var(--ent-blue-soft), transparent); filter: blur(24px); pointer-events: none; }
-.ent-perk-shot { position: relative; z-index: 1; display: grid; gap: 12px; min-width: 0; }
-.ent-perk-shot.is-notice { margin-top: 72px; }
-.ent-perk-card__shots .ent-shot { max-width: none; }
-.ent-perk-shot__caption { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--ent-muted); font-size: 14px; font-weight: 500; }
-.ent-perk-shot__caption::before { content: ""; width: 8px; height: 8px; flex-shrink: 0; border-radius: 50%; background: var(--ent-blue); box-shadow: 0 0 0 4px var(--ent-blue-soft); }
-/* Narrow frames (the notification, every frame on a phone): let the "Real product · Sample data" tag wrap instead of clipping. */
-.ent-perk-card .ent-window__bar { flex-wrap: wrap; row-gap: 6px; }
-@media (max-width: 900px) {
-  .ent-perks { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 640px) {
-  .ent-perk-card__shots { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 0; }
-  .ent-perk-shot.is-notice { margin-top: 0; max-width: 340px; justify-self: center; width: 100%; }
-}
 
 .ent-pilot-package { display: grid; align-content: start; gap: 20px; min-width: 0; }
 .ent-pilot-package > ol { display: flex; flex-wrap: wrap; gap: 10px; }

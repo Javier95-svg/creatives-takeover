@@ -14,6 +14,7 @@ const navbar = readFileSync('src/components/VisitorNavbar.tsx', 'utf8');
 const form = readFileSync('src/components/audience/InstitutionContactForm.tsx', 'utf8');
 const enterprisePage = readFileSync('src/pages/Enterprise.tsx', 'utf8');
 const visuals = readFileSync('src/components/enterprise/EnterpriseVisuals.tsx', 'utf8');
+const partnerPerks = readFileSync('src/components/enterprise/PartnerPerks.tsx', 'utf8');
 const pages = [
   ...Object.values(AUDIENCE_PAGES).map((page) => ({ path: page.path, seo: page.seo, copy: JSON.stringify(page) })),
   { path: enterprise.ENTERPRISE_PATH, seo: enterprise.ENTERPRISE_SEO, copy: JSON.stringify(enterprise) },
@@ -79,18 +80,21 @@ test('the pilot promises a process and evidence, and shows proof without inventi
   assert.equal(enterprise.ENTERPRISE_OUTCOMES.items.length, 3);
   assert.match(enterprise.ENTERPRISE_PILOT.honesty, /not a promise of customers or funding/);
   assert.match(enterprisePage, /ENTERPRISE_PILOT\.honesty/);
-  // Partner perks (2026-12-02): three perks, shown with fictional examples, never an applicant promise.
-  assert.deepEqual(enterprise.ENTERPRISE_PERKS.items.map((item) => item.key), ['post', 'listing', 'marketplace']);
+  // Partner perks (2026-12-02) as the flow (design A, 2026-12-03): three steps from event to
+  // founders, then what stays on; shown with fictional examples, never an applicant promise.
+  assert.match(enterprisePage, /<PartnerPerks id=\{PERKS_ID\} \/>/);
+  assert.deepEqual(enterprise.ENTERPRISE_PERKS.steps.map((step) => step.key), ['share', 'post', 'notify']);
+  assert.deepEqual(enterprise.ENTERPRISE_PERKS.items.map((item) => item.key), ['listing', 'marketplace']);
   // Real product screens on sample data, light and dark, never drawn mock-ups (Javier, 2026-12-03).
   for (const asset of ['partner-post', 'partner-notification', 'partner-hunt', 'partner-marketplace']) {
-    assert.match(enterprisePage, new RegExp(`@/assets/enterprise/${asset}\.webp`));
-    assert.match(enterprisePage, new RegExp(`@/assets/enterprise/${asset}-light\.webp`));
+    assert.match(partnerPerks, new RegExp(`@/assets/enterprise/${asset}\.webp`));
+    assert.match(partnerPerks, new RegExp(`@/assets/enterprise/${asset}-light\.webp`));
   }
   // Javier, 2026-12-03: visibility is ours to guarantee while the partnership lasts; outcomes never are.
   assert.match(enterprise.ENTERPRISE_PERKS.honesty, /guaranteed as long as the partnership continues/);
   // Accelerator Hunt only (Javier, 2026-12-03): VC Search is not part of the partnership.
   assert.doesNotMatch(JSON.stringify(enterprise), /VC Search/);
-  assert.match(enterprisePage, /ENTERPRISE_PERKS\.honesty/);
+  assert.match(partnerPerks, /ENTERPRISE_PERKS\.honesty/);
   assert.doesNotMatch(JSON.stringify(enterprise.ENTERPRISE_PERKS), /\d+\s*(founders|applicants|members|users)|ranks? (higher|first)|priority/i);
   assert.doesNotMatch(JSON.stringify(enterprise), /guaranteed (results|customers|funding|investment|applicants|outcomes)|get funded|achieve product-market fit|first (three|3) programs|free.pilot|ISO 27001/i);
   assert.match(enterprise.ENTERPRISE_FAQS[0].answer, /proposal/);
