@@ -2,9 +2,10 @@
    Three numbered steps from event to founders, then what stays on. Built on the
    page's tokens (.ent) and window frame; real screens only. */
 
-.perks__head { max-width: 760px; }
+/* The header uses the container's full width (Javier, 2026-12-03: never cut the description short). */
+.perks__head { max-width: none; }
 .perks__head .ent-h2 { margin: 0; }
-.perks__copy { margin: 18px 0 0; color: var(--ent-muted); font-size: 18px; line-height: 1.6; }
+.perks__copy { max-width: none; margin: 18px 0 0; color: var(--ent-muted); font-size: 18px; line-height: 1.6; }
 
 /* Screens */
 .perks .perk-shot { margin: 0; }
@@ -42,6 +43,44 @@
 /* The guarantee */
 .perks__guarantee { display: flex; align-items: center; gap: 10px; width: fit-content; max-width: 100%; margin: 56px auto 0; padding: 12px 20px; border: 1px solid color-mix(in srgb, var(--ent-green) 30%, transparent); border-radius: 999px; background: var(--ent-green-soft); color: var(--ent-ink); font-size: 15px; font-weight: 600; }
 .perks__guarantee svg { width: 18px; height: 18px; flex-shrink: 0; color: var(--ent-green); }
+
+/* ---------- Motion (2026-12-03) ----------
+   Hover: screens lift and zoom a touch, the event chips slide, the perk cards lift
+   with a glow that follows the pointer (the page's data-glow-follow hook sets
+   --glow-x/--glow-y). Always on: the flow line shimmers and the guarantee shield
+   breathes. Nothing moves for visitors who prefer reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .perks .perk-shot { transition: transform 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.45s ease, border-color 0.3s ease; will-change: transform; }
+  .perks .perk-shot .perk-shot__media img { transition: transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .perks .perk-shot:hover { transform: translateY(-8px); border-color: color-mix(in srgb, var(--ent-blue) 45%, var(--ent-line)); box-shadow: 0 34px 70px -28px rgba(15, 23, 42, 0.42), 0 0 0 1px color-mix(in srgb, var(--ent-blue) 25%, transparent); }
+  .dark .perks .perk-shot:hover { box-shadow: 0 34px 80px -26px rgba(0, 0, 0, 0.8), 0 0 0 1px color-mix(in srgb, var(--ent-blue) 35%, transparent), 0 0 40px -8px color-mix(in srgb, var(--ent-blue) 35%, transparent); }
+  .perks .perk-shot:hover .perk-shot__media img { transform: scale(1.025); }
+
+  .perks__num { transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1), background-color 0.35s ease; }
+  .perks__step:hover .perks__num { transform: scale(1.12); background: var(--ent-blue-soft); }
+  .perks__step.is-post:hover .perks__num { background: color-mix(in srgb, var(--ent-violet) 16%, var(--ent-card)); }
+  .perks__step.is-notify:hover .perks__num { background: var(--ent-green-soft); }
+
+  .perks__events li { transition: transform 0.3s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.3s ease, box-shadow 0.3s ease; }
+  .perks__events svg { transition: background-color 0.3s ease, color 0.3s ease, transform 0.3s ease; }
+  .perks__events li:hover { transform: translateX(6px); border-color: color-mix(in srgb, var(--ent-blue) 45%, var(--ent-line)); }
+  .perks__events li:hover svg { background: var(--ent-blue); color: #ffffff; transform: rotate(-8deg) scale(1.06); }
+
+  .perks__perk { position: relative; isolation: isolate; overflow: hidden; transition: transform 0.4s cubic-bezier(0.2, 0.7, 0.2, 1), border-color 0.3s ease, box-shadow 0.4s ease; }
+  .perks__perk::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(420px circle at var(--glow-x, 50%) var(--glow-y, 50%), var(--ent-blue-soft), transparent 62%); opacity: 0; transition: opacity 0.35s ease; pointer-events: none; }
+  .perks__perk:hover { transform: translateY(-6px); border-color: color-mix(in srgb, var(--ent-blue) 40%, var(--ent-line)); box-shadow: var(--ent-shadow); }
+  .perks__perk:hover::before { opacity: 1; }
+  .perks__perk:hover .perk-shot { transform: translateY(-6px) rotate(-1.2deg); }
+  .perks__perk-icon { transition: transform 0.35s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  .perks__perk:hover .perks__perk-icon { transform: scale(1.1) rotate(-6deg); }
+
+  .perks__flow::before { background-size: 200% 100%; animation: perks-line 6s linear infinite; }
+  .perks__guarantee svg { animation: perks-breathe 2.8s ease-in-out infinite; }
+  .perks__guarantee { transition: transform 0.3s ease, box-shadow 0.3s ease; }
+  .perks__guarantee:hover { transform: translateY(-2px); box-shadow: 0 12px 30px -16px color-mix(in srgb, var(--ent-green) 70%, transparent); }
+}
+@keyframes perks-line { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+@keyframes perks-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 
 @media (max-width: 1000px) {
   .perks__flow { grid-template-columns: minmax(0, 1fr); gap: 40px; }

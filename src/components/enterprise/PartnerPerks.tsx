@@ -91,7 +91,7 @@ const PartnerPerks = ({ id }: { id: string }) => (
             const Icon = ITEM_ICONS[item.key] ?? BadgeCheck;
             const shot = ITEM_SHOTS[item.key];
             return (
-              <article key={item.key} className="perks__perk" data-reveal="up" style={{ "--reveal-delay": `${index * 120}ms` } as CSSProperties}>
+              <article key={item.key} className="perks__perk" data-reveal="up" data-glow-follow style={{ "--reveal-delay": `${index * 120}ms` } as CSSProperties}>
                 <div>
                   <Icon aria-hidden="true" className="perks__perk-icon" />
                   <h3>{item.title}</h3>
