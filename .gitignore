@@ -36,3 +36,4 @@ dist-ssr
 *.sw?
 *.backup
 tmp/
+dist-cohort-demo

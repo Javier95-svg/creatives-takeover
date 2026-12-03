@@ -62,6 +62,8 @@ const About = lazy(() => import("./pages/About"));
 const PricingPage = lazy(() => import("./pages/PricingPage"));
 const ForFounders = lazy(() => import("./pages/ForFounders"));
 const Enterprise = lazy(() => import("./pages/Enterprise"));
+const CohortAnalyticaHome = lazy(() => import("./features/cohort-analytica/pages/CohortAnalyticaHome"));
+const CohortAnalyticaDemo = lazy(() => import("./features/cohort-analytica/pages/CohortAnalyticaDemo"));
 const ForInvestors = lazy(() => import("./pages/ForInvestors"));
 const SubscriptionSuccess = lazy(() => import("./pages/SubscriptionSuccess"));
 const PurchaseHistory = lazy(() => import("./pages/PurchaseHistory"));
@@ -396,6 +398,8 @@ function App() {
                         <Route path="/pricing" element={<PricingPage />} />
                         <Route path="/for-founders" element={<ForFounders />} />
                         <Route path="/enterprise" element={<Enterprise />} />
+                        <Route path="/cohort-analytica" element={<AdminRoute><CohortAnalyticaHome /></AdminRoute>} />
+                        <Route path="/cohort-analytica/demo" element={<AdminRoute><CohortAnalyticaDemo /></AdminRoute>} />
                         <Route path="/join/:code" element={<CohortJoinPage />} />
                         <Route path="/for-investors" element={<ForInvestors />} />
                         <Route path="/subscription-success" element={<SubscriptionSuccess />} />
