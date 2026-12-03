@@ -2,17 +2,19 @@
 export const ENTERPRISE_PATH = '/enterprise';
 export const ENTERPRISE_SEO = {
   title: 'Cohort Tracking for Accelerators | Creatives Takeover',
-  description: 'Cohort visibility, founder follow-up and stakeholder reporting for accelerators, incubators and university programs. Start with a scoped 30-day pilot.',
+  description: 'Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, plus a Partner profile founders can find.',
   keywords: 'accelerator programs, incubators, university entrepreneurship, cohort reporting, founder validation',
 };
 /**
- * The hero's three promises, shown as a list. Kept short on purpose: Javier
- * preferred these to longer "gains" wording (2026-11-20).
+ * The hero's promises, shown as a list. Kept short on purpose: Javier
+ * preferred these to longer "gains" wording (2026-11-20). The fourth is the
+ * partner perks (2026-12-02); the dashboard stays the main service.
  */
 const HERO_PROMISES = [
   { key: 'dashboard', text: 'One dashboard' },
   { key: 'follow-up', text: 'Weekly follow-up from our team' },
   { key: 'reports', text: 'A day-30 report for your stakeholders' },
+  { key: 'partner', text: 'A Partner profile founders can find' },
 ] as const;
 
 export const ENTERPRISE_HERO = {
@@ -56,6 +58,28 @@ export const ENTERPRISE_REPORT = {
     { key: 'confirmed', title: 'Clear evidence sources', body: 'What the platform recorded is shown apart from what founders report, so you know what each number rests on.' },
   ],
 };
+/**
+ * Partner perks (Javier, 2026-12-02): they come with the partnership, beside
+ * the dashboard, and last as long as the program is a client. Each line is something we do, never a reach or applicant
+ * number. Sources: Rooms posts and platform_update notifications in the bell
+ * are sent by our team (docs/enterprise/pilot-playbook.md); Pulse suggests
+ * active accelerators and VCs by fit (supabase/functions/_shared/pulse-resources.ts)
+ * and labels partners without ranking them higher; Marketplace profiles link to
+ * the program's account for messages (AdminServiceEditor).
+ */
+export const ENTERPRISE_PERKS = {
+  eyebrow: 'Included with the partnership',
+  title: 'Your events on our platform.',
+  copy: 'When you open a new cohort, host a webinar or have news to share, we post it in Rooms and notify founders on the platform, for as long as you are a client.',
+  items: [
+    { key: 'post', when: 'Rooms and notifications', title: 'A post and a notification for every event', body: 'Founders see it in the Rooms feed and in their notifications, with your dates and how to apply.' },
+    { key: 'listing', when: 'Accelerator Hunt and Pulse', title: 'A Partner profile', body: 'Your profile in Accelerator Hunt carries a Partner label and your application dates. When founders ask Pulse for programs in your sector, stage or region, it can suggest yours.' },
+    { key: 'marketplace', when: 'Marketplace', title: 'A place in the Marketplace', body: 'Your program gets its own profile under Programs, and founders can message your team from it.' },
+  ],
+  /** Under the two screens of the events card. */
+  captions: { post: 'Posted in Rooms by our team', notice: 'Founders get a notification' },
+  honesty: 'Visibility on the platform, not a promise of applicants.',
+};
 export const ENTERPRISE_PILOT = {
   eyebrow: 'How we work together',
   title: 'Your program. Our follow-through.',
@@ -87,6 +111,7 @@ export const ENTERPRISE_DEAL = {
     { key: 'summary', title: 'Weekly follow-up', body: 'We follow up with founders and send you a summary every week.' },
     { key: 'report', title: 'Cohort report', body: 'Written by our team at day 30, in a format agreed at kickoff.' },
     { key: 'kickoff', title: 'Kickoff and onboarding', body: 'Our team introduces the workflow to your founders.' },
+    { key: 'perks', title: 'Partner perks', body: 'A post and a notification for every event, a Partner profile and a Marketplace profile.' },
   ] },
   need: { title: 'You bring', items: [
     { title: '5 to 10 startups', body: 'Selected by you for the same 30-day period.' },
@@ -106,7 +131,8 @@ export const ENTERPRISE_FAQS = [
   { question: 'What do we see, and what stays private?', answer: 'You see each startup’s stage, interviews, experiments, weekly check-ins and whether it needs attention. Founders’ files, ideas, messages and the companies they research are never shown. Each founder agrees to share progress before joining and can leave at any time.' },
   { question: 'Can the report follow our stakeholder template?', answer: 'Yes, for what the platform records. Share your template before kickoff and we confirm which sections we can fill.' },
   { question: 'Does it replace our curriculum or mentors?', answer: 'No. It supports your existing curriculum and mentor conversations.' },
-  { question: 'What happens after the pilot?', answer: 'Founders keep their work and free-plan access. Continued program support is scoped separately.' },
+  { question: 'Does the partnership help us reach founders?', answer: 'It puts your program in front of founders already working on the platform: a post in Rooms and a notification each time you open applications, host a webinar or have news to promote, a Partner profile in Accelerator Hunt that Pulse can suggest, and a profile in the Marketplace. We don’t promise a number of applicants.' },
+  { question: 'What happens after the pilot?', answer: 'Founders keep their work and free-plan access. The partner perks run for as long as you are a client, and continued program support is scoped separately.' },
 ];
 export const ENTERPRISE_CONTACT = {
   eyebrow: 'Explore a partnership',

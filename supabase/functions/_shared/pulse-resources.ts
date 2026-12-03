@@ -33,6 +33,9 @@ export function requestedPulseResources(message: string): PulseResourceKind[] {
   return kinds;
 }
 
+// Program partners carry a visible label. It never changes the order: `pick` ranks on fit alone.
+const partnerBadge = (row: { is_partner?: boolean | null }) => (row.is_partner === true ? { badges: ['Partner'] } : {});
+
 const empty = (kind: PulseResourceKind, state: 'no_match' | 'unavailable'): PulseResourceSearch => ({ kind, state, actions: [], evidence: [] });
 
 export async function searchPulseResources(db: SupabaseClient, kinds: readonly PulseResourceKind[], query: string): Promise<PulseResourceSearch[]> {
@@ -56,11 +59,11 @@ export async function searchPulseResources(db: SupabaseClient, kinds: readonly P
         } : empty(kind, 'no_match');
       }
       if (kind === 'accelerator') {
-        const { data, error } = await db.from('funding_opportunities').select('id,slug,title,description,focus_stage,focus_sectors,cohort_geography,program_format,equity_taken,logo_url,updated_at').eq('type', 'accelerator').eq('is_active', true).limit(100);
+        const { data, error } = await db.from('funding_opportunities').select('id,slug,title,description,focus_stage,focus_sectors,cohort_geography,program_format,equity_taken,logo_url,is_partner,updated_at').eq('type', 'accelerator').eq('is_active', true).limit(100);
         if (error) return empty(kind, 'unavailable');
         const rows = pick(data ?? [], query, row => `${row.title} ${row.description} ${(row.focus_stage ?? []).join(' ')} ${(row.focus_sectors ?? []).join(' ')} ${(row.cohort_geography ?? []).join(' ')}`);
         return rows.length ? { kind, state: 'available' as const,
-          actions: rows.map(row => ({ kind, id: row.id, slug: row.slug ?? row.id, title: row.title, reason: [...(row.focus_sectors ?? []).slice(0, 2), ...(row.focus_stage ?? []).slice(0, 2), row.program_format].filter(Boolean).join(' · '), route: `/insighta/accelerator/${row.slug ?? row.id}`, image: row.logo_url ?? undefined })),
+          actions: rows.map(row => ({ kind, id: row.id, slug: row.slug ?? row.id, title: row.title, reason: [...(row.focus_sectors ?? []).slice(0, 2), ...(row.focus_stage ?? []).slice(0, 2), row.program_format].filter(Boolean).join(' · '), route: `/insighta/accelerator/${row.slug ?? row.id}`, image: row.logo_url ?? undefined, ...partnerBadge(row) })),
           evidence: rows.map(row => ({ kind, id: row.id, title: row.title, route: `/insighta/accelerator/${row.slug ?? row.id}`, basis: 'active_accelerator_profile', summary: String(row.description ?? '').slice(0, 900), updatedAt: row.updated_at }))
         } : empty(kind, 'no_match');
       }

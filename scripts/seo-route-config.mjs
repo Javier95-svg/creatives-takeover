@@ -346,12 +346,12 @@ export const INDEXABLE_ROUTES = [
     path: "/enterprise",
     title: "Cohort Tracking for Accelerators | Creatives Takeover",
     description:
-      "Cohort visibility, founder follow-up and stakeholder reporting for accelerators, incubators and university programs. Start with a scoped 30-day pilot.",
+      "Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, plus a Partner profile founders can find.",
     changefreq: "monthly",
     priority: 0.9,
     heroHeading: "See cohort progress. Focus your support.",
     heroCopy:
-      "One dashboard. Weekly follow-up from our team. A day-30 report for your stakeholders.",
+      "One dashboard. Weekly follow-up from our team. A day-30 report for your stakeholders. A Partner profile founders can find.",
     sections: [
       {
         heading: "Clear progress. Focused support.",
@@ -362,12 +362,16 @@ export const INDEXABLE_ROUTES = [
         copy: "Review stages, interviews, experiments and next steps in a team-prepared cohort report. Platform-recorded activity is distinguished from founder-reported totals; neither independently verifies business results. Product screens use sample data and the illustrative report uses fictional data.",
       },
       {
+        heading: "Your events on our platform.",
+        copy: "When you open a new cohort, host a webinar or have news to share, we post it in Rooms and notify founders on the platform, for as long as you are a client. The partnership also includes a Partner profile in Accelerator Hunt with your application dates, which Pulse can suggest to founders asking for programs in your sector, stage or region, and a profile under Programs in the Marketplace. Visibility on the platform, not a promise of applicants.",
+      },
+      {
         heading: "Your program. Our follow-through.",
         copy: "Align on scope, onboard the cohort with founder consent, review progress weekly, and report on day 30. The workflow supports your curriculum and mentors.",
       },
       {
         heading: "Start with 30 days.",
-        copy: "Includes dashboard and founder access, kickoff and onboarding, weekly follow-up and summaries, and a final cohort report. Pricing follows the agreed scope. Reporting requirements and any template adaptation are agreed at kickoff. Continued program support is scoped separately.",
+        copy: "Includes dashboard and founder access, kickoff and onboarding, weekly follow-up and summaries, a final cohort report and the partner perks. Pricing follows the agreed scope. Reporting requirements and any template adaptation are agreed at kickoff. Continued program support is scoped separately.",
       },
     ],
   },

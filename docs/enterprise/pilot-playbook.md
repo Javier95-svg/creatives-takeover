@@ -103,3 +103,44 @@ Never present founder-reported numbers as verified. Never imply investment or fu
 - [ ] Mark the cohort completed in `/admin/cohorts`, then click **New links**.
 - [ ] Founders return to their own plan automatically after the end date. Email them: they keep their account, their work and the free plan.
 - [ ] Ask the program contact about extending to the full cohort.
+
+## 6. Partner perks (for as long as the program is a client)
+
+Promised on /enterprise since 2026-12-02. They come with the partnership, beside the dashboard, and run for as long as the program is a client. Never promise a number of applicants, and never move a partner up a list: the label is a disclosure, not a boost.
+
+**Events: a post and a notification.** Each time the program opens applications for a new cohort, hosts a webinar or has news to promote, do both within two working days:
+
+- [ ] **Rooms post** from the Creatives Takeover account (name "Creatives Takeover", the CT logo as its picture), never from a personal profile:
+  > **Applications open: [program] [cohort name]** (or **Webinar: [topic]**, or the news in a few words)
+  > [Program], [one line on what it is], [who it's for: stage, sector, region]. Apply by [date]: [link]. [Info webinar: date, time, link.]
+- [ ] **Notification** to founders and builders, in the SQL Editor. It shows in the bell and opens the post:
+
+  ```sql
+  insert into public.community_notifications (user_id, actor_id, notification_type, read, metadata)
+  select p.id,
+         (select id from auth.users where lower(email) = 'admin@creatives-takeover.com'),
+         'platform_update', false,
+         jsonb_build_object(
+           'slug', '<program>-<event>-<yyyymmdd>',
+           'title', 'Applications open: <program>',
+           'message', '<Program> is taking applications for its <cohort> until <date>. <Webinar line, if any.>',
+           'route', '/rooms/posts/<post id>',
+           'image_url', '<program logo URL>')
+  from public.profiles p
+  where p.user_type in ('founder', 'builder')
+    and not exists (
+      select 1 from public.community_notifications n
+      where n.user_id = p.id and n.notification_type = 'platform_update'
+        and n.metadata->>'slug' = '<program>-<event>-<yyyymmdd>');
+  ```
+
+**Set up once, before the first partner event:** the Creatives Takeover account that posts in Rooms. Use a team address (not admin@, which is a personal profile), name it "Creatives Takeover" and use the CT logo as its picture.
+
+**Set up once per program, at kickoff:**
+
+- [ ] **Partner profile.** Find the program in Accelerator Hunt (`funding_opportunities`, `type = 'accelerator'`). Add it in the admin pages if it isn't listed. Then, in the SQL Editor:
+  `update public.funding_opportunities set is_partner = true where slug = '<slug>';`
+- [ ] **Keep it current.** Description, focus sectors, stages and region decide when Pulse suggests it, so check them with the program. Put the next call in `application_deadline_info` (for example "Applications open until 15 March 2027. Info webinar on 2 March."); the profile shows it under *Application dates*. Update it at every new call.
+- [ ] **Marketplace profile.** At `/marketplace/admin/new`, create a service in the **Programs** category for the program. Set its contact email to the program contact's account email, so founders' messages reach that account. Check that the contact has created an account first.
+
+**When the contract ends,** stop posting and notifying, set `is_partner = false` and deactivate the Programs service. The plain directory listing stays.

@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { ExternalLink, Building2, DollarSign, Lock, Bookmark, BookmarkCheck } from "lucide-react";
 import { FundingOpportunity } from "@/types/funding";
+import PartnerBadge from "@/components/partners/PartnerBadge";
 import { Link } from "react-router-dom";
 
 interface FundingOpportunityCardProps {
@@ -93,6 +94,7 @@ const FundingOpportunityCard = ({
               Featured
             </Badge>
           )}
+          {opportunity.is_partner && <PartnerBadge />}
         </div>
       </CardHeader>
 

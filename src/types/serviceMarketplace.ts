@@ -5,6 +5,8 @@ export const SERVICE_CATEGORIES = [
   "app_design",
   "ops",
   "tech_support",
+  // Accelerators, incubators and university programs that partner with us (2026-12-02).
+  "programs",
 ] as const;
 
 export type ServiceCategory = (typeof SERVICE_CATEGORIES)[number];
@@ -19,6 +21,7 @@ export const SERVICE_CATEGORY_LABELS: Record<ServiceCategory, string> = {
   // Stored key stays "ops"; the label names what these partners actually do.
   ops: "Ops & Automation",
   tech_support: "Tech Support",
+  programs: "Programs",
 };
 
 export interface MarketplaceService {

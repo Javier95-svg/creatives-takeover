@@ -85,7 +85,9 @@ export function validateHomeActions(value: unknown): PulseHomeAction[] {
     }
     if ((action.kind === 'vc' || action.kind === 'accelerator') && PULSE_UUID.test(action.id) && typeof action.slug === 'string' && /^[a-z0-9][a-z0-9_-]{0,199}$/i.test(action.slug)) {
       return [{ ...action, route: action.kind === 'vc' ? `/insighta/vc/${encodeURIComponent(action.slug)}` : `/insighta/accelerator/${encodeURIComponent(action.slug)}`,
-        image: typeof action.image === 'string' && /^https:\/\//.test(action.image) ? action.image : undefined }];
+        image: typeof action.image === 'string' && /^https:\/\//.test(action.image) ? action.image : undefined,
+        // The only label these cards carry is the program-partner disclosure, on accelerators.
+        badges: action.kind === 'accelerator' && Array.isArray(action.badges) && action.badges.includes('Partner') ? ['Partner'] : undefined }];
     }
     // Angels have no profile page of their own: the route is always rebuilt as
     // Find your Angel filtered to that name, never taken from the payload.

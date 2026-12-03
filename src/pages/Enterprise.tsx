@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactElement, type RefObject } from "react";
 import { CAL_BOOKING_URL, PILOT_CALL_URL } from "@/config/pilotCall";
 import { useLocation } from "react-router-dom";
 import {
@@ -9,6 +9,7 @@ import {
   Check,
   Download,
   FileText,
+  Handshake,
   LayoutDashboard,
   type LucideIcon,
   Mail,
@@ -33,6 +34,14 @@ import {
 import javierPhoto from "@/assets/team-javier-pena-profile.jpg";
 import cohortProgramShot from "@/assets/enterprise/cohort-program.webp";
 import cohortProgramLightShot from "@/assets/enterprise/cohort-program-light.webp";
+import perkPostShot from "@/assets/enterprise/partner-post.webp";
+import perkPostLightShot from "@/assets/enterprise/partner-post-light.webp";
+import perkNotificationShot from "@/assets/enterprise/partner-notification.webp";
+import perkNotificationLightShot from "@/assets/enterprise/partner-notification-light.webp";
+import perkHuntShot from "@/assets/enterprise/partner-hunt.webp";
+import perkHuntLightShot from "@/assets/enterprise/partner-hunt-light.webp";
+import perkMarketplaceShot from "@/assets/enterprise/partner-marketplace.webp";
+import perkMarketplaceLightShot from "@/assets/enterprise/partner-marketplace-light.webp";
 import { usePageAnalytics } from "@/hooks/usePageAnalytics";
 import { captureEvent } from "@/lib/analytics";
 import {
@@ -44,6 +53,7 @@ import {
   ENTERPRISE_OUTCOMES,
   ENTERPRISE_HERO,
   ENTERPRISE_PATH,
+  ENTERPRISE_PERKS,
   ENTERPRISE_PILOT,
   ENTERPRISE_REPORT,
   ENTERPRISE_SEO,
@@ -53,6 +63,7 @@ import "@/components/enterprise/enterprise.css";
 const CONTACT_ID = "talk";
 const HOW_ID = "how";
 const REPORT_ID = "report";
+const PERKS_ID = "perks";
 
 // Real dashboard with two points of interest.
 const HERO_DASHBOARD = (
@@ -71,10 +82,68 @@ const HERO_DASHBOARD = (
   />
 );
 
+// Partner perks: real product screens on sample data (a fictional program,
+// Larkspur Lab), captured light and dark on 2026-12-03. Posts come from the
+// Creatives Takeover account (CT logo), never a personal profile.
+const PERK_SHOTS: Record<string, ReactElement> = {
+  post: (
+    <div className="ent-perk-card__shots">
+      <div className="ent-perk-shot is-post">
+        <ProductShot
+          src={perkPostShot}
+          lightSrc={perkPostLightShot}
+          width={1220}
+          height={1014}
+          title="Rooms"
+          fade={false}
+          alt="A Rooms post by Creatives Takeover: Applications open: Larkspur Lab spring cohort, with who it is for, what founders get, the deadline and the info webinar."
+        />
+        <p className="ent-perk-shot__caption">{ENTERPRISE_PERKS.captions.post}</p>
+      </div>
+      <div className="ent-perk-shot is-notice">
+        <ProductShot
+          src={perkNotificationShot}
+          lightSrc={perkNotificationLightShot}
+          width={640}
+          height={688}
+          title="Notifications"
+          fade={false}
+          alt="A founder's notifications: Larkspur Lab is taking applications for its spring cohort until 15 March, with an info webinar on 2 March."
+        />
+        <p className="ent-perk-shot__caption">{ENTERPRISE_PERKS.captions.notice}</p>
+      </div>
+    </div>
+  ),
+  listing: (
+    <ProductShot
+      src={perkHuntShot}
+      lightSrc={perkHuntLightShot}
+      width={704}
+      height={556}
+      title="Accelerator Hunt"
+      fade={false}
+      hotspots={[{ left: 58, top: 32.5, label: "Partner label" }]}
+      alt="An Accelerator Hunt card for Larkspur Lab with a Partner label next to its type."
+    />
+  ),
+  marketplace: (
+    <ProductShot
+      src={perkMarketplaceShot}
+      lightSrc={perkMarketplaceLightShot}
+      width={856}
+      height={886}
+      title="Marketplace"
+      fade={false}
+      hotspots={[{ left: 53, top: 30.7, label: "Programs category" }]}
+      alt="Larkspur Lab's Marketplace profile under Programs, with Message and Email buttons for founders."
+    />
+  ),
+};
+
 // Icons for the hero's trust line and for what the program gets.
 const TRUST_ICONS: Record<string, LucideIcon> = { verified: ShieldCheck, export: Download };
-const PROMISE_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, "follow-up": CalendarCheck, reports: FileText };
-const GET_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, summary: CalendarCheck, report: FileText, kickoff: Rocket };
+const PROMISE_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, "follow-up": CalendarCheck, reports: FileText, partner: Handshake };
+const GET_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, summary: CalendarCheck, report: FileText, kickoff: Rocket, perks: Handshake };
 const REPORT_ICONS: Record<string, LucideIcon> = { cohort: LayoutDashboard, next: ArrowRight, confirmed: ShieldCheck };
 const DAY30_ICONS: Record<string, LucideIcon> = { status: LayoutDashboard, summaries: CalendarCheck, report: FileText, decision: ArrowRight };
 
@@ -341,6 +410,32 @@ const Enterprise = () => {
                 <div className="ent-adapt__visual" data-reveal="zoom" style={revealDelay(150)}>
                   <SampleReport />
                 </div>
+              </div>
+            </section>
+
+            {/* Partner perks: what the partnership adds beside the dashboard (2026-12-02).
+                Real product screens on sample data; the events card leads, full width. */}
+            <section id={PERKS_ID} className="ent-section scroll-mt-24">
+              <div className="ent-container">
+                <SectionHead eyebrow={ENTERPRISE_PERKS.eyebrow} title={ENTERPRISE_PERKS.title} copy={ENTERPRISE_PERKS.copy} wide />
+                <ul className="ent-perks">
+                  {ENTERPRISE_PERKS.items.map((item, index) => (
+                    <li
+                      key={item.key}
+                      className={`ent-outcome ent-perk-card is-${item.key === "post" ? "events" : item.key}`}
+                      data-reveal="up"
+                      style={revealDelay(index * 110)}
+                    >
+                      <div>
+                        <span className="ent-outcome__when">{item.when}</span>
+                        <h3 className="ent-outcome__title">{item.title}</h3>
+                        <p className="ent-outcome__body">{item.body}</p>
+                      </div>
+                      {PERK_SHOTS[item.key]}
+                    </li>
+                  ))}
+                </ul>
+                <p className="ent-honesty" data-reveal="up">{ENTERPRISE_PERKS.honesty}</p>
               </div>
             </section>
 

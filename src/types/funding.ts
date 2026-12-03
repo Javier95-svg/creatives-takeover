@@ -25,6 +25,8 @@ export interface FundingOpportunity {
   application_deadline_info?: string | null;
   notable_alumni?: string[] | null;
   is_featured: boolean;
+  /** Program partner: shown as a label, never changes ranking. */
+  is_partner?: boolean | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;

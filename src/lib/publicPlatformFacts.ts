@@ -46,7 +46,7 @@ export const PUBLIC_PULSE_LINKS: readonly PublicPulseLink[] = [
   { route: '/marketplace', destination: '/marketplace', title: 'Marketplace', reason: 'Find help with design, marketing or technology.' },
   { route: '/signup', destination: '/signup', title: 'Create a free account', reason: 'Save your work and pick up where you left off.' },
   { route: '/about', destination: '/about', title: 'About Creatives Takeover', reason: 'Who we are and why we built it.' },
-  { route: '/enterprise', destination: '/enterprise', title: 'Enterprise: for accelerators and incubators', reason: 'Run a 30-day founder validation pilot with a cohort.' },
+  { route: '/enterprise', destination: '/enterprise', title: 'Enterprise: for accelerators and incubators', reason: 'Track a cohort’s progress, and get a Partner profile founders can find.' },
   { route: '/for-investors', destination: '/for-investors', title: 'For VCs and family offices', reason: 'Sponsor a cohort or meet founders who opted in.' },
 ];
 
@@ -155,7 +155,8 @@ Who it is for (account types):
 ${accounts}
 
 Programs and investors (they bring the platform to founders):
-- Accelerators, incubators and universities can start with a 30-day founder validation pilot for 5 to 10 startups: we provide platform access, a structured validation workflow, weekly progress check-ins and a final cohort report, and the program provides the founders and one contact. Founders end with a validation plan and documented customer research; it does not promise product-market fit, paying customers or investment readiness in 30 days. The pilot is set up around the program's size, founder focus and length, and founders keep their account, their work and the free plan after the program ends. Staff see progress, not the content of founders' work. Pricing is custom per program; they talk with sales from /pricing or /enterprise.
+- Accelerators, incubators and universities can start with a 30-day pilot for 5 to 10 startups: a cohort dashboard showing each startup's progress and who needs support, weekly follow-up with founders from our team, and a day-30 cohort report for funders and leadership. The program provides the founders, one contact and a kickoff session. It does not promise product-market fit, paying customers or funding. Founders keep their account, their work and the free plan after the program ends. Staff see progress, not the content of founders' work.
+- For as long as a program is a client, our team posts in Rooms, the founder community, and sends founders a notification each time the program opens applications for a new cohort, hosts a webinar or has news to promote. Partner programs also get a Partner profile in Accelerator Hunt that Pulse can suggest to founders who fit (the label never changes the order) and a profile under Programs in the Marketplace. No number of applicants is promised. Pricing is custom per program; they talk with us from /pricing or /enterprise.
 - VCs and family offices can sponsor a cohort in their thesis area, or create an investor account and get matched with founders who opted in. Founders always decide who sees their progress, and nobody is promised investment. Details: /for-investors.
 
 The two founder paths:

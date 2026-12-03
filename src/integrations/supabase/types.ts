@@ -3843,6 +3843,7 @@ export type Database = {
           id: string
           is_active: boolean | null
           is_featured: boolean | null
+          is_partner: boolean
           keywords: string[] | null
           location: string[] | null
           logo_url: string | null
@@ -3870,6 +3871,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           is_featured?: boolean | null
+          is_partner?: boolean
           keywords?: string[] | null
           location?: string[] | null
           logo_url?: string | null
@@ -3897,6 +3899,7 @@ export type Database = {
           id?: string
           is_active?: boolean | null
           is_featured?: boolean | null
+          is_partner?: boolean
           keywords?: string[] | null
           location?: string[] | null
           logo_url?: string | null

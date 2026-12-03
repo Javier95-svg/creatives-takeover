@@ -68,8 +68,8 @@ test('the enterprise page lands the pilot offer in the hero', () => {
   );
   const heroStart = enterprisePage.indexOf('className="ent-hero"');
   const hero = enterprisePage.slice(heroStart, enterprisePage.indexOf('</section>', heroStart));
-  // The three promises show as a list (2026-11-19); lede is the same text as one sentence, for SEO.
-  assert.deepEqual(enterprise.ENTERPRISE_HERO.promises.map((p) => p.text), ['One dashboard', 'Weekly follow-up from our team', 'A day-30 report for your stakeholders']);
+  // The promises show as a list (2026-11-19; the partner perks joined 2026-12-02); lede is the same text as one sentence, for SEO.
+  assert.deepEqual(enterprise.ENTERPRISE_HERO.promises.map((p) => p.text), ['One dashboard', 'Weekly follow-up from our team', 'A day-30 report for your stakeholders', 'A Partner profile founders can find']);
   for (const piece of ['ENTERPRISE_HERO.titleLead', 'ENTERPRISE_HERO.promises', 'ENTERPRISE_HERO.facts', 'ENTERPRISE_HERO.primaryCta', 'ENTERPRISE_HERO.trust', 'HERO_DASHBOARD']) {
     assert.ok(hero.includes(piece), `hero is missing ${piece}`);
   }
@@ -79,6 +79,18 @@ test('the pilot promises a process and evidence, and shows proof without inventi
   assert.equal(enterprise.ENTERPRISE_OUTCOMES.items.length, 3);
   assert.match(enterprise.ENTERPRISE_PILOT.honesty, /not a promise of customers or funding/);
   assert.match(enterprisePage, /ENTERPRISE_PILOT\.honesty/);
+  // Partner perks (2026-12-02): three perks, shown with fictional examples, never an applicant promise.
+  assert.deepEqual(enterprise.ENTERPRISE_PERKS.items.map((item) => item.key), ['post', 'listing', 'marketplace']);
+  // Real product screens on sample data, light and dark, never drawn mock-ups (Javier, 2026-12-03).
+  for (const asset of ['partner-post', 'partner-notification', 'partner-hunt', 'partner-marketplace']) {
+    assert.match(enterprisePage, new RegExp(`@/assets/enterprise/${asset}\.webp`));
+    assert.match(enterprisePage, new RegExp(`@/assets/enterprise/${asset}-light\.webp`));
+  }
+  assert.match(enterprise.ENTERPRISE_PERKS.honesty, /not a promise of applicants/);
+  // Accelerator Hunt only (Javier, 2026-12-03): VC Search is not part of the partnership.
+  assert.doesNotMatch(JSON.stringify(enterprise), /VC Search/);
+  assert.match(enterprisePage, /ENTERPRISE_PERKS\.honesty/);
+  assert.doesNotMatch(JSON.stringify(enterprise.ENTERPRISE_PERKS), /\d+\s*(founders|applicants|members|users)|ranks? (higher|first)|priority/i);
   assert.doesNotMatch(JSON.stringify(enterprise), /guaranteed|get funded|achieve product-market fit|first (three|3) programs|free.pilot|ISO 27001/i);
   assert.match(enterprise.ENTERPRISE_FAQS[0].answer, /proposal/);
   assert.equal(enterprise.ENTERPRISE_HERO.secondaryCta.href, '#report');
@@ -130,7 +142,7 @@ test('the pilot is explained in four steps, with who does the work and what each
   assert.match(faqs, /agrees to share progress before joining and can leave at any time/);
   assert.match(JSON.stringify(enterprise.ENTERPRISE_PILOT), /agrees to share progress/);
   // What each side brings (2026-10-24 conditions, kept short).
-  assert.equal(enterprise.ENTERPRISE_DEAL.get.items.length, 4);
+  assert.equal(enterprise.ENTERPRISE_DEAL.get.items.length, 5);
   assert.equal(enterprise.ENTERPRISE_DEAL.need.items.length, 4);
   assert.ok(enterprise.ENTERPRISE_DEAL.need.items.some((item) => /kickoff/.test(item.title)));
   assert.match(enterprisePage, /ENTERPRISE_DEAL\.get\.items\.map/);

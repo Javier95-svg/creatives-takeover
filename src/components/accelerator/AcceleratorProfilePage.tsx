@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate, Link } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { FundingOpportunity } from "@/types/funding";
+import PartnerBadge from "@/components/partners/PartnerBadge";
 import { useAcceleratorViewTracking } from "@/hooks/useAcceleratorViewTracking";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -36,7 +37,8 @@ import {
   UserPlus,
   Users,
   Target,
-  CheckCircle
+  CheckCircle,
+  CalendarClock
 } from "lucide-react";
 
 const AcceleratorProfilePage = () => {
@@ -242,6 +244,7 @@ const AcceleratorProfilePage = () => {
                       Featured
                     </Badge>
                   )}
+                  {accelerator.is_partner && <PartnerBadge />}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline" className="capitalize bg-purple-500/10 text-purple-600 border-purple-500/20">
@@ -391,6 +394,17 @@ const AcceleratorProfilePage = () => {
             </div>
           </div>
 
+          {/* Partner programs keep this current with each new call (2026-12-02). */}
+          {accelerator.application_deadline_info?.trim() && (
+            <div className="flex items-start gap-3 p-4 rounded-lg border bg-muted/30 mb-4">
+              <CalendarClock className="h-5 w-5 mt-0.5 text-info shrink-0" />
+              <div>
+                <p className="text-sm font-semibold">Application dates</p>
+                <p className="text-sm text-muted-foreground mt-0.5">{accelerator.application_deadline_info.trim()}</p>
+              </div>
+            </div>
+          )}
+
           <div className="flex flex-wrap gap-3 pt-2">
             {(accelerator.application_url || accelerator.url) && (
               <Button asChild>
@@ -462,7 +476,10 @@ const AcceleratorProfilePage = () => {
   const lockedProfileContent = (
     <Card className="mb-6 overflow-hidden border border-border/60 bg-background/95 shadow-sm">
       <CardHeader className="space-y-4">
-        <CardTitle className="text-3xl">{accelerator.title}</CardTitle>
+        <div className="flex flex-wrap items-center gap-3">
+          <CardTitle className="text-3xl">{accelerator.title}</CardTitle>
+          {accelerator.is_partner && <PartnerBadge />}
+        </div>
         <p className="text-sm leading-6 text-muted-foreground">
           {requiresAuth
             ? `Sign in to unlock the full ${accelerator.title} profile${publicTerms ? ' and application details' : ', application details, and outbound links'}.`
