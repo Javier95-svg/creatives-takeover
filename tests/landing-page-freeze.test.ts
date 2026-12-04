@@ -69,7 +69,11 @@ const frozenFiles = {
   // once auth reports a user; this file now picks VisitorNavbar or that. Both
   // navbars render exactly as before. Visitors no longer download ~45KB gz of
   // messaging, notifications and credit UI they never see.
-  '../src/components/Navigation.tsx': 'f054a5dabcf1dae579276305ef35364efe1ba51016ec6fff536cfe8710bb83d5',
+  // Rehashed 2026-12-03: the old signed-in navbar (MemberNavigation) was
+  // removed; signed-in people get the workspace frame on every route, so this
+  // file renders VisitorNavbar for visitors and nothing otherwise. The visitor
+  // navbar and the homepage are unchanged.
+  '../src/components/Navigation.tsx': '642d4cc6d767a83458ae6bc9ece87dff441a129065a4ed49e59964fd9c05e24f',
   // Re-pinned 2026-07-25 (delivery audit, Phase 1): AISpecializationTrends moved
   // from a static import to lazy() + Suspense, matching how HomeFAQ and
   // FounderAnswerLibraryTeaser are already loaded. It is the only homepage

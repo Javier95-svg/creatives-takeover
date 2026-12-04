@@ -40,7 +40,8 @@ test('canonical visible names are standardized', () => {
 
 test('navigation, dashboard, pricing, SEO, FAQs, and Pulse consume the catalog contract', () => {
   const catalogConsumers = [
-    '../src/components/navigation/MemberNavigation.tsx',
+    // The workspace sidebar's routes; the old signed-in navbar was removed 2026-12-03.
+    '../src/lib/workspaceNavigation.ts',
     '../src/config/dashboardToolRegistry.ts',
     '../src/components/PricingComparison.tsx',
     '../src/pages/Blog.tsx',

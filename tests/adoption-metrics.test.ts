@@ -174,12 +174,11 @@ test('section visits are private and the report is admin only, excluding the tea
   assert.match(app, /path="\/admin\/adoption" element=\{<AdminRoute><AdminAdoption \/><\/AdminRoute>\}/);
 });
 
-test('adoption and account requests open inside the workspace frame; other admin pages keep their layout', async () => {
+test('adoption, account requests and every other admin page open inside the workspace frame', async () => {
   const { isWorkspaceRoute } = await import('../src/lib/workspacePolicy.ts');
-  assert.equal(isWorkspaceRoute('/admin/adoption'), true);
-  assert.equal(isWorkspaceRoute('/admin/account-requests'), true);
-  for (const path of ['/admin/analytics', '/newspaper/admin', '/admin/adoption/extra']) {
-    assert.equal(isWorkspaceRoute(path), false, path);
+  // Since 2026-12-03 no admin page keeps the old signed-in navbar.
+  for (const path of ['/admin/adoption', '/admin/account-requests', '/admin/analytics', '/newspaper/admin', '/admin/adoption/extra']) {
+    assert.equal(isWorkspaceRoute(path), true, path);
   }
   const page = read('../src/pages/AdminAdoption.tsx');
   assert.match(page, /<ToolPageShell/);

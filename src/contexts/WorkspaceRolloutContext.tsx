@@ -2,14 +2,14 @@ import { createContext, useContext, useLayoutEffect, useRef, type ReactNode } fr
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthContext';
 import { hasApplicationConfig } from '@/lib/hasApplicationConfig';
-import { workspaceEligible, workspaceReleaseEnabled } from '@/lib/workspacePolicy';
+import { workspaceEligible } from '@/lib/workspacePolicy';
 
 const Context = createContext({ enabled: false, pending: true });
 export const useWorkspaceRollout = () => useContext(Context);
 
-// Released navigation cannot depend on analytics consent or network availability.
-// Set VITE_GUIDED_JOURNEY_ENABLED=false and redeploy to restore the legacy layout.
-const released = workspaceReleaseEnabled(import.meta.env.VITE_GUIDED_JOURNEY_ENABLED);
+// The workspace frame is the only signed-in layout (the old top navbar was
+// removed 2026-12-03). It depends only on a resolved session, never on
+// analytics consent or network availability.
 
 export function WorkspaceRolloutProvider({ children }: { children: ReactNode }) {
   const { user, loading } = useAuth();
@@ -29,6 +29,6 @@ export function WorkspaceRolloutProvider({ children }: { children: ReactNode }) 
     }
     previous.current = next;
   }, [user?.id, queryClient]);
-  const enabled = workspaceEligible(user?.id, loading, released, hasApplicationConfig);
+  const enabled = workspaceEligible(user?.id, loading, hasApplicationConfig);
   return <Context.Provider value={{ enabled, pending: loading }}>{children}</Context.Provider>;
 }

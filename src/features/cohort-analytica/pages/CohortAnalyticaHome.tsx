@@ -1,8 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, BarChart3, FileText, FlaskConical, ShieldCheck, Users } from 'lucide-react';
 import SEO from '@/components/SEO';
-import Navigation from '@/components/Navigation';
-import Footer from '@/components/Footer';
 import '../ui/cohort-analytica.css';
 
 const MODULES = [
@@ -14,13 +12,12 @@ const MODULES = [
   { icon: ShieldCheck, title: 'Founder consent', body: 'Founders choose what the program sees. Files, private ideas and messages are never shared.' },
 ];
 
-/** /cohort-analytica: product entry. Signed-in program workspaces arrive in phase 2. */
+/** /cohort-analytica: product entry (admin-only). Rendered inside the workspace frame, which supplies the navigation. */
 export default function CohortAnalyticaHome() {
   return (
     <div className="ca">
       <SEO title="Cohort Analytica | Creatives Takeover" description="Cohort intelligence for accelerators, incubators and university programs: founder progress, validation evidence, early warnings and reports." url="/cohort-analytica" noindex />
-      <Navigation />
-      <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-28 sm:px-6">
+      <main className="mx-auto w-full max-w-6xl px-4 pb-20 pt-10 sm:px-6">
         <p className="text-sm font-semibold uppercase tracking-[0.14em] text-[var(--ca-accent-ink)]">Cohort Analytica</p>
         <h1 className="mt-3 text-[clamp(32px,4.6vw,54px)] font-semibold leading-[1.05]">See which founders are doing the work, and what they have proven.</h1>
         <p className="mt-4 text-lg text-muted-foreground">A workspace for program managers. It reads founders’ actual work on Creatives Takeover (customer profiles, demo pages, interviews, experiments and decisions), so you are not relying on self-reported updates alone.</p>
@@ -39,7 +36,6 @@ export default function CohortAnalyticaHome() {
           ))}
         </div>
       </main>
-      <Footer />
     </div>
   );
 }

@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { isWorkspaceRoute, workspaceEligible, workspaceReleaseEnabled, defaultWorkspaceDestination, platformUpdates, WORKSPACE_HOME_CONCEPT } from '../src/lib/workspacePolicy.ts';
+import { isWorkspaceRoute, workspaceEligible, defaultWorkspaceDestination, platformUpdates, WORKSPACE_HOME_CONCEPT } from '../src/lib/workspacePolicy.ts';
 
-test('production activation is independent of analytics and supports deployment rollback', () => {
-  assert.equal(workspaceReleaseEnabled(undefined), true);
-  assert.equal(workspaceReleaseEnabled('true'), true);
-  assert.equal(workspaceReleaseEnabled('false'), false);
-  assert.equal(workspaceEligible('account-a', false, workspaceReleaseEnabled(undefined), true), true);
-  assert.equal(workspaceEligible(undefined, false, workspaceReleaseEnabled(undefined), true), false);
+test('the workspace is on for every signed-in account, independent of analytics, with no legacy switch', () => {
+  assert.equal(workspaceEligible('account-a', false, true), true);
+  assert.equal(workspaceEligible(undefined, false, true), false);
   const provider = readFileSync('src/contexts/WorkspaceRolloutContext.tsx', 'utf8');
+  // 2026-12-03: the VITE_GUIDED_JOURNEY_ENABLED switch restored the old navbar; both are gone.
+  assert.doesNotMatch(provider, /VITE_GUIDED_JOURNEY_ENABLED|released/);
   assert.doesNotMatch(provider, /onPosthogReady|reloadFeatureFlags|setTimeout/);
   assert.match(provider, /pending: loading/);
   // The per-account purge must skip the first resolved id. Without the guard on
@@ -22,7 +21,7 @@ test('workspace routes do not reserve space for the suppressed legacy navigation
   // Navigation renders as null inside the frame, so the 6rem that pages reserve
   // for the fixed legacy bar is dead space under the workspace header.
   const nav = readFileSync('src/components/Navigation.tsx', 'utf8');
-  assert.match(nav, /if \(inWorkspace \|\| loading\) return null;/);
+  assert.match(nav, /if \(inWorkspace \|\| loading \|\| user\) return null;/);
   const css = readFileSync('src/components/workspace-route-frame.css', 'utf8');
   assert.match(css, /\.workspace-route-content \.pt-header-offset \{ padding-top: 0; \}/);
   // Pages that size their own offset to the navbar height opt in with
@@ -45,23 +44,28 @@ test('approved Guided Journey uses live home services behind authenticated eligi
   assert.doesNotMatch(frame, /ProductGuidePrototype/);
 });
 
-test('workspace requires resolved authentication, configuration and an explicit positive flag', () => {
-  for (const user of [undefined, 'account-a']) for (const loading of [true, false]) for (const flag of [undefined, false, true]) for (const configured of [false, true]) {
-    assert.equal(workspaceEligible(user, loading, flag, configured), Boolean(user) && !loading && flag === true && configured);
+test('workspace requires resolved authentication and configuration', () => {
+  for (const user of [undefined, 'account-a']) for (const loading of [true, false]) for (const configured of [false, true]) {
+    assert.equal(workspaceEligible(user, loading, configured), Boolean(user) && !loading && configured);
   }
   assert.equal(defaultWorkspaceDestination(false), '/dashboard');
   assert.equal(defaultWorkspaceDestination(true), '/');
 });
-test('application route catalog includes details and all dashboard destinations', () => {
-  for (const path of ['/', '/dashboard', '/dashboard/tasks', '/dashboard/routine', '/dashboard/files', '/dashboard/referral', '/icp-builder', '/demo-studio/projects/123/demos/456/edit', '/mentorship/mentors/123', '/co-founder/create', '/messages/name', '/profile/name', '/account', '/pricing', '/startup-pedia', '/startup-pedia/topics/validation', '/startup-pedia/minimum-viable-product']) assert.ok(isWorkspaceRoute(path), path);
+test('every signed-in route inherits the workspace frame by default, including ones not listed anywhere', () => {
+  for (const path of ['/', '/dashboard', '/dashboard/tasks', '/dashboard/routine', '/dashboard/files', '/dashboard/referral', '/icp-builder', '/demo-studio/projects/123/demos/456/edit', '/mentorship/mentors/123', '/co-founder/create', '/messages/name', '/profile/name', '/account', '/pricing', '/startup-pedia', '/startup-pedia/topics/validation', '/startup-pedia/minimum-viable-product',
+    // Formerly fell back to the old signed-in navbar (2026-12-03).
+    '/build', '/about', '/enterprise', '/for-founders', '/contact', '/faq', '/terms', '/subscription-success', '/insighta', '/bizmap-ai', '/launches', '/join/abc', '/cohort/abc', '/prototypes/find-customers', '/dashboard-unrelated', '/a-route-added-later',
+    '/cohort-analytica', '/cohort-analytica/demo', '/cohort-analytica/some-program']) assert.ok(isWorkspaceRoute(path), path);
 });
-test('public, authentication, onboarding, administration and callback routes retain legacy layouts', () => {
-  for (const path of ['/build', '/about', '/login', '/signup', '/auth/callback', '/app-entry', '/onboarding', '/setup-quiz', '/reset-password', '/subscription-success', '/p/slug', '/demo/123', '/embed/demo/123', '/w/slug', '/icp/123/public', '/pmf-survey/slug', '/newspaper/rss.xml', '/newspaper/admin', '/demo-studio/try', '/creatives-takeover', '/prototypes/founder-guide', '/dashboard-unrelated']) assert.equal(isWorkspaceRoute(path), false, path);
+test('sign-in, onboarding, published outputs and own-shell pages keep their own layouts', () => {
+  for (const path of ['/login', '/signup', '/sign-up', '/auth', '/auth/callback', '/forgot-password', '/reset-password', '/apply', '/unsubscribe', '/app-entry', '/onboarding', '/start', '/start/product', '/setup-quiz',
+    '/p/slug', '/demo', '/demo/123', '/embed/demo/123', '/w/slug', '/icp/123/public', '/icp/draft/abc', '/idea/slug', '/pmf-survey/slug', '/investor-updates/share/token', '/newspaper/rss.xml', '/stories/rss.xml', '/demo-studio/try', '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey']) assert.equal(isWorkspaceRoute(path), false, path);
+  assert.equal(isWorkspaceRoute('/login/'), false, 'a trailing slash does not escape the exclusion');
 });
-test('the mentor, investor, marketplace and story editors open inside the workspace frame', () => {
-  // 2026-10-18: they showed the old top bar (marketplace editor too, fixed 2026-11-30). Admin list pages stay legacy.
-  for (const path of ['/mentorship/admin/new', '/mentorship/admin/edit/abc', '/investors/admin/new', '/investors/admin/edit/abc', '/marketplace/admin/new', '/marketplace/admin/edit/abc', '/newspaper/admin/new', '/newspaper/admin/edit/abc', '/stories/admin/edit/abc']) assert.ok(isWorkspaceRoute(path), path);
-  for (const path of ['/newspaper/admin', '/mentorship/admin', '/marketplace/admin', '/admin/cohorts', '/mentorship/admin/new/extra']) assert.equal(isWorkspaceRoute(path), false, path);
+test('every admin page opens inside the workspace frame', () => {
+  // Admin list pages used to keep the old top bar; editors moved first (2026-10-18, 2026-11-30).
+  for (const path of ['/mentorship/admin/new', '/mentorship/admin/edit/abc', '/investors/admin/new', '/investors/admin/edit/abc', '/marketplace/admin/new', '/marketplace/admin/edit/abc', '/newspaper/admin/new', '/newspaper/admin/edit/abc', '/stories/admin/edit/abc',
+    '/admin/cohorts', '/admin/cohorts/abc', '/admin/analytics', '/admin/adoption', '/admin/account-requests', '/mentorship/admin/discovery-calls', '/admin/cofounder-marketplace']) assert.ok(isWorkspaceRoute(path), path);
 });
 test('updates are real, supported, ordered, deduplicated, capped and internal', () => {
   const row = (id: string, route = '/newspaper/article', type = 'platform_update') => ({ id, notification_type: type, created_at: `2026-09-${id.padStart(2, '0')}T12:00:00Z`, metadata: { title: `Update ${id}`, message: 'Details', route } });

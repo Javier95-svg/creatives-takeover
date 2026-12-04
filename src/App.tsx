@@ -136,7 +136,6 @@ const DeleteAccountSettings = lazy(() => import("./pages/DeleteAccountSettings")
 const DashboardSettingsPage = lazy(() => import("./pages/DashboardSettingsPage"));
 const SetupQuiz = lazy(() => import("./pages/SetupQuiz"));
 const Messages = lazy(() => import("./pages/Messages"));
-const CreativesTakeover = lazy(() => import("./pages/CreativesTakeover"));
 const RAGTest = lazy(() => import("./pages/RAGTest"));
 const TestPhase1 = lazy(() => import("./pages/TestPhase1"));
 const MentorProfilePage = lazy(() => import("./pages/community/MentorProfilePage"));
@@ -622,7 +621,6 @@ function App() {
                         <Route path="/messages" element={<Messages />} />
                         <Route path="/profile/:username" element={<Profile />} />
                         <Route path="/auth/callback" element={<AuthCallback />} />
-                        <Route path="/creatives-takeover" element={<AdminRoute><CreativesTakeover /></AdminRoute>} />
                         <Route path="/rag-test" element={<AdminRoute><RAGTest /></AdminRoute>} />
                         <Route path="/test-phase1" element={<AdminRoute><TestPhase1 /></AdminRoute>} />
                         {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

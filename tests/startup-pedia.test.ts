@@ -209,8 +209,9 @@ test("the author byline links to the Founder ID profile in the page and the craw
 
 test("navigation and site search point at Startup Pedia", () => {
   assert.match(read("src/components/VisitorNavbar.tsx"), /label: "Startup Pedia", href: "\/startup-pedia"/);
-  // In the Content submenu, under Newspaper and Podcast (requested 2026-10-25).
-  assert.match(read("src/components/navigation/MemberNavigation.tsx"), /name: "Startup Pedia", href: "\/startup-pedia", icon: BookMarked, description:/);
+  // Signed-in navigation is the workspace sidebar (the old navbar's Content
+  // submenu was removed with it on 2026-12-03).
+  assert.match(read("src/components/workspace/WorkspaceSidebar.tsx") + read("src/lib/workspaceNavigation.ts") + read("src/lib/workspaceSections.ts"), /\/startup-pedia/);
   assert.match(read("src/components/SEO.tsx"), /startup-pedia\?q=\{search_term_string\}/);
   assert.match(read("index.html"), /startup-pedia\?q=\{search_term_string\}/);
 });

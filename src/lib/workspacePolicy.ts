@@ -1,43 +1,37 @@
-// Explicit application layouts. Public outputs and marketing never inherit a shell.
-export const WORKSPACE_FLAG = 'founder-guide-workspace-v1';
-// Keep the existing rollout key for operational rollback; select the approved UI independently.
+// The workspace frame (sidebar + top bar) is the only signed-in navigation.
+// Every route inherits it by default, so a new route needs no configuration;
+// the routes below are the deliberate exceptions, each with its own layout.
+// The old signed-in top navbar was removed on 2026-12-03; there is no
+// legacy layout to fall back to.
 export const WORKSPACE_HOME_CONCEPT = 'guided-journey' as const;
 export const APP_ENTRY_PATH = '/app-entry';
-export function workspaceReleaseEnabled(value: string | undefined) { return value !== 'false'; }
-const roots = [
-  '/dashboard', '/icp-builder', '/pmf-lab', '/demo-studio', '/mvp-builder',
-  '/go-to-market', '/tech-stack', '/directories', '/traction-engine', '/vc-search',
-  '/pitch-deck-analyzer', '/insighta-test', '/email-templates', '/accelerator-hunt',
-  '/mentorship', '/mentor', '/co-founder', '/investors', '/marketplace', '/messages', '/profile',
-  '/account', '/settings/security', '/settings/delete-account', '/newspaper', '/podcast',
-  '/startup-pedia',
-  '/saved-mentors', '/my-bookings', '/purchase-history', '/accountability',
-  '/projects-dashboard', '/ai-goals', '/core-metrics', '/decision-sprint', '/project-setup', '/validate',
-  '/insighta/vc', '/insighta/accelerator', '/launchpad', '/rooms',
-];
-const exact = ['/pricing', '/files', '/tasks', '/routine', '/weekly-mission', '/focus-funnel',
-  '/waitlist', '/waitlist-maker', '/waitlist/templates', '/gtm-strategist', '/client-acquisition',
-  '/bizmap-ai/icp-builder', '/bizmap-ai/pmf-lab', '/bizmap-ai/tech-stack',
-  '/insighta/vc-search', '/insighta/accelerator-hunt', '/insighta/email-templates',
-  '/insighta/traction-engine', '/insighta/pitch-deck-analyzer', '/insighta/test'];
-// These admin pages use the same persistent sidebar and top bar as the workspace.
-const WORKSPACE_ADMIN_PAGES = ['/admin/adoption', '/admin/account-requests'];
-// The mentor, investor and Newspaper story editors open inside the workspace
-// frame like the sections they publish to (2026-10-18); /stories is the old
-// address of the story editor. The marketplace service editor joined them on
-// 2026-11-30. Admin list pages keep the legacy layout.
-const WORKSPACE_ADMIN_EDITORS = /^\/(mentorship|investors|marketplace|newspaper|stories)\/admin\/(new|edit\/[^/]+)$/;
+
+/** Signing in, onboarding and email-link flows: full-screen forms with no navigation. */
+const FLOW_ROUTES = ['/auth', '/auth/callback', '/login', '/signup', '/sign-up', '/forgot-password', '/reset-password',
+  '/apply', '/unsubscribe', '/app-entry', '/onboarding', '/start', '/start/product', '/setup-quiz'];
+/** Pages that exist to be seen by people outside the platform, or that bring their own shell. */
+const OWN_LAYOUT_ROUTES = ['/demo', '/demo-studio/try', '/newspaper/rss.xml', '/stories/rss.xml',
+  '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey'];
+/** Published outputs: launch pages, waitlists, public demos, surveys, shared drafts and scores. */
+const PUBLIC_OUTPUT_PREFIXES = ['/p/', '/w/', '/demo/', '/pmf-survey/', '/idea/', '/icp/draft/'];
+/** Any public, embed or share segment marks a page made for outside viewers. */
+const PUBLIC_OUTPUT_SEGMENT = /(^|\/)(public|embed|share)(\/|$)/;
+
+export const WORKSPACE_EXCLUDED_ROUTES = [...FLOW_ROUTES, ...OWN_LAYOUT_ROUTES] as const;
+export const WORKSPACE_EXCLUDED_PREFIXES = PUBLIC_OUTPUT_PREFIXES;
+
 export function isWorkspaceRoute(path: string) {
-  if (WORKSPACE_ADMIN_PAGES.includes(path) || WORKSPACE_ADMIN_EDITORS.test(path)) return true;
-  if (/(^|\/)(admin|public|embed|share)(\/|$)/.test(path) || path === '/demo-studio/try' || path === '/newspaper/rss.xml') return false;
-  return path === '/' || exact.includes(path) || roots.some(root => path === root || path.startsWith(`${root}/`));
+  const clean = path.length > 1 ? path.replace(/\/+$/, '') : path;
+  if ((WORKSPACE_EXCLUDED_ROUTES as readonly string[]).includes(clean)) return false;
+  if (PUBLIC_OUTPUT_PREFIXES.some(prefix => clean.startsWith(prefix))) return false;
+  return !PUBLIC_OUTPUT_SEGMENT.test(clean);
 }
 /** Tools that fill the screen with their own header, so the workspace top bar is hidden. Only MVP Builder. */
 export function isFullScreenToolPath(path: string) {
   return path === '/mvp-builder' || path.startsWith('/mvp-builder/');
 }
-export function workspaceEligible(userId: string | undefined, authLoading: boolean, flag: boolean | undefined, configured: boolean) {
-  return configured && !authLoading && Boolean(userId) && flag === true;
+export function workspaceEligible(userId: string | undefined, authLoading: boolean, configured: boolean) {
+  return configured && !authLoading && Boolean(userId);
 }
 export function defaultWorkspaceDestination(enabled: boolean) { return enabled ? '/' : '/dashboard'; }
 

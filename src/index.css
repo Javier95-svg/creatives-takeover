@@ -3354,45 +3354,6 @@ img {
   animation: gradient-border-pulse 3s ease-in-out infinite;
 }
 
-.nav-item-hover-effect {
-  transition:
-    color 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    background-color 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.22s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.22s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.nav-item-hover-effect:hover {
-  text-shadow: none;
-  background-color: hsl(var(--background) / 0.9);
-  box-shadow:
-    0 10px 20px -18px hsl(var(--foreground) / 0.26),
-    inset 0 0 0 1px hsl(var(--border) / 0.9);
-}
-
-.nav-active-indicator {
-  position: relative;
-}
-
-.nav-active-indicator::after {
-  content: '';
-  position: absolute;
-  bottom: 6px;
-  left: 16%;
-  right: 16%;
-  height: 1.5px;
-  background: hsl(var(--primary));
-  border-radius: 999px;
-  opacity: 0.55;
-  transform: scaleX(0);
-  transform-origin: center;
-  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.nav-active-indicator.active::after {
-  transform: scaleX(1);
-}
-
 .nav-logo-hover {
   transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
 }

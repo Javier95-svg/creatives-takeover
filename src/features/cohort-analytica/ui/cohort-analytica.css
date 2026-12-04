@@ -172,3 +172,9 @@ button.ca-metric:hover { transform: translateY(-2px); border-color: color-mix(in
 /* Grid children may shrink below their content width, so wide tables scroll inside their card instead of pushing the layout. */
 .ca .grid > * { min-width: 0; }
 .ca-table td.whitespace-normal { white-space: normal; }
+
+/* Inside the workspace frame the demo fills the route region under the 64px
+   workspace top bar instead of the browser window. */
+.workspace-route-content .ca { min-height: 100%; }
+.workspace-route-content .ca-shell { min-height: 100%; }
+.workspace-route-content .ca-sidebar { height: calc(100dvh - 4rem); }
