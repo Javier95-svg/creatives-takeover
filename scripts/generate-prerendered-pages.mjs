@@ -376,7 +376,7 @@ const ORGANIZATION_SCHEMA = {
     "https://www.linkedin.com/company/creatives-takeover",
     "https://www.instagram.com/creativestakeover.official/",
     "https://www.youtube.com/@CreativesTakeover",
-    "https://www.tiktok.com/@creativestakeover",
+    "https://www.tiktok.com/@creatives_rule",
   ],
 };
 

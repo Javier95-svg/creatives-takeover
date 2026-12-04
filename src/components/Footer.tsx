@@ -89,7 +89,7 @@ const Footer = () => {
               {/* TikTok */}
               <li>
                 <a
-                  href="https://www.tiktok.com/@creativestakeover"
+                  href="https://www.tiktok.com/@creatives_rule"
                   target="_blank"
                   rel="noopener noreferrer"
                   aria-label="TikTok"
