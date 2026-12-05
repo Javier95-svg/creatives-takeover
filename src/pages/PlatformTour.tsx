@@ -102,7 +102,7 @@ export default function PlatformTour() {
 
   return <>
     <SEO
-      title="Platform Tour | Creatives Takeover"
+      title="Try Pulse: Platform Tour | Creatives Takeover"
       description="Walk through the founder workspace with a sample project. See the seven stage cycle, the tools and the artifacts each one produces. No signup, nothing saved."
       url="/demo"
       canonical="https://creatives-takeover.com/demo"

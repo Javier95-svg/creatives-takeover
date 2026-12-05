@@ -1,7 +1,7 @@
 /** Partnership copy. Examples are not customer results. SEO mirrors scripts/seo-route-config.mjs. */
 export const ENTERPRISE_PATH = '/enterprise';
 export const ENTERPRISE_SEO = {
-  title: 'Cohort Tracking for Accelerators | Creatives Takeover',
+  title: 'Enterprise: Accelerator Cohort Tracking | Creatives Takeover',
   description: 'Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, plus a Partner profile founders can find.',
   keywords: 'accelerator programs, incubators, university entrepreneurship, cohort reporting, founder validation',
 };

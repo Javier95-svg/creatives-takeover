@@ -6,18 +6,19 @@ import { INDEXABLE_ROUTES } from '../scripts/seo-route-config.mjs';
 const script = readFileSync('scripts/generate-prerendered-pages.mjs', 'utf8');
 
 /**
- * The five routes, in the order they should be offered to Google. They mirror
- * the visitor navbar since 2026-10-16.
+ * The product pages, in the order they should be offered to Google under brand
+ * searches (2026-12-04). They mirror the public footer's Product column.
  */
 const WANTED = [
   ['/demo', 'Try Pulse'],
-  ['/build', 'Build'],
+  ['/founder-id', 'Founder ID'],
   ['/enterprise', 'Enterprise'],
-  ['/about', 'About'],
+  ['/startup-pedia', 'Startup Pedia'],
+  ['/marketplace', 'Marketplace'],
   ['/pricing', 'Pricing'],
 ] as const;
 
-test('the five sitelink routes are declared in order', () => {
+test('the sitelink routes are declared in order', () => {
   const table = script.slice(script.indexOf('const SITELINK_NAV = ['), script.indexOf('];', script.indexOf('const SITELINK_NAV = [')));
   const entries = [...table.matchAll(/\{ href: "([^"]+)", label: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
   assert.deepEqual(entries, WANTED.map(([href, label]) => [href, label]));
@@ -48,7 +49,7 @@ test('the navigation markup is emitted, and the homepage keeps its own block', (
   assert.match(script, /if \(data === "append-site-navigation"\)/);
 });
 
-test('the built homepage carries both blocks with the five entries in order', { skip: !existsSync('dist/index.html') }, () => {
+test('the built homepage carries both blocks with the sitelink entries in order', { skip: !existsSync('dist/index.html') }, () => {
   const html = readFileSync('dist/index.html', 'utf8');
   const blocks = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => m[1]);
   assert.equal(blocks.length, 2, 'the template block plus the navigation block');
@@ -60,4 +61,24 @@ test('the built homepage carries both blocks with the five entries in order', { 
   );
   // The site-name markup must survive, or the result loses its title treatment.
   assert.match(html, /"@type": "WebSite"/);
+});
+
+test('the visible footer links the same product pages in the same order', () => {
+  // Real, rendered sitewide links are the strongest signal; the crawler-only
+  // markup above only names them.
+  const footer = readFileSync('src/components/Footer.tsx', 'utf8');
+  const table = footer.slice(footer.indexOf('const PRODUCT_LINKS = ['), footer.indexOf('] as const;'));
+  const entries = [...table.matchAll(/\{ href: "([^"]+)", label: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(entries, WANTED.map(([href, label]) => [href, label]));
+  assert.match(footer, /PRODUCT_LINKS\.map/);
+});
+
+test('/careers stays out of Google', () => {
+  // It took a sitelink slot under brand searches. Not prerendered, not in the
+  // sitemap, and noindexed by the page itself (robots.txt must not block it).
+  const indexable = new Set(INDEXABLE_ROUTES.map((route: { path: string }) => route.path));
+  assert.equal(indexable.has('/careers'), false);
+  assert.match(readFileSync('src/pages/Careers.tsx', 'utf8'), /<meta name="robots" content="noindex,follow" \/>/);
+  assert.doesNotMatch(readFileSync('public/robots.txt', 'utf8'), /Disallow: \/careers/);
+  assert.doesNotMatch(script, /href: "\/careers"/);
 });

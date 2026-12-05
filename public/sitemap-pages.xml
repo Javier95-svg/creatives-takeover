@@ -863,11 +863,6 @@
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://creatives-takeover.com/careers</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.6</priority>
-  </url>
-  <url>
     <loc>https://creatives-takeover.com/privacy-policy</loc>
     <changefreq>yearly</changefreq>
     <priority>0.3</priority>

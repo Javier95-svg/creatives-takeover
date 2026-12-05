@@ -65,6 +65,10 @@ const Careers = () => {
     <>
       <Helmet>
         <title>Careers | Creatives Takeover</title>
+        {/* Kept out of Google (2026-12-04): it took a sitelink slot under brand
+            searches meant for the product pages. Not blocked in robots.txt, or
+            Google could not read this tag. */}
+        <meta name="robots" content="noindex,follow" />
         <meta 
           name="description" 
           content="Join Creatives Takeover and help shape the future of creative entrepreneurship. Explore open positions for Full Stack Developer, Growth Marketer, and Sales Development Representative." 

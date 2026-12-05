@@ -14,19 +14,23 @@ const CRAWLER_CONTENT = JSON.parse(
 const DIST_DIR = path.resolve(process.cwd(), "dist");
 const TEMPLATE_PATH = path.join(DIST_DIR, "index.html");
 
-// The five routes we want Google to consider first for sitelinks, in order.
+// The routes we want Google to consider first for sitelinks, in order.
 // Sitelinks are chosen algorithmically, so this is a signal rather than a
 // setting: prominence in the sitewide nav plus SiteNavigationElement markup is
 // the lever a site actually has. /demo was in the footer only, which is why the
 // result showed /demo-studio/try in its place.
 //
-// Mirrors the visitor navbar since 2026-10-17: Try Pulse (was "How it works" until 2026-11-18, then "Platform Tour" until 2026-11-19), Build (first in
-// For founders), Enterprise, About, Pricing.
+// Since 2026-12-04 these are the product pages Javier wants under brand
+// searches, in the order of the public footer's Product column (Footer.tsx).
+// Search Console showed Google offering /about, /co-founder and /careers
+// instead: the navbar's dropdowns only exist once opened, so Founder ID,
+// Startup Pedia and Marketplace had no rendered sitewide link at all.
 const SITELINK_NAV = [
   { href: "/demo", label: "Try Pulse" },
-  { href: "/build", label: "Build" },
+  { href: "/founder-id", label: "Founder ID" },
   { href: "/enterprise", label: "Enterprise" },
-  { href: "/about", label: "About" },
+  { href: "/startup-pedia", label: "Startup Pedia" },
+  { href: "/marketplace", label: "Marketplace" },
   { href: "/pricing", label: "Pricing" },
 ];
 
@@ -41,10 +45,10 @@ const SITELINK_NAV = [
 const PRIMARY_NAV = [
   { href: "/", label: "Home" },
   ...SITELINK_NAV,
+  { href: "/about", label: "About" },
+  { href: "/build", label: "Build" },
   { href: "/mentorship", label: "Collab" },
-  { href: "/founder-id", label: "Founder ID" },
   { href: "/bizmap-ai", label: "Startup Cycle" },
-  { href: "/startup-pedia", label: "Startup Pedia" },
   { href: "/newspaper", label: "Newspaper" },
   { href: "/podcast", label: "Podcast" },
   { href: "/resources", label: "Resources" },
@@ -59,6 +63,10 @@ const PRIMARY_NAV = [
 // A grouped footer is the conventional fix: it costs a little link equity per
 // page and buys every route at least one real inbound link.
 const FOOTER_GROUPS = [
+  {
+    heading: "Product",
+    links: SITELINK_NAV,
+  },
   {
     heading: "Who it's for",
     links: [
@@ -104,7 +112,6 @@ const FOOTER_GROUPS = [
     links: [
       { href: "/about", label: "About" },
       { href: "/pricing", label: "Pricing" },
-      { href: "/careers", label: "Careers" },
       { href: "/faq", label: "FAQ" },
       { href: "/demo", label: "Product Tour" },
     ],

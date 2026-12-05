@@ -3,6 +3,16 @@ import { Mail, Linkedin, Instagram, Youtube } from "lucide-react";
 import { useWorkspaceFrame } from '@/contexts/WorkspaceFrameContext';
 import { openCookieSettings } from '@/lib/consent';
 
+// Mirrored by the "Product" group in scripts/generate-prerendered-pages.mjs.
+const PRODUCT_LINKS = [
+  { href: "/demo", label: "Try Pulse" },
+  { href: "/founder-id", label: "Founder ID" },
+  { href: "/enterprise", label: "Enterprise" },
+  { href: "/startup-pedia", label: "Startup Pedia" },
+  { href: "/marketplace", label: "Marketplace" },
+  { href: "/pricing", label: "Pricing" },
+] as const;
+
 const Footer = () => {
   const workspace = useWorkspaceFrame();
   const year = new Date().getFullYear();
@@ -11,7 +21,7 @@ const Footer = () => {
   return (
     <footer className="relative bg-background border-t border-border/60">
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
-        <div className="grid gap-6 sm:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-6 sm:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.35fr_0.8fr_0.9fr_1.35fr]">
           <section aria-labelledby="footer-address">
             <p className="text-sm text-muted-foreground">
               Creatives Takeover Ltd is a company registered in England and Wales (Company No. 16741912).
@@ -43,6 +53,23 @@ const Footer = () => {
               admin@creatives-takeover.com
             </a>
           </section>
+
+          {/* The main product pages, as real sitewide links: the navbar's
+              dropdowns only exist once opened, so without this Google saw no
+              link to them on most pages and offered About and Co-Founder as
+              the brand result's sitelinks instead. */}
+          <nav aria-labelledby="footer-product">
+            <h2 id="footer-product" className="text-sm font-semibold font-space-grotesk tracking-wide text-foreground">Product</h2>
+            <ul className="mt-3 space-y-0 text-sm">
+              {PRODUCT_LINKS.map((item) => (
+                <li key={item.href}>
+                  <Link className="inline-flex items-center min-h-[40px] py-1.5 hover:underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm transition-colors" to={item.href}>
+                    {item.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
           <nav aria-labelledby="footer-legal">
             <h2 id="footer-legal" className="text-sm font-semibold font-space-grotesk tracking-wide text-foreground">Legal</h2>

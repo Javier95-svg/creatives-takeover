@@ -344,7 +344,7 @@ export const INDEXABLE_ROUTES = [
   },
   {
     path: "/enterprise",
-    title: "Cohort Tracking for Accelerators | Creatives Takeover",
+    title: "Enterprise: Accelerator Cohort Tracking | Creatives Takeover",
     description:
       "Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, plus a Partner profile founders can find.",
     changefreq: "monthly",
@@ -638,17 +638,6 @@ export const INDEXABLE_ROUTES = [
     // paginates client-side, so these are the only article links a crawler sees.
     childLinksHeading: "Latest articles",
     childLinksKey: "/newspaper",
-  },
-  {
-    path: "/careers",
-    title: "Careers | Creatives Takeover",
-    description:
-      "Explore open roles at Creatives Takeover and help build tools for startup founders, fundraising workflows, and execution support.",
-    changefreq: "monthly",
-    priority: 0.55,
-    heroHeading: "Work with us",
-    heroCopy:
-      "Join Creatives Takeover and help build products that make startup execution more accessible for founders.",
   },
   {
     path: "/prompt-library",
@@ -1086,7 +1075,7 @@ export const INDEXABLE_ROUTES = [
     // everywhere in code so it is never read as Demo Studio, the separate
     // founder tool for building product demos.
     path: "/demo",
-    title: "Platform Tour | Creatives Takeover",
+    title: "Try Pulse: Platform Tour | Creatives Takeover",
     description:
       "Walk through the founder workspace with a sample project. See the seven stage cycle, the tools and the artifact each one produces. No signup, nothing saved.",
     ogImage: `${BASE_URL}/demo-page-metadata.png`,

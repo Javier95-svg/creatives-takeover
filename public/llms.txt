@@ -218,7 +218,6 @@ Plain-English reference entries on startup terms, metrics and frameworks, plus p
 - [Platform Tour](https://creatives-takeover.com/demo): Guided walkthrough of the founder workspace using a sample founder and a sample project. No signup, no account, nothing is saved. Distinct from Demo Studio, which is the tool founders use to build demos of their own product.
 - [FAQ](https://creatives-takeover.com/faq): Common questions on credits, plans, mentors, and data ownership.
 - [Contact](https://creatives-takeover.com/contact)
-- [Careers](https://creatives-takeover.com/careers)
 
 ## Optional
 
