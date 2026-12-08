@@ -18,8 +18,7 @@ const HERO_PROMISES = [
 ] as const;
 
 export const ENTERPRISE_HERO = {
-  // Non-breaking hyphen: "donor-funded" never splits across the two lines.
-  eyebrow: 'For accelerators, incubators, universities and donor‑funded programs',
+  eyebrow: 'For cohort-based programs',
   titleLead: 'See cohort progress.',
   titleAccent: 'Focus your support.',
   promises: HERO_PROMISES,
