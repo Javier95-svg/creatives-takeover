@@ -2272,6 +2272,7 @@
   font-size: 17px;
   font-weight: 500;
   line-height: 1.35;
+  text-wrap: balance;
 }
 .ent-hero__promises li.is-follow-up { --promise: var(--ent-violet); }
 .ent-hero__promises li.is-reports { --promise: var(--ent-red); }

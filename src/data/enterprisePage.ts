@@ -11,10 +11,10 @@ export const ENTERPRISE_SEO = {
  * partner perks (2026-12-02); the dashboard stays the main service.
  */
 const HERO_PROMISES = [
-  { key: 'dashboard', text: 'One dashboard' },
-  { key: 'follow-up', text: 'Weekly follow-up from our team' },
-  { key: 'reports', text: 'A day-30 report for your stakeholders' },
-  { key: 'partner', text: 'A Partner profile founders can find' },
+  { key: 'dashboard', text: 'Interviews and experiments tracked per startup' },
+  { key: 'follow-up', text: 'Weekly follow-up and summary from our team' },
+  { key: 'reports', text: 'A written report with a next step per startup' },
+  { key: 'partner', text: 'Your cohorts and webinars promoted on the platform' },
 ] as const;
 
 export const ENTERPRISE_HERO = {

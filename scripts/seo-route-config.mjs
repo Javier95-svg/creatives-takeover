@@ -351,7 +351,7 @@ export const INDEXABLE_ROUTES = [
     priority: 0.9,
     heroHeading: "Know who’s moving. Help who’s stuck.",
     heroCopy:
-      "One dashboard. Weekly follow-up from our team. A day-30 report for your stakeholders. A Partner profile founders can find.",
+      "Interviews and experiments tracked per startup. Weekly follow-up and summary from our team. A written report with a next step per startup. Your cohorts and webinars promoted on the platform.",
     sections: [
       {
         heading: "Clear progress. Focused support.",

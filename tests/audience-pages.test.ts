@@ -70,7 +70,7 @@ test('the enterprise page lands the pilot offer in the hero', () => {
   const heroStart = enterprisePage.indexOf('className="ent-hero"');
   const hero = enterprisePage.slice(heroStart, enterprisePage.indexOf('</section>', heroStart));
   // The promises show as a list (2026-11-19; the partner perks joined 2026-12-02); lede is the same text as one sentence, for SEO.
-  assert.deepEqual(enterprise.ENTERPRISE_HERO.promises.map((p) => p.text), ['One dashboard', 'Weekly follow-up from our team', 'A day-30 report for your stakeholders', 'A Partner profile founders can find']);
+  assert.deepEqual(enterprise.ENTERPRISE_HERO.promises.map((p) => p.text), ['Interviews and experiments tracked per startup', 'Weekly follow-up and summary from our team', 'A written report with a next step per startup', 'Your cohorts and webinars promoted on the platform']);
   for (const piece of ['ENTERPRISE_HERO.titleLead', 'ENTERPRISE_HERO.promises', 'ENTERPRISE_HERO.facts', 'ENTERPRISE_HERO.primaryCta', 'ENTERPRISE_HERO.trust', 'HERO_DASHBOARD']) {
     assert.ok(hero.includes(piece), `hero is missing ${piece}`);
   }
