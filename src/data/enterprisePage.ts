@@ -148,7 +148,7 @@ export const ENTERPRISE_FAQS = [
 ];
 export const ENTERPRISE_CONTACT = {
   eyebrow: 'Explore a partnership',
-  title: 'Talk to us about a pilot',
+  title: 'Share your experience',
   copy: '30 minutes to explore the fit.',
   // A quiet link to the qualifying Typeform; the form beside it is the main action.
   quizPrompt: 'Ready?',
