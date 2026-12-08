@@ -135,10 +135,6 @@ export const ENTERPRISE_DEAL = {
     { title: 'About 3 hours a week per founder', body: 'For customer conversations, validation work and a short update.' },
   ] },
 };
-export const ENTERPRISE_AFTER = {
-  title: 'Then scale together',
-  copy: 'Continue with your full cohort on an agreed scope. Founders keep their account, their work and the free plan. You keep the day-30 report and every CSV you exported. Partner perks continue while you are a client.',
-};
 export const ENTERPRISE_FAQS = [
   { question: 'How much does it cost?', answer: 'Pricing depends on cohort size and reporting needs, with founder access included. After the call we send a written proposal. Founders don’t pay to take part.' },
   { question: 'What if our founders don’t engage?', answer: 'The dashboard flags any startup that goes quiet, misses a weekly check-in, reports a blocker or asks for help. Our team follows up with those founders, and the weekly summary tells you who needs your attention.' },

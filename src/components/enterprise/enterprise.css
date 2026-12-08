@@ -2386,9 +2386,6 @@
 @media (min-width: 900px) { .ent-deal { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .ent-deal__card ul, .ent-deal__card ol { margin-top: 6px; }
 .ent-deal__card li > svg { flex-shrink: 0; width: 20px; height: 20px; margin-top: 2px; color: var(--ent-blue); }
-.ent-deal__after { margin-top: 48px; }
-/* Full container width, like the other section descriptions. */
-.ent-deal__after .ent-head__copy { max-width: none; text-wrap: pretty; }
 
 /* The founding offer: copy beside three open places and the terms. */
 .ent-founding {

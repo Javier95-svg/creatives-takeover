@@ -37,7 +37,6 @@ import cohortProgramLightShot from "@/assets/enterprise/cohort-program-light.web
 import { usePageAnalytics } from "@/hooks/usePageAnalytics";
 import { captureEvent } from "@/lib/analytics";
 import {
-  ENTERPRISE_AFTER,
   ENTERPRISE_CONTACT,
   ENTERPRISE_DAY30,
   ENTERPRISE_DEAL,
@@ -442,37 +441,6 @@ const Enterprise = () => {
                     </ol>
                   </div>
                 </div>
-                <div className="ent-deal__after" data-reveal="zoom">
-                  <h3 className="ent-conditions__title">{ENTERPRISE_AFTER.title}</h3>
-                  <p className="ent-head__copy">{ENTERPRISE_AFTER.copy}</p>
-                </div>
-              </div>
-            </section>
-
-            <section className="ent-section">
-              <div className="ent-container ent-faq">
-                <div className="ent-faq__intro" data-reveal="left">
-                  <p className="ent-eyebrow">Questions</p>
-                  <h2 className="ent-h2">What program managers ask us</h2>
-                  <p className="ent-head__copy">
-                    Something else on your mind?{" "}
-                    <a href="mailto:javier@creatives-takeover.com?subject=Programs%20and%20partnerships">Email us</a>.
-                  </p>
-                </div>
-                <Accordion type="single" collapsible className="ent-faq__list">
-                  {ENTERPRISE_FAQS.map((faq, index) => (
-                    <AccordionItem
-                      key={faq.question}
-                      value={`faq-${index}`}
-                      className="ent-faq__item"
-                      data-reveal="up"
-                      style={revealDelay(index * 60)}
-                    >
-                      <AccordionTrigger className="ent-faq__q">{faq.question}</AccordionTrigger>
-                      <AccordionContent className="ent-faq__a">{faq.answer}</AccordionContent>
-                    </AccordionItem>
-                  ))}
-                </Accordion>
               </div>
             </section>
 
@@ -545,6 +513,33 @@ const Enterprise = () => {
                     />
                   </div>
                 </div>
+              </div>
+            </section>
+
+            <section className="ent-section">
+              <div className="ent-container ent-faq">
+                <div className="ent-faq__intro" data-reveal="left">
+                  <p className="ent-eyebrow">Questions</p>
+                  <h2 className="ent-h2">What program managers ask us</h2>
+                  <p className="ent-head__copy">
+                    Something else on your mind?{" "}
+                    <a href="mailto:javier@creatives-takeover.com?subject=Programs%20and%20partnerships">Email us</a>.
+                  </p>
+                </div>
+                <Accordion type="single" collapsible className="ent-faq__list">
+                  {ENTERPRISE_FAQS.map((faq, index) => (
+                    <AccordionItem
+                      key={faq.question}
+                      value={`faq-${index}`}
+                      className="ent-faq__item"
+                      data-reveal="up"
+                      style={revealDelay(index * 60)}
+                    >
+                      <AccordionTrigger className="ent-faq__q">{faq.question}</AccordionTrigger>
+                      <AccordionContent className="ent-faq__a">{faq.answer}</AccordionContent>
+                    </AccordionItem>
+                  ))}
+                </Accordion>
               </div>
             </section>
           </main>
