@@ -232,7 +232,8 @@ async function loadDocument(type: EntityType, slug: string, rawSlug: string = sl
     return project ? launchDocument(project) : null;
   }
   if (type === 'service') {
-    const rows = await getJson(`services?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=*&limit=1`);
+    // Column grants on services (Nov 2026): select=* is denied for anon, so name the columns serviceDocument reads.
+    const rows = await getJson(`services?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=slug,name,description,category,delivered_by_name,banner_url&limit=1`);
     return Array.isArray(rows) && rows[0] ? serviceDocument(rows[0]) : null;
   }
   if (type === 'mentor') {
