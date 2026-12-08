@@ -57,7 +57,8 @@ test('copy never promises investment or calls the platform an accelerator to fou
 });
 
 test('cohort prices stay off the public pages', () => {
-  for (const page of pages) assert.doesNotMatch(page.copy, /\$\s?\d/, page.path);
+  // "$0 cost to founders" (2026-12-07) is allowed: founders never pay. Any other amount is a price.
+  for (const page of pages) assert.doesNotMatch(page.copy, /\$\s?(?!0\b)\d/, page.path);
 });
 
 test('the enterprise page lands the pilot offer in the hero', () => {
@@ -65,7 +66,7 @@ test('the enterprise page lands the pilot offer in the hero', () => {
   // pilot, its terms at a glance, a way to talk to us, and the pilot itself.
   assert.deepEqual(
     enterprise.ENTERPRISE_HERO.facts.map((fact) => fact.label),
-    ['day pilot', 'startups', 'contact on your side', 'cohort report'],
+    ['day pilot', 'startups', 'weekly summaries', 'cost to founders'],
   );
   const heroStart = enterprisePage.indexOf('className="ent-hero"');
   const hero = enterprisePage.slice(heroStart, enterprisePage.indexOf('</section>', heroStart));

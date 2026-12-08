@@ -29,8 +29,9 @@ export const ENTERPRISE_HERO = {
   facts: [
     { value: '30', label: 'day pilot' },
     { value: '5 to 10', label: 'startups' },
-    { value: '1', label: 'contact on your side' },
-    { value: '1', label: 'cohort report' },
+    { value: '4', label: 'weekly summaries' },
+    // Founders don't pay to take part (pricing FAQ). Not a program price.
+    { value: '$0', label: 'cost to founders' },
   ],
   trust: [
     // Both are in the program dashboard (src/components/cohort/ProgramDashboard.tsx): counts split
