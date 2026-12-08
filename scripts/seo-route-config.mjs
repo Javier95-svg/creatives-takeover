@@ -349,7 +349,7 @@ export const INDEXABLE_ROUTES = [
       "Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, plus a Partner profile founders can find.",
     changefreq: "monthly",
     priority: 0.9,
-    heroHeading: "See cohort progress. Focus your support.",
+    heroHeading: "Know who’s moving. Help who’s stuck.",
     heroCopy:
       "One dashboard. Weekly follow-up from our team. A day-30 report for your stakeholders. A Partner profile founders can find.",
     sections: [

@@ -19,8 +19,8 @@ const HERO_PROMISES = [
 
 export const ENTERPRISE_HERO = {
   eyebrow: 'For cohort-based programs',
-  titleLead: 'See cohort progress.',
-  titleAccent: 'Focus your support.',
+  titleLead: 'Know who’s moving.',
+  titleAccent: 'Help who’s stuck.',
   promises: HERO_PROMISES,
   /** The same three promises as one sentence, for SEO (scripts/seo-route-config.mjs). */
   lede: HERO_PROMISES.map((promise) => `${promise.text}.`).join(' '),

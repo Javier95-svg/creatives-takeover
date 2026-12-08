@@ -50,7 +50,7 @@ for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
       await page.addInitScript(value => localStorage.setItem('theme-preference', value), theme);
       await page.goto('/enterprise');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('See cohort progress. Focus your support.');
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know who’s moving. Help who’s stuck.');
       await expect(page.getByText('Real product · Sample data', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(/Free for our first/)).toHaveCount(0);
       await expect(page.locator('.ent main')).not.toContainText('—');
