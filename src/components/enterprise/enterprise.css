@@ -2269,7 +2269,7 @@
   align-items: center;
   gap: 14px;
   color: var(--ent-ink);
-  font-size: 17px;
+  font-size: 15.5px;
   font-weight: 500;
   line-height: 1.35;
   text-wrap: balance;
@@ -2291,7 +2291,7 @@
 .ent-hero__promise-icon svg { width: 17px; height: 17px; }
 @media (max-width: 640px) {
   .ent-hero__promises { gap: 10px; margin-top: 20px; }
-  .ent-hero__promises li { font-size: 15.5px; gap: 12px; }
+  .ent-hero__promises li { font-size: 14.5px; gap: 12px; }
   .ent-hero__promise-icon { width: 30px; height: 30px; border-radius: 9px; }
   .ent-hero__promise-icon svg { width: 15px; height: 15px; }
 }
