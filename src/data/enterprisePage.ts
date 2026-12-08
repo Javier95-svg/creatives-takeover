@@ -119,8 +119,8 @@ export const ENTERPRISE_DAY30 = {
 };
 export const ENTERPRISE_DEAL = {
   eyebrow: 'The pilot',
-  title: 'Start with 30 days.',
-  copy: 'A proposal tailored to your cohort and reporting needs.',
+  title: 'A 30-day pilot, shaped around your goals.',
+  copy: 'Every program has its own goals and answers to its own funders. Before day 1, we agree what your pilot needs to show, then set the dates, the weekly check-in day and the report format around it. The proposal and price follow that scope.',
   get: { title: 'We provide', items: [
     { key: 'dashboard', title: 'Dashboard and founder access', body: 'Track cohort activity and export progress data.' },
     { key: 'summary', title: 'Weekly follow-up', body: 'We follow up with founders and send you a summary every week.' },

@@ -370,8 +370,8 @@ export const INDEXABLE_ROUTES = [
         copy: "Align on scope, onboard the cohort with founder consent, review progress weekly, and report on day 30. The workflow supports your curriculum, your mentors and the program software you already use.",
       },
       {
-        heading: "Start with 30 days.",
-        copy: "Includes dashboard and founder access, kickoff and onboarding, weekly follow-up and summaries, a final cohort report and the partner perks. Pricing follows the agreed scope. Reporting requirements and any template adaptation are agreed at kickoff. After the pilot, founders keep their work and the free plan, and you keep the day-30 report and every CSV you exported. Continued program support is scoped separately.",
+        heading: "A 30-day pilot, shaped around your goals.",
+        copy: "Every program has its own goals and answers to its own funders, so each pilot is scoped around them: before day 1 we agree what it needs to show, the dates, the weekly check-in day and the report format. Includes dashboard and founder access, kickoff and onboarding, weekly follow-up and summaries, a final cohort report and the partner perks. Pricing follows the agreed scope. Reporting requirements and any template adaptation are agreed at kickoff. After the pilot, founders keep their work and the free plan, and you keep the day-30 report and every CSV you exported. Continued program support is scoped separately.",
       },
     ],
   },
