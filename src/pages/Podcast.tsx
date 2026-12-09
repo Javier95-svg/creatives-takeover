@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Helmet } from "react-helmet-async";
-import { Plus, Mic } from "lucide-react";
+import { Plus, Mic, ChevronLeft, ChevronRight } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import PodcastWallpaper from "@/components/wallpapers/PodcastWallpaper";
@@ -10,6 +10,15 @@ import PodcastEpisodeBanner from "@/components/podcast/PodcastEpisodeBanner";
 import PodcastPlayerModal from "@/components/podcast/PodcastPlayerModal";
 import PodcastEpisodeFormDialog from "@/components/podcast/PodcastEpisodeFormDialog";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import {
+  PODCAST_PAGE_SIZE,
+  PODCAST_TOPICS,
+  clampPodcastPage,
+  episodeMatchesTopic,
+  podcastPageCount,
+  podcastTopicById,
+} from "@/lib/podcast";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,6 +56,44 @@ const Podcast = () => {
     setPlaying(null);
     if (linkedEpisodeId) setSearchParams(params => { params.delete('episode'); return params; }, { replace: true });
   };
+  // Topic filter and page live in the URL (?topic=…&page=…) so a filtered
+  // page can be shared and the back button returns to it.
+  const activeTopic = podcastTopicById(searchParams.get('topic'));
+  const topicsWithEpisodes = useMemo(
+    () => PODCAST_TOPICS
+      .map(topic => ({ topic, count: episodes.filter(episode => episodeMatchesTopic(episode, topic)).length }))
+      .filter(({ count }) => count > 0),
+    [episodes],
+  );
+  const filteredEpisodes = useMemo(
+    () => (activeTopic ? episodes.filter(episode => episodeMatchesTopic(episode, activeTopic)) : episodes),
+    [episodes, activeTopic],
+  );
+  const pageCount = podcastPageCount(filteredEpisodes.length);
+  const currentPage = clampPodcastPage(searchParams.get('page'), pageCount);
+  const pageStart = (currentPage - 1) * PODCAST_PAGE_SIZE;
+  const pageEpisodes = filteredEpisodes.slice(pageStart, pageStart + PODCAST_PAGE_SIZE);
+  const episodesTopRef = useRef<HTMLDivElement>(null);
+
+  const selectTopic = (topicId: string | null) => {
+    setSearchParams(params => {
+      if (topicId) params.set('topic', topicId);
+      else params.delete('topic');
+      params.delete('page');
+      return params;
+    }, { replace: true });
+  };
+
+  const goToPage = (page: number) => {
+    setSearchParams(params => {
+      if (page > 1) params.set('page', String(page));
+      else params.delete('page');
+      return params;
+    });
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    episodesTopRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'start' });
+  };
+
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<PodcastEpisode | null>(null);
   const [pendingDelete, setPendingDelete] = useState<PodcastEpisode | null>(null);
@@ -107,8 +154,8 @@ const Podcast = () => {
 
           {/* Episodes */}
           <section className="relative z-10 -mt-6">
-            <div className="container mx-auto max-w-5xl px-4 sm:px-6">
-              <div className="mb-8 flex flex-wrap items-end justify-between gap-3">
+            <div ref={episodesTopRef} className="container mx-auto max-w-5xl scroll-mt-24 px-4 sm:px-6">
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h2 className="text-2xl font-bold text-foreground sm:text-3xl">Episodes</h2>
                   <p className="mt-1 text-sm text-muted-foreground">
@@ -122,6 +169,43 @@ const Podcast = () => {
                   </Button>
                 )}
               </div>
+
+              {!isLoading && topicsWithEpisodes.length > 0 && (
+                <div className="mb-8" role="group" aria-label="Filter episodes by topic">
+                  <p className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    What are you looking for?
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {[{ topic: null, count: episodes.length }, ...topicsWithEpisodes].map(({ topic, count }) => {
+                      const isActive = (topic?.id ?? null) === (activeTopic?.id ?? null);
+                      return (
+                        <button
+                          key={topic?.id ?? 'all'}
+                          type="button"
+                          onClick={() => selectTopic(topic?.id ?? null)}
+                          aria-pressed={isActive}
+                          className={cn(
+                            "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                            isActive
+                              ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                              : "border-border/70 bg-card/70 text-foreground backdrop-blur-sm hover:-translate-y-0.5 hover:border-primary/50 hover:text-primary motion-reduce:hover:translate-y-0"
+                          )}
+                        >
+                          {topic?.label ?? 'All episodes'}
+                          <span
+                            className={cn(
+                              "rounded-full px-1.5 text-xs tabular-nums",
+                              isActive ? "bg-primary-foreground/20" : "bg-muted text-muted-foreground"
+                            )}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {isLoading ? (
                 <div className="space-y-5">
@@ -159,7 +243,7 @@ const Podcast = () => {
                 </div>
               ) : (
                 <div className="space-y-5">
-                  {episodes.map((episode) => (
+                  {pageEpisodes.map((episode) => (
                     <PodcastEpisodeBanner
                       key={episode.id}
                       episode={episode}
@@ -173,6 +257,53 @@ const Podcast = () => {
                     />
                   ))}
                 </div>
+              )}
+
+              {!isLoading && pageCount > 1 && (
+                <nav aria-label="Episode pages" className="mt-10 flex flex-col items-center gap-3">
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-10 w-10 rounded-full"
+                      onClick={() => goToPage(currentPage - 1)}
+                      disabled={currentPage === 1}
+                      aria-label="Previous page"
+                    >
+                      <ChevronLeft className="h-4 w-4" />
+                    </Button>
+                    {Array.from({ length: pageCount }, (_, index) => index + 1).map(page => (
+                      <button
+                        key={page}
+                        type="button"
+                        onClick={() => goToPage(page)}
+                        aria-current={page === currentPage ? 'page' : undefined}
+                        aria-label={`Page ${page}`}
+                        className={cn(
+                          "inline-flex h-10 min-w-10 items-center justify-center rounded-full px-3 text-sm font-semibold tabular-nums transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                          page === currentPage
+                            ? "bg-primary text-primary-foreground shadow-sm"
+                            : "border border-border/70 bg-card/70 text-foreground hover:border-primary/50 hover:text-primary"
+                        )}
+                      >
+                        {page}
+                      </button>
+                    ))}
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-10 w-10 rounded-full"
+                      onClick={() => goToPage(currentPage + 1)}
+                      disabled={currentPage === pageCount}
+                      aria-label="Next page"
+                    >
+                      <ChevronRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    Episodes {pageStart + 1}–{pageStart + pageEpisodes.length} of {filteredEpisodes.length}
+                  </p>
+                </nav>
               )}
             </div>
           </section>

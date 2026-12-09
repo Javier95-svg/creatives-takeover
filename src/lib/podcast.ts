@@ -290,3 +290,80 @@ export function socialHandle(url: string | null | undefined): string {
     return '';
   }
 }
+
+// ── Episode list: topic filters and pages ──────────────────────────────────
+// The filters are built from the hashtags the admin already sets on each
+// episode, so a new episode lands in the right filter without extra fields.
+// A topic with no matching episode is hidden rather than shown empty.
+
+export const PODCAST_PAGE_SIZE = 6;
+
+export interface PodcastTopic {
+  id: string;
+  label: string;
+  /** Hashtags (lower case, no #) that put an episode in this topic. */
+  tags: readonly string[];
+  /** Also match tags that start with one of these prefixes. */
+  prefixes?: readonly string[];
+  /** Episodes that feature a mentor from the mentorship directory. */
+  includesMentorEpisodes?: boolean;
+}
+
+export const PODCAST_TOPICS: readonly PodcastTopic[] = [
+  {
+    id: 'mentors',
+    label: 'Find your mentor',
+    tags: ['mentor', 'mentorship'],
+    includesMentorEpisodes: true,
+  },
+  {
+    id: 'founder-stories',
+    label: 'Founder stories',
+    tags: ['founderstory', 'founder', 'startupstory', 'buildinpublic'],
+  },
+  {
+    id: 'ai',
+    label: 'AI and security',
+    tags: ['cybersecurity'],
+    prefixes: ['ai'],
+  },
+  {
+    id: 'growth',
+    label: 'Grow your business',
+    tags: ['businessgrowth', 'operations', 'scaling', 'marketing', 'foundertips'],
+  },
+  {
+    id: 'brand',
+    label: 'Brand and design',
+    tags: ['design', 'creativity', 'agency', 'copywriting', 'branding'],
+  },
+];
+
+interface TopicMatchable {
+  hashtags: readonly string[];
+  mentor_slug?: string | null;
+}
+
+export function podcastTopicById(id: string | null | undefined): PodcastTopic | null {
+  return PODCAST_TOPICS.find(topic => topic.id === id) ?? null;
+}
+
+export function episodeMatchesTopic(episode: TopicMatchable, topic: PodcastTopic): boolean {
+  if (topic.includesMentorEpisodes && (episode.mentor_slug ?? '').trim()) return true;
+  return episode.hashtags.some(raw => {
+    const tag = raw.replace(/^#+/, '').toLowerCase();
+    return topic.tags.includes(tag) || (topic.prefixes ?? []).some(prefix => tag.startsWith(prefix));
+  });
+}
+
+/** Number of pages for `total` items; at least 1 so the counter never reads "of 0". */
+export function podcastPageCount(total: number, pageSize = PODCAST_PAGE_SIZE): number {
+  return Math.max(1, Math.ceil(total / pageSize));
+}
+
+/** Clamp a page number from the URL (1-based) into range; junk reads as page 1. */
+export function clampPodcastPage(raw: string | number | null | undefined, pageCount: number): number {
+  const page = Math.floor(Number(raw));
+  if (!Number.isFinite(page) || page < 1) return 1;
+  return Math.min(page, pageCount);
+}
