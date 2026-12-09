@@ -294,6 +294,7 @@ export function socialHandle(url: string | null | undefined): string {
 // ── Episode list: topic filters and pages ──────────────────────────────────
 // The filters are built from the hashtags the admin already sets on each
 // episode, so a new episode lands in the right filter without extra fields.
+// (A "Find your mentor" filter was dropped on 2026-12-09 as unnecessary.)
 // A topic with no matching episode is hidden rather than shown empty.
 
 export const PODCAST_PAGE_SIZE = 6;
@@ -305,17 +306,9 @@ export interface PodcastTopic {
   tags: readonly string[];
   /** Also match tags that start with one of these prefixes. */
   prefixes?: readonly string[];
-  /** Episodes that feature a mentor from the mentorship directory. */
-  includesMentorEpisodes?: boolean;
 }
 
 export const PODCAST_TOPICS: readonly PodcastTopic[] = [
-  {
-    id: 'mentors',
-    label: 'Find your mentor',
-    tags: ['mentor', 'mentorship'],
-    includesMentorEpisodes: true,
-  },
   {
     id: 'founder-stories',
     label: 'Founder stories',
@@ -341,7 +334,6 @@ export const PODCAST_TOPICS: readonly PodcastTopic[] = [
 
 interface TopicMatchable {
   hashtags: readonly string[];
-  mentor_slug?: string | null;
 }
 
 export function podcastTopicById(id: string | null | undefined): PodcastTopic | null {
@@ -349,7 +341,6 @@ export function podcastTopicById(id: string | null | undefined): PodcastTopic | 
 }
 
 export function episodeMatchesTopic(episode: TopicMatchable, topic: PodcastTopic): boolean {
-  if (topic.includesMentorEpisodes && (episode.mentor_slug ?? '').trim()) return true;
   return episode.hashtags.some(raw => {
     const tag = raw.replace(/^#+/, '').toLowerCase();
     return topic.tags.includes(tag) || (topic.prefixes ?? []).some(prefix => tag.startsWith(prefix));

@@ -35,8 +35,9 @@ test('every topic has at least one live episode', () => {
   }
 });
 
-test('mentor filter covers mentor-linked episodes and #mentor tags, case-insensitive', () => {
-  assert.deepEqual(titlesFor('mentors'), ['Ecosystem since 2010', 'Meet Sophia', 'Ep 04 bottleneck', 'Meet Charlotte']);
+test('no mentor filter; tags match case-insensitively', () => {
+  assert.equal(podcastTopicById('mentors'), null);
+  assert.deepEqual(titlesFor('growth'), ['Meet Sophia', 'Ep 05 copywriter', 'Ep 04 bottleneck', 'Meet Charlotte']);
 });
 
 test('AI filter matches every #ai… tag plus cybersecurity', () => {
