@@ -54,8 +54,8 @@ export const ENTERPRISE_OUTCOMES = {
   ],
 };
 export const ENTERPRISE_REPORT = {
-  eyebrow: 'See the deliverable',
-  title: 'Progress you can show.',
+  // No eyebrow: Javier found "See the deliverable" unnecessary (2026-12-11).
+  title: 'Progress you can measure.',
   points: [
     { key: 'cohort', title: 'A cohort-level view', body: 'Every startup’s stage, interviews, experiments, weekly updates and decision on one page.' },
     { key: 'next', title: 'Practical next steps', body: 'A recommended next step for every startup.' },

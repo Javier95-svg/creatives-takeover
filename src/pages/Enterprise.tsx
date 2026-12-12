@@ -188,7 +188,8 @@ const SectionHead = ({
   copy,
   wide = false,
 }: {
-  eyebrow: string;
+  /** Optional: some sections open straight on the title. */
+  eyebrow?: string;
   title: string;
   /** The end of the title to set in the hero's accent gradient; must be how the title ends. */
   accent?: string;
@@ -198,7 +199,7 @@ const SectionHead = ({
   const lead = accent && title.endsWith(accent) ? title.slice(0, -accent.length) : null;
   return (
     <header className={wide ? 'ent-head ent-head--wide' : 'ent-head'} data-reveal="up">
-      <p className="ent-eyebrow">{eyebrow}</p>
+      {eyebrow ? <p className="ent-eyebrow">{eyebrow}</p> : null}
       <h2 className="ent-h2">
         {lead !== null ? (
           <>
@@ -389,7 +390,7 @@ const Enterprise = () => {
             <section id={REPORT_ID} className="ent-section scroll-mt-24">
               <div className="ent-container ent-adapt">
                 <div>
-                  <SectionHead eyebrow={ENTERPRISE_REPORT.eyebrow} title={ENTERPRISE_REPORT.title} />
+                  <SectionHead title={ENTERPRISE_REPORT.title} />
                   <ul className="ent-adapt__list">
                     {ENTERPRISE_REPORT.points.map((point, index) => {
                       const Icon = REPORT_ICONS[point.key] ?? FileText;

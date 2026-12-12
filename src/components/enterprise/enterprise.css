@@ -2496,7 +2496,7 @@
 .ent-process .ent-step__title { font-size: 21px; margin: 12px 0; }
 .ent-process .ent-step__copy { font-size: 15px; }
 .ent-process .ent-step__meta { font-size: 12px; flex-wrap: wrap; }
-.ent-evidence-label { color: var(--ent-muted); font-size: 13px; margin-bottom: 12px; }
+.ent-evidence-label { color: var(--ent-muted); font-size: 13px; margin-bottom: 12px; text-align: center; }
 .ent-dashboard-expand { margin-top: 16px; width: 100%; }
 .ent-evidence-card {
   border: 1px solid var(--ent-line);

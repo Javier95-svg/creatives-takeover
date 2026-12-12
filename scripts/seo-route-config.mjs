@@ -359,7 +359,7 @@ export const INDEXABLE_ROUTES = [
         copy: "Keep the tools you use for applications, mentors and courses; we show whether each startup is talking to customers and testing its idea. Identify support needs, reduce manual follow-up and document cohort progress. Our team follows up with founders and prepares weekly summaries.",
       },
       {
-        heading: "Progress you can show.",
+        heading: "Progress you can measure.",
         copy: "Review stages, interviews, experiments and next steps in a team-prepared cohort report, written for funders, boards and ministries and following your template where the platform records the data. Platform-recorded activity is distinguished from founder-reported totals; neither independently verifies business results. Product screens use sample data and the illustrative report uses fictional data.",
       },
       {
