@@ -63,12 +63,12 @@ for (const theme of ['light', 'dark']) {
         expect(await section.locator('img, .ent-evidence-card, .ent-report, .ent-setup').count()).toBeGreaterThan(0);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      // Every "Book a pilot call" is a link to the qualifying Typeform (which redirects to Cal), never a form button.
+      // Every "Book a pilot call" is a link straight to Javier's calendar, never a form button.
       await expect(page.getByRole('button', { name: 'Book a pilot call' })).toHaveCount(0);
       const bookLinks = page.getByRole('link', { name: 'Book a pilot call' });
       expect(await bookLinks.count()).toBeGreaterThanOrEqual(2);
       for (const link of await bookLinks.all()) {
-        await expect(link).toHaveAttribute('href', 'https://form.typeform.com/to/EPRRkJNV');
+        await expect(link).toHaveAttribute('href', 'https://cal.com/javier-creatives-takeover/30min');
         await expect(link).toHaveAttribute('target', '_blank');
       }
       // The contact panel offers the Typeform as a quiet text link, not a second big button.
@@ -90,6 +90,13 @@ for (const theme of ['light', 'dark']) {
       await trigger.click();
       await page.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(dialog).toBeHidden();
+      // No public price (2026-12-11): the proposal card says what we fit and leads to a call.
+      const pilotCard = page.locator('#pilot .ent-price');
+      await expect(pilotCard).toContainText('Scoped to your program');
+      await expect(pilotCard).toContainText('written proposal with the scope and price');
+      await expect(pilotCard.getByRole('link', { name: 'Book a pilot call' })).toHaveAttribute('href', 'https://cal.com/javier-creatives-takeover/30min');
+      await expect(page.locator('.ent').first()).not.toContainText(/USD\s?\d/);
+      await expect(page.getByRole('link', { name: 'Start a pilot', exact: true })).toHaveCount(0);
       await page.getByRole('link', { name: 'See the sample report' }).click();
       await expect(page).toHaveURL(/#report$/);
       await expect(page.getByText('Illustrative report · Fictional data', { exact: true })).toBeVisible();
@@ -105,6 +112,15 @@ for (const theme of ['light', 'dark']) {
     });
   }
 }
+
+test('buyers returning from the Payment Link see who will contact them', async ({ page }) => {
+  await page.goto('/enterprise?pilot=paid');
+  const banner = page.locator('.ent-paid');
+  await expect(banner).toContainText('Your pilot is booked');
+  await expect(banner).toContainText('Javier Alonso will email you within one working day');
+  await banner.getByRole('button', { name: 'Dismiss' }).click();
+  await expect(banner).toHaveCount(0);
+});
 
 for (const success of [true, false]) {
   test(`contact submission ${success ? 'succeeds' : 'fails'} without sending a lead`, async ({ page, context }) => {

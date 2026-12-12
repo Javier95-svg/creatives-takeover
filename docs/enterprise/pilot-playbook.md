@@ -7,9 +7,23 @@ What the product does for the pilot (from migration `20261023120000_cohort_pilot
 - **Founders' plan for the pilot.** Set "Founders' plan" on the cohort (Rising by default). Founders get it from the start date to the end date, then return to their own plan automatically. Rising opens First Customer Proof, the demand test. **It does not add credits.**
 - **Leaving.** A founder can leave the cohort from their dashboard, which stops sharing at once.
 
-**Founding offer (Javier, 2026-11-18, stated on /enterprise):** the first 3 programs run the pilot at no cost. In return they give honest feedback (a short call at the end: what worked for their team and what didn't) and permission to publish what happened as a case study. Founders never pay. After these three, programs get a proposal based on the number of startups. Track which places are taken. When all three are gone, update `ENTERPRISE_FOUNDING`, the hero trust line and the first FAQ in `src/data/enterprisePage.ts`.
+**Price: never published (Javier, 2026-12-11).** /enterprise, /pricing, llms.txt and Pulse say pricing is scoped to each program, and the page sends programs to a call. Accelerators, incubators, universities and public programs need different things, so every pilot is a written proposal. Javier keeps the starting figures for proposals outside this repo, because the repo is public. Never write a program price here or anywhere else in the codebase. Adjust each proposal to the program's size, length and reporting needs. No seat counting, and founders never pay. (The earlier free founding offer was removed from the page on 2026-11-18.)
 
-**What /enterprise promises on the call:** the program tells us about its cohort and what its funders ask for, we walk them through the pilot and the program dashboard, and we send a proposal within a week.
+**The way in:** **Book a pilot call** (straight to Javier's Cal page). On the call, cover their cohort and what their funders ask for, walk through the dashboard, then agree the dates. Within two working days, send the written proposal: scope, dates, report format and price.
+
+**Getting paid:** send a Stripe invoice, or a Payment Link made for that proposal. For each link:
+- **Set metadata `kind=program_pilot` on the Payment Link and on its Price.** `stripe-webhook` skips anything tagged this way before the credit-pack path, so a pilot never touches a founder plan or credits. Without the tag, a one-off pilot payment from someone with a founder account would be read as a credit-pack purchase.
+- Add custom fields for program name and cohort size.
+- Set the redirect to `https://creatives-takeover.com/enterprise?pilot=paid`. That page promises an email from Javier **within one working day**.
+
+Tag invoices' Prices the same way.
+
+## 0. After a payment (within one working day)
+
+- [ ] Check Stripe: the payment, the program name and cohort size fields, and that the Payment Link carries `kind=program_pilot` (the `stripe-webhook` log shows a `[ProgramPilot] checkout` line).
+- [ ] Email the buyer from javier@: thanks, propose kickoff dates, ask for their funder's report template.
+- [ ] Create the cohort in `/admin/cohorts` (section 2), then send the founder and staff links.
+- [ ] Book the **midpoint check-in** (week 2) and the **exit review** (day 30) with the program contact.
 
 ---
 
@@ -24,7 +38,7 @@ Do this with test accounts **in production**, since cohort mode has never run th
 5. Open the staff link as a third test account. The program dashboard should show A with 1 interview and 1 experiment, and B with no activity.
 6. Export the CSV. Check the "Stage at join", "Experiments run" and "Check-ins" columns.
 7. As founder B: "Leave cohort". Reload the staff dashboard; B should be gone.
-8. Fill the final report template (section 4) from the CSV to time it.
+8. Open **Pilot summary** on the dashboard, add a test commentary and print it to PDF. Fill the final report template (section 4) from it and the CSV to time it.
 9. Mark the cohort completed, then click "New links" so the test links stop working.
 
 If any step fails, fix it before kickoff.
@@ -54,7 +68,7 @@ If any step fails, fix it before kickoff.
 >
 > {Your name}
 
-**Two days later:** message or call anyone still missing. Use the attention flags (quiet for 7 days, missed check-in, blocker, asked for help, no customer profile, no interview by week 2, no experiment by week 3).
+**Two days later:** message or call anyone still missing. Use the status badges (needs attention, inactive) and the attention flags (quiet for 7 days, missed check-in, blocker, asked for help, no customer profile, no interview by week 2, no experiment by week 3, no new stage for 21 days). Thresholds are in `src/config/cohortStatus.ts`.
 
 **End of the week:** send the program contact the weekly summary.
 
@@ -83,7 +97,7 @@ Also check credit balances. The pilot plan doesn't add credits, so top up anyone
 
 ## 4. Final report (day 30)
 
-One document per cohort. Numbers come from the CSV export; findings and next steps come from check-ins and the final call. Follow the program's template if they gave one.
+One document per cohort. Start from **Pilot summary** on the program dashboard (`/cohort-summary/<id>`): it has the cohort numbers, activation and stages at join against now. Write the commentary there and print it to PDF. Per-startup numbers come from the CSV export; findings and next steps come from check-ins and the exit review. Follow the program's template if they gave one.
 
 1. **Cohort summary.** Founders who took part; check-in rate; customer profiles ready; interviews (verified / total); experiments run; decisions reached. Stage at join compared with stage now.
 2. **One page per startup.**
@@ -102,11 +116,12 @@ Never present founder-reported numbers as verified. Never imply investment or fu
 
 - [ ] Mark the cohort completed in `/admin/cohorts`, then click **New links**.
 - [ ] Founders return to their own plan automatically after the end date. Email them: they keep their account, their work and the free plan.
-- [ ] Ask the program contact about extending to the full cohort.
+- [ ] At the exit review, ask whether they continue or stop. If they continue: create the monthly subscription agreed in the proposal in Stripe (Price metadata `kind=program_pilot`, so founder billing skips it), with a coupon that credits the pilot payment if the proposal said so. If they stop later, cancel at the end of the paid month.
+- [ ] Record the pilot's numbers against the validation thresholds (paid, 60% of founders active in 2 weeks, weekly dashboard views, summary used with funders, renewal).
 
 ## 6. Partner perks (for as long as the program is a client)
 
-Promised on /enterprise since 2026-12-02. They come with the partnership, beside the dashboard, and run for as long as the program is a client. Never promise a number of applicants, and never move a partner up a list: the label is a disclosure, not a boost.
+Promised on /enterprise since 2026-12-02. Since 2026-12-11 the page sells **only the events** (post and notification) as the bonus; the Partner profile and Marketplace profile are no longer promised. Offer them if a program asks, but don't list them in proposals. They run for as long as the program is a client. Never promise a number of applicants, and never move a partner up a list: the label is a disclosure, not a boost.
 
 **Events: a post and a notification.** Each time the program opens applications for a new cohort, hosts a webinar or has news to promote, do both within two working days:
 
@@ -136,7 +151,7 @@ Promised on /enterprise since 2026-12-02. They come with the partnership, beside
 
 **Set up once, before the first partner event:** the Creatives Takeover account that posts in Rooms. Use a team address (not admin@, which is a personal profile), name it "Creatives Takeover" and use the CT logo as its picture.
 
-**Set up once per program, at kickoff:**
+**Set up once per program, at kickoff (optional since 2026-12-11, only if the program wants them):**
 
 - [ ] **Partner profile.** Find the program in Accelerator Hunt (`funding_opportunities`, `type = 'accelerator'`). Add it in the admin pages if it isn't listed. Then, in the SQL Editor:
   `update public.funding_opportunities set is_partner = true where slug = '<slug>';`

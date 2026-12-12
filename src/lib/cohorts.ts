@@ -8,6 +8,7 @@
  * progress, not content: stage results, counts by verification level,
  * experiments, decisions, completed tasks, last activity and weekly check-ins.
  */
+import { COHORT_STATUS_THRESHOLDS, type CohortStatusThresholds } from '../config/cohortStatus.ts';
 import { FOUNDER_STAGE_LABELS } from './bizmapStageOrder.ts';
 import { deriveFounderProgress, OPERATING_STAGE_ORDER, type JourneyOutcomeSignal } from './founderProgress.ts';
 
@@ -154,14 +155,13 @@ export function checkinForWeek(member: Pick<CohortMemberProgress, 'checkins'>, w
   return member.checkins.find((checkin) => checkin.weekNumber === week) ?? null;
 }
 
-export type AttentionKey = 'quiet' | 'missed_checkin' | 'blocked' | 'help' | 'no_plan' | 'no_interviews' | 'no_experiment';
+export type AttentionKey = 'quiet' | 'missed_checkin' | 'blocked' | 'help' | 'no_plan' | 'no_interviews' | 'no_experiment' | 'stalled';
 
 export interface AttentionReason {
   key: AttentionKey;
   label: string;
 }
 
-const QUIET_DAYS = 7;
 
 /** Interviews logged in the program period, in PMF Lab or as evidence. */
 export const memberInterviews = (member: Pick<CohortMemberProgress, 'interviews' | 'evidence'>) =>
@@ -171,19 +171,21 @@ export const memberInterviews = (member: Pick<CohortMemberProgress, 'interviews'
  * Why a founder needs attention this week. Only rules a program manager can act
  * on: gone quiet, missed last week's check-in, reported a blocker or asked for
  * help, still has no customer profile after the first week, no interview logged
- * by week 2, or no experiment started by week 3.
+ * by week 2, no experiment started by week 3, or no new stage completed for
+ * three weeks. Thresholds live in src/config/cohortStatus.ts.
  */
 export function attentionReasons(
   member: CohortMemberProgress,
   week: number,
   now: Date = new Date(),
+  thresholds: CohortStatusThresholds = COHORT_STATUS_THRESHOLDS,
 ): AttentionReason[] {
   if (week === 0) return [];
   const reasons: AttentionReason[] = [];
 
   const lastActivity = member.lastActivityAt ? Date.parse(member.lastActivityAt) : null;
   const quietDays = lastActivity === null ? null : Math.floor((now.getTime() - lastActivity) / DAY_MS);
-  if (quietDays === null || quietDays >= QUIET_DAYS) {
+  if (quietDays === null || quietDays >= thresholds.quietDays) {
     reasons.push({ key: 'quiet', label: quietDays === null ? 'No activity yet' : `Quiet for ${quietDays} days` });
   }
 
@@ -209,7 +211,140 @@ export function attentionReasons(
     reasons.push({ key: 'no_experiment', label: 'No experiment started' });
   }
 
+  const stalledDays = daysWithoutStageProgress(member, now);
+  if (stalledDays !== null && stalledDays >= thresholds.noStageProgressDays) {
+    reasons.push({ key: 'stalled', label: `No new stage for ${stalledDays} days` });
+  }
+
   return reasons;
+}
+
+/**
+ * Days since the founder last completed a stage result, counted from joining
+ * at the earliest. Null once every operating stage is done: nothing is left
+ * to progress to.
+ */
+export function daysWithoutStageProgress(
+  member: Pick<CohortMemberProgress, 'outcomes' | 'joinedAt'>,
+  now: Date = new Date(),
+): number | null {
+  const progress = deriveFounderProgress({
+    outcomes: member.outcomes,
+    firstCustomerSprintCompletedAt: null,
+    fundraisingReadinessCompletedAt: null,
+    pitchDeckCompletedAt: null,
+    savedInvestorCount: 0,
+  });
+  if (OPERATING_STAGE_ORDER.every((stage) => progress.completedAt[stage])) return null;
+  const joined = Date.parse(member.joinedAt);
+  if (!Number.isFinite(joined)) return null;
+  const completions = member.outcomes
+    .filter((outcome) => COMPLETED_RESULT.has(outcome.status))
+    .map((outcome) => (outcome.completed_at ? Date.parse(outcome.completed_at) : Number.NaN))
+    .filter((time) => Number.isFinite(time));
+  const since = Math.max(joined, ...completions);
+  return Math.max(0, Math.floor((now.getTime() - since) / DAY_MS));
+}
+
+/** Stage results count once ready, verified or reviewed: the founder dashboard's rule (founderProgress.ts). */
+const COMPLETED_RESULT = new Set(['ready', 'verified', 'reviewed']);
+
+/** Stage results the founder completed after joining the cohort. */
+export function stageResultsSinceJoining(member: Pick<CohortMemberProgress, 'outcomes' | 'joinedAt'>): number {
+  const joined = Date.parse(member.joinedAt);
+  return member.outcomes.filter((outcome) => {
+    const completed = outcome.completed_at ? Date.parse(outcome.completed_at) : Number.NaN;
+    return COMPLETED_RESULT.has(outcome.status) && Number.isFinite(completed) && completed > joined;
+  }).length;
+}
+
+/** The six operating stages, in order, as the program dashboard names them. */
+export const COHORT_STAGE_LABELS = FOUNDER_STAGE_LABELS.slice(0, 6);
+
+export interface CohortPilotSummary {
+  founders: number;
+  /** Founders who completed at least one stage result after joining. */
+  activated: number;
+  /** activated / founders, 0 to 1 (0 with no founders). */
+  activationRate: number;
+  /** Founders per stage, index-aligned with COHORT_STAGE_LABELS. */
+  stagesAtJoin: number[];
+  stagesNow: number[];
+  /** Founders who moved up at least one stage. */
+  movedUp: number;
+  interviews: { verified: number; total: number };
+  evidence: { verified: number; total: number };
+  experimentsRun: number;
+  decisions: number;
+  checkins: number;
+  /** Founders now at Launch or Traction. */
+  reachedMarket: string[];
+}
+
+/**
+ * The printable end-of-pilot summary (brief 2026-12-11, 5.5): the numbers come
+ * from the same dashboard data as the CSV; our team adds the commentary.
+ */
+export function cohortPilotSummary(members: CohortMemberProgress[]): CohortPilotSummary {
+  const stagesAtJoin = COHORT_STAGE_LABELS.map(() => 0);
+  const stagesNow = COHORT_STAGE_LABELS.map(() => 0);
+  let movedUp = 0;
+  const reachedMarket: string[] = [];
+  for (const member of members) {
+    const atJoin = memberStageAtJoin(member).index;
+    const now = memberStage(member.outcomes);
+    stagesAtJoin[Math.min(atJoin, stagesAtJoin.length - 1)] += 1;
+    stagesNow[Math.min(now.index, stagesNow.length - 1)] += 1;
+    if (now.index > atJoin) movedUp += 1;
+    if (now.index >= 4) reachedMarket.push(member.name);
+  }
+  const activated = members.filter((member) => stageResultsSinceJoining(member) > 0).length;
+  const sum = (pick: (member: CohortMemberProgress) => number) => members.reduce((total, member) => total + pick(member), 0);
+  return {
+    founders: members.length,
+    activated,
+    activationRate: members.length ? activated / members.length : 0,
+    stagesAtJoin,
+    stagesNow,
+    movedUp,
+    interviews: { verified: sum((member) => member.interviews.verified), total: sum(memberInterviews) },
+    evidence: { verified: sum((member) => member.evidence.verified), total: sum((member) => member.evidence.total) },
+    experimentsRun: sum((member) => member.experimentsRun),
+    decisions: members.filter((member) => memberStage(member.outcomes).decisionReached).length,
+    checkins: sum((member) => member.checkins.length),
+    reachedMarket,
+  };
+}
+
+export type MemberStatusKey = 'on_track' | 'needs_attention' | 'inactive';
+
+export interface MemberStatus {
+  key: MemberStatusKey;
+  label: string;
+}
+
+export const MEMBER_STATUS_LABELS: Record<MemberStatusKey, string> = {
+  on_track: 'On track',
+  needs_attention: 'Needs attention',
+  inactive: 'Inactive',
+};
+
+/**
+ * One badge per founder: inactive after two weeks without activity (counted
+ * from joining when there is none), needs attention when any attention reason
+ * applies, otherwise on track. Before the cohort starts everyone is on track.
+ */
+export function memberStatus(
+  member: CohortMemberProgress,
+  week: number,
+  now: Date = new Date(),
+  thresholds: CohortStatusThresholds = COHORT_STATUS_THRESHOLDS,
+): MemberStatus {
+  const status = (key: MemberStatusKey): MemberStatus => ({ key, label: MEMBER_STATUS_LABELS[key] });
+  if (week === 0) return status('on_track');
+  const lastSeen = Date.parse(member.lastActivityAt ?? member.joinedAt);
+  if (Number.isFinite(lastSeen) && (now.getTime() - lastSeen) / DAY_MS >= thresholds.inactiveDays) return status('inactive');
+  return attentionReasons(member, week, now, thresholds).length > 0 ? status('needs_attention') : status('on_track');
 }
 
 export interface CohortKpis {
@@ -219,6 +354,8 @@ export interface CohortKpis {
   experimentsRun: number;
   checkinsThisWeek: number;
   needAttention: number;
+  /** Founders with no activity for the inactive threshold (src/config/cohortStatus.ts). */
+  inactive: number;
   decisions: number;
 }
 
@@ -238,6 +375,7 @@ export function cohortKpis(members: CohortMemberProgress[], week: number, now: D
     experimentsRun: members.reduce((sum, member) => sum + member.experimentsRun, 0),
     checkinsThisWeek: week === 0 ? 0 : members.filter((member) => checkinForWeek(member, week)).length,
     needAttention: members.filter((member) => attentionReasons(member, week, now).length > 0).length,
+    inactive: members.filter((member) => memberStatus(member, week, now).key === 'inactive').length,
     decisions: stages.filter((stage) => stage.decisionReached).length,
   };
 }
@@ -256,7 +394,7 @@ export function cohortCsv(data: CohortDashboardData, week: number, now: Date = n
     'Founder', 'Email', 'Joined', 'Stage at join', 'Stage', 'Customer profile', 'Decision reached', 'Tasks completed',
     'Assumptions (tested / total)', 'Interviews (verified / total)', 'Evidence (verified / total)',
     'Experiments run', 'Experiment decisions', 'Check-ins',
-    'Last activity', `Check-in week ${week}`, 'Needs attention',
+    'Last activity', `Check-in week ${week}`, 'Status', 'Needs attention',
     'Companies researched (matched)', 'Outreach sent', 'Replies',
   ];
   const rows = data.members.map((member) => {
@@ -278,6 +416,7 @@ export function cohortCsv(data: CohortDashboardData, week: number, now: Date = n
       member.checkins.length,
       member.lastActivityAt ? member.lastActivityAt.slice(0, 10) : '',
       checkinForWeek(member, week) ? 'Yes' : 'No',
+      memberStatus(member, week, now).label,
       attentionReasons(member, week, now).map((reason) => reason.label).join('; '),
       member.research?.companiesQualified ?? 0,
       member.evidence.outreachSent ?? 0,

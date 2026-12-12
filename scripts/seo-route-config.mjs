@@ -71,6 +71,7 @@ export const ROBOTS_DISALLOW = [
   "/dashboard",
   "/account",
   "/messages",
+  "/cohort-summary/",
   "/setup-quiz",
   "/focus-funnel",
   "/core-metrics",
@@ -346,15 +347,15 @@ export const INDEXABLE_ROUTES = [
     path: "/enterprise",
     title: "Enterprise: Accelerator Cohort Tracking | Creatives Takeover",
     description:
-      "Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, plus a Partner profile founders can find.",
+      "Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, starting with a 30-day pilot.",
     changefreq: "monthly",
     priority: 0.9,
     heroHeading: "Know who’s moving. Help who’s stuck.",
     heroCopy:
-      "Interviews and experiments tracked per startup. Weekly follow-up and summary from our team. A written report with a next step per startup. Your cohorts and webinars promoted on the platform.",
+      "Interviews and experiments tracked per startup. Weekly follow-up and summary from our team. A written report with a next step per startup.",
     sections: [
       {
-        heading: "Clear progress. Focused support.",
+        heading: "What your program gets",
         copy: "Keep the tools you use for applications, mentors and courses; we show whether each startup is talking to customers and testing its idea. Identify support needs, reduce manual follow-up and document cohort progress. Our team follows up with founders and prepares weekly summaries.",
       },
       {
@@ -363,7 +364,7 @@ export const INDEXABLE_ROUTES = [
       },
       {
         heading: "Your events on our platform.",
-        copy: "When you open a new cohort, host a webinar or have news to share, we post it in Rooms and notify founders on the platform, for as long as you are a client. The partnership also includes a Partner profile in Accelerator Hunt with your application dates, which Pulse can suggest to founders asking for programs in your sector, stage or region, and a profile under Programs in the Marketplace. Visibility on the platform guaranteed as long as the partnership continues.",
+        copy: "When you open a new cohort, host a webinar or have news to share, we post it in Rooms and notify founders on the platform, for as long as you are a client. Visibility on the platform guaranteed as long as the partnership continues.",
       },
       {
         heading: "Your program. Our follow-through.",
@@ -371,7 +372,7 @@ export const INDEXABLE_ROUTES = [
       },
       {
         heading: "A 30-day pilot, shaped around your goals.",
-        copy: "Every program has its own goals and answers to its own funders, so each pilot is scoped around them: before day 1 we agree what it needs to show, the dates, the weekly check-in day and the report format. Includes dashboard and founder access, kickoff and onboarding, weekly follow-up and summaries, a final cohort report and the partner perks. Pricing follows the agreed scope. Reporting requirements and any template adaptation are agreed at kickoff. After the pilot, founders keep their work and the free plan, and you keep the day-30 report and every CSV you exported. Continued program support is scoped separately.",
+        copy: "Every program has its own goals and answers to its own funders, so each pilot is scoped around them: before day 1 we agree what it needs to show, the dates, the weekly check-in day and the report format. Includes dashboard and founder access with no seat counting, onboarding, a midpoint check-in and the exit review run by Javier Alonso, weekly follow-up and summaries, a final cohort report, and your events posted on the platform. After the call we send a written proposal with the scope and price; founders never pay. You bring the work your program already asks for: customer conversations and a short weekly update, recorded in one place. Founders keep their accounts and work after the program, and you can export the cohort CSV at any time.",
       },
     ],
   },

@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { BadgeCheck, CalendarPlus, type LucideIcon, Megaphone, ShieldCheck, Store, Video } from "lucide-react";
+import { CalendarPlus, type LucideIcon, Megaphone, ShieldCheck, Video } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { ENTERPRISE_PERKS } from "@/data/enterprisePage";
@@ -7,26 +7,20 @@ import perkPostShot from "@/assets/enterprise/partner-post.webp";
 import perkPostLightShot from "@/assets/enterprise/partner-post-light.webp";
 import perkNotificationShot from "@/assets/enterprise/partner-notification.webp";
 import perkNotificationLightShot from "@/assets/enterprise/partner-notification-light.webp";
-import perkHuntShot from "@/assets/enterprise/partner-hunt.webp";
-import perkHuntLightShot from "@/assets/enterprise/partner-hunt-light.webp";
-import perkMarketplaceShot from "@/assets/enterprise/partner-marketplace.webp";
-import perkMarketplaceLightShot from "@/assets/enterprise/partner-marketplace-light.webp";
 import "./partner-perks.css";
 
 /**
  * "Your events on our platform." on /enterprise, as the flow (design A, picked
  * 2026-12-03 over a dark stage and a bento grid): an event goes in, visibility
- * comes out. Three numbered steps, then what stays on while the partnership
- * continues. Every screen is a real product capture on sample data (a fictional
+ * comes out, in three numbered steps. Since 2026-12-11 this is the page's only
+ * bonus: the Partner profile and Marketplace cards were taken off. Every screen is a real product capture on sample data (a fictional
  * program, Larkspur Lab), light and dark.
  */
 
-type ShotKey = "post" | "notice" | "hunt" | "market";
+type ShotKey = "post" | "notice";
 const SHOTS: Record<ShotKey, { dark: string; light: string; w: number; h: number; title: string; alt: string }> = {
   post: { dark: perkPostShot, light: perkPostLightShot, w: 1220, h: 1014, title: "Rooms", alt: "A Rooms post by Creatives Takeover: Applications open: Larkspur Lab spring cohort, with who it is for, what founders get, the deadline and the info webinar." },
   notice: { dark: perkNotificationShot, light: perkNotificationLightShot, w: 640, h: 688, title: "Notifications", alt: "A founder's notifications: Larkspur Lab is taking applications for its spring cohort until 15 March, with an info webinar on 2 March." },
-  hunt: { dark: perkHuntShot, light: perkHuntLightShot, w: 704, h: 556, title: "Accelerator Hunt", alt: "An Accelerator Hunt card for Larkspur Lab with a Partner label next to its type." },
-  market: { dark: perkMarketplaceShot, light: perkMarketplaceLightShot, w: 856, h: 886, title: "Marketplace", alt: "Larkspur Lab's Marketplace profile under Programs, with its description." },
 };
 
 /** A real screen in the page's window frame. `bare` drops the title bar; `crop` keeps the top share of a tall screen. */
@@ -51,8 +45,6 @@ const Shot = ({ id, bare = false, crop }: { id: ShotKey; bare?: boolean; crop?: 
 };
 
 const EVENT_ICONS: Record<string, LucideIcon> = { cohort: CalendarPlus, webinar: Video, news: Megaphone };
-const ITEM_ICONS: Record<string, LucideIcon> = { listing: BadgeCheck, marketplace: Store };
-const ITEM_SHOTS: Record<string, { id: ShotKey; crop?: number }> = { listing: { id: "hunt" }, marketplace: { id: "market", crop: 0.62 } };
 const STEP_SHOTS: Record<string, ShotKey> = { post: "post", notify: "notice" };
 
 const PartnerPerks = ({ id }: { id: string }) => (
@@ -83,26 +75,6 @@ const PartnerPerks = ({ id }: { id: string }) => (
           </li>
         ))}
       </ol>
-
-      <div className="perks__always">
-        <p className="perks__always-label">{ENTERPRISE_PERKS.alwaysLabel}</p>
-        <div className="perks__pair">
-          {ENTERPRISE_PERKS.items.map((item, index) => {
-            const Icon = ITEM_ICONS[item.key] ?? BadgeCheck;
-            const shot = ITEM_SHOTS[item.key];
-            return (
-              <article key={item.key} className="perks__perk" data-reveal="up" data-glow-follow style={{ "--reveal-delay": `${index * 120}ms` } as CSSProperties}>
-                <div>
-                  <Icon aria-hidden="true" className="perks__perk-icon" />
-                  <h3>{item.title}</h3>
-                  <p>{item.body}</p>
-                </div>
-                {shot && <Shot id={shot.id} crop={shot.crop} bare />}
-              </article>
-            );
-          })}
-        </div>
-      </div>
 
       <p className="perks__guarantee" data-reveal="up">
         <ShieldCheck aria-hidden="true" />

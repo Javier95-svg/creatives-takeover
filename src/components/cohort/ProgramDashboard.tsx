@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from 'react';
 import { formatDistanceToNowStrict } from 'date-fns';
-import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Download, Minus } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronDown, Copy, Download, FileText, Minus } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 
 import { Card, CardContent } from '@/components/ui/card';
@@ -9,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { COHORT_STATUS_THRESHOLDS } from '@/config/cohortStatus';
 import { useCohortDashboard } from '@/hooks/useCohortContext';
 import { captureEvent } from '@/lib/analytics';
 import {
@@ -22,6 +24,8 @@ import {
   memberInterviews,
   memberStage,
   memberStageAtJoin,
+  memberStatus,
+  type MemberStatusKey,
   type CohortMemberProgress,
   type CohortSummary,
 } from '@/lib/cohorts';
@@ -30,6 +34,13 @@ import { CohortShowcaseStaffCard } from './CohortShowcaseControls';
 
 const formatDate = (value: string) =>
   new Date(`${value.slice(0, 10)}T00:00:00Z`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+/** Status badge colours: one per founder, beside the reasons behind it. */
+const STATUS_STYLES: Record<MemberStatusKey, string> = {
+  on_track: 'bg-success/10 text-success',
+  needs_attention: 'bg-amber-500/15 text-amber-700 dark:text-amber-300',
+  inactive: 'bg-destructive/10 text-destructive',
+};
 
 const copyText = async (text: string, what: string) => {
   try {
@@ -99,6 +110,7 @@ export default function ProgramDashboard({
     { label: week === 0 ? 'Check-ins' : `Check-ins week ${week}`, value: week === 0 ? '—' : `${kpis.checkinsThisWeek}/${kpis.founders}` },
     { label: 'Decisions reached', value: String(kpis.decisions) },
     { label: 'Need attention', value: String(kpis.needAttention), alert: kpis.needAttention > 0 },
+    { label: 'Inactive', value: String(kpis.inactive), alert: kpis.inactive > 0 },
   ];
 
   return (
@@ -159,13 +171,18 @@ export default function ProgramDashboard({
                 <Button variant="outline" size="sm" className="gap-1.5" onClick={exportCsv} disabled={!members.length}>
                   <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export CSV
                 </Button>
+                <Button asChild variant="outline" size="sm" className="gap-1.5">
+                  <Link to={`/cohort-summary/${cohortId}`}>
+                    <FileText className="h-3.5 w-3.5" aria-hidden="true" /> Pilot summary
+                  </Link>
+                </Button>
               </div>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-7">
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4 xl:grid-cols-8">
         {tiles.map((tile) => (
           <div key={tile.label} className="rounded-xl border border-border/60 bg-card/70 p-4">
             <p className={cn('font-space-grotesk text-2xl font-semibold tabular-nums', tile.alert ? 'text-destructive' : 'text-foreground')}>
@@ -201,7 +218,7 @@ export default function ProgramDashboard({
                     <th className="px-4 py-3 font-semibold">Experiments</th>
                     <th className="px-4 py-3 font-semibold">Last active</th>
                     <th className="px-4 py-3 font-semibold">{week ? `Week ${week}` : 'Check-in'}</th>
-                    <th className="px-4 py-3 font-semibold">Attention</th>
+                    <th className="px-4 py-3 font-semibold">Status</th>
                     <th className="px-2 py-3"><span className="sr-only">Details</span></th>
                   </tr>
                 </thead>
@@ -225,7 +242,7 @@ export default function ProgramDashboard({
 
       <p className="text-xs text-muted-foreground">
         Interviews, evidence and experiments count what each founder did since joining the cohort. Verified / total: verified means the platform observed it,
-        or a customer action or payment backs it; the rest is reported by the founder. Outreach counts messages founders marked as sent. Founders’ files, ideas, messages and the companies they research are never shown here.
+        or a customer action or payment backs it; the rest is reported by the founder. Outreach counts messages founders marked as sent. Status: needs attention after {COHORT_STATUS_THRESHOLDS.quietDays} quiet days, {COHORT_STATUS_THRESHOLDS.noStageProgressDays} days without a new stage or any flag shown; inactive after {COHORT_STATUS_THRESHOLDS.inactiveDays} days without activity. Founders’ files, ideas, messages and the companies they research are never shown here.
       </p>
     </div>
   );
@@ -247,6 +264,7 @@ function MemberRow({
   const stage = memberStage(member.outcomes);
   const stageAtJoin = memberStageAtJoin(member);
   const reasons = attentionReasons(member, week, now);
+  const status = memberStatus(member, week, now);
   const thisWeek = week ? checkinForWeek(member, week) : null;
   const interviewsTotal = memberInterviews(member);
 
@@ -295,6 +313,9 @@ function MemberRow({
           )}
         </td>
         <td className="px-4 py-3">
+          <span className={cn('mb-1.5 inline-flex rounded-full px-2 py-0.5 text-xs font-semibold', STATUS_STYLES[status.key])}>
+            {status.label}
+          </span>
           {reasons.length ? (
             <div className="flex flex-wrap gap-1.5">
               {reasons.map((reason) => (
@@ -304,9 +325,7 @@ function MemberRow({
                 </span>
               ))}
             </div>
-          ) : (
-            <span className="text-xs text-muted-foreground">On track</span>
-          )}
+          ) : null}
         </td>
         <td className="px-2 py-3">
           <button

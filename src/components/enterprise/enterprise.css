@@ -2276,7 +2276,6 @@
 }
 .ent-hero__promises li.is-follow-up { --promise: var(--ent-violet); }
 .ent-hero__promises li.is-reports { --promise: var(--ent-red); }
-.ent-hero__promises li.is-partner { --promise: var(--ent-green); }
 .ent-hero__promise-icon {
   display: inline-grid;
   flex-shrink: 0;
@@ -2801,3 +2800,149 @@
 .ent-contact__step-title { display: block; font-weight: 600; }
 .ent-contact__step-body { display: block; color: rgba(232, 237, 248, 0.7); font-size: 14.5px; }
 .ent-day30__list h4 { color: var(--ent-ink); font-family: var(--ent-display); font-size: 18px; font-weight: 600; letter-spacing: -0.015em; }
+
+/* ---------- The price card (#pilot, 2026-12-11) ---------- */
+
+.ent-price {
+  position: relative;
+  display: grid;
+  gap: 22px 40px;
+  align-items: center;
+  margin: 0 0 36px;
+  padding: 28px;
+  border: 1px solid transparent;
+  border-radius: 22px;
+  background:
+    linear-gradient(var(--ent-card), var(--ent-card)) padding-box,
+    linear-gradient(120deg, var(--ent-blue), var(--ent-violet) 55%, hsl(var(--border)) 100%) border-box;
+  box-shadow: var(--ent-shadow);
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.ent-price::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(420px circle at var(--glow-x, 20%) var(--glow-y, 0%), var(--ent-blue-soft), transparent 70%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.ent-price > * { position: relative; }
+
+.ent-price:hover { transform: translateY(-2px); }
+
+@media (min-width: 900px) {
+  .ent-price {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding: 32px 36px;
+  }
+}
+
+.ent-price__label {
+  color: var(--ent-blue);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ent-price__value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin-top: 6px;
+}
+
+.ent-price__value strong {
+  color: var(--ent-ink);
+  font-family: var(--ent-display);
+  font-size: clamp(36px, 4.4vw, 48px);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+
+.ent-price__value span {
+  color: var(--ent-muted);
+  font-size: 16px;
+}
+
+/* The proposal card shows a line of text, not an amount (no public price, 2026-12-11). */
+.ent-price__value--text strong {
+  font-size: clamp(24px, 2.6vw, 30px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.ent-price__points {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ent-ink);
+  font-size: 15px;
+}
+
+.ent-price__points li { display: flex; align-items: center; gap: 10px; }
+.ent-price__points svg { flex-shrink: 0; width: 18px; height: 18px; color: var(--ent-green); }
+
+.ent-price__ctas { display: flex; flex-wrap: wrap; gap: 12px; }
+
+@media (min-width: 900px) {
+  .ent-price__ctas { flex-direction: column; align-items: stretch; }
+  .ent-price__ctas .ent-btn { justify-content: center; }
+}
+
+.ent-price__note {
+  color: var(--ent-muted);
+  font-size: 13.5px;
+}
+
+@media (min-width: 900px) {
+  .ent-price__note { grid-column: 1 / -1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ent-price { transition: none; }
+  .ent-price:hover { transform: none; }
+}
+
+.ent-hero__textlink svg { width: 15px; height: 15px; }
+
+/* After a Payment Link payment (/enterprise?pilot=paid). */
+.ent-paid {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-top: 96px;
+  padding: 18px 20px;
+  border: 1px solid var(--ent-green);
+  border-radius: 16px;
+  background: var(--ent-green-soft);
+  color: var(--ent-ink);
+}
+
+.ent-paid > svg { flex-shrink: 0; width: 22px; height: 22px; margin-top: 2px; color: var(--ent-green); }
+.ent-paid > div { flex: 1; }
+.ent-paid__title { font-family: var(--ent-display); font-size: 17px; font-weight: 600; }
+.ent-paid__body { margin-top: 4px; color: var(--ent-muted); font-size: 15px; }
+.ent-paid__close { display: inline-flex; padding: 4px; border-radius: 8px; color: var(--ent-muted); }
+.ent-paid__close:hover { color: var(--ent-ink); }
+.ent-paid__close:focus-visible { outline: 2px solid var(--ent-blue); outline-offset: 2px; }
+.ent-paid__close svg { width: 18px; height: 18px; }
+
+/* Four hero facts since the price joined them (2026-12-11): keep them on one row on desktop. */
+@media (min-width: 1024px) {
+  .ent-hero__facts { flex-wrap: nowrap; }
+  .ent-hero__facts li { padding: 0 16px; white-space: nowrap; }
+  .ent-hero__facts strong { font-size: 24px; }
+}
+@media (max-width: 1023px) {
+  .ent-hero__facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 20px; }
+  .ent-hero__facts li, .ent-hero__facts li:first-child { padding: 0 0 0 14px; border-left: 1px solid var(--ent-line); }
+}

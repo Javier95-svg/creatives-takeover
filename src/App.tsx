@@ -97,6 +97,7 @@ const AdminFirstCustomerSprintPage = lazy(() => import("./pages/AdminFirstCustom
 const AdminCohortsPage = lazy(() => import("./pages/AdminCohortsPage"));
 const AdminCohortDetailPage = lazy(() => import("./pages/AdminCohortsPage").then((module) => ({ default: module.AdminCohortDetailPage })));
 const CohortJoinPage = lazy(() => import("./pages/CohortJoinPage"));
+const CohortPilotSummaryPage = lazy(() => import("./pages/CohortPilotSummaryPage"));
 
 const Login = lazy(() => import("./pages/Login"));
 const Auth = lazy(() => import("./pages/Auth"));
@@ -446,6 +447,9 @@ function App() {
                         <Route path="/admin/first-customer-sprint" element={<AdminRoute><AdminFirstCustomerSprintPage /></AdminRoute>} />
                         <Route path="/admin/cohorts" element={<AdminRoute><AdminCohortsPage /></AdminRoute>} />
                         <Route path="/admin/cohorts/:cohortId" element={<AdminRoute><AdminCohortDetailPage /></AdminRoute>} />
+                        {/* End-of-pilot summary for program staff and admins; cohort_dashboard_v1 checks access.
+                            Top level on purpose: the /dashboard shell renders only its own tabs, not nested routes. */}
+                        <Route path="/cohort-summary/:cohortId" element={<CohortPilotSummaryPage />} />
                         <Route path="/marketplace" element={<ToolRouteWithCreditGate><ServiceMarketplaceHub /></ToolRouteWithCreditGate>} />
                         <Route path="/marketplace/join" element={<MarketplaceJoin />} />
                         <Route path="/marketplace/admin/new" element={<AdminRoute><AdminServiceEditor /></AdminRoute>} />

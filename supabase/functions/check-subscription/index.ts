@@ -3,6 +3,7 @@ import Stripe from "https://esm.sh/stripe@14.21.0";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { resolveMonthlyBillingWindow } from "../_shared/billing-period.ts";
 import { normalizePlan as normalizeTier, PLAN_MONTHLY_CREDITS } from "../_shared/plan-enforcement.ts";
+import { isProgramPilotSubscription } from "../_shared/stripe-subscriptions.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -152,7 +153,10 @@ async function syncSubscription(
   const eligibleStatuses = new Set(["active", "trialing", "past_due"]);
   const nowUnix = Math.floor(Date.now() / 1000);
   const activeSubscription = subscriptions.data
+    // A program pilot (/enterprise) is not a founder plan: never let it set or
+    // replace the founder's tier when the two share an email.
     .filter((subscription) =>
+      !isProgramPilotSubscription(subscription) &&
       eligibleStatuses.has(subscription.status) &&
       (subscription.current_period_end ?? 0) >= nowUnix
     )

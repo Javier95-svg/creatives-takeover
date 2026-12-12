@@ -16,6 +16,29 @@ export const normalizeStripeBillingCycle = (value: unknown): StripeBillingCycle 
   return normalized === "year" || normalized === "yearly" ? "yearly" : "monthly";
 };
 
+/**
+ * Program pilots (/enterprise "Start a pilot", a Stripe Payment Link) are
+ * billed in the same Stripe account as founder plans but are not founder
+ * plans: our team sets the cohort up by hand (docs/enterprise/pilot-playbook.md).
+ * The pilot Price carries metadata `kind=program_pilot` (the Payment Link and
+ * its subscription may carry it too). Founder-plan code must skip these, so a
+ * pilot never maps to a tier, never downgrades a founder who shares the email,
+ * and never makes Stripe retry a webhook it can't attach to a user.
+ */
+export const PROGRAM_PILOT_KIND = "program_pilot";
+
+export const isProgramPilotMetadata = (metadata: unknown): boolean => {
+  if (!metadata || typeof metadata !== "object") return false;
+  const kind = (metadata as Record<string, unknown>).kind;
+  return typeof kind === "string" && kind.trim().toLowerCase() === PROGRAM_PILOT_KIND;
+};
+
+export const isProgramPilotSubscription = (subscription: any): boolean => {
+  if (isProgramPilotMetadata(subscription?.metadata)) return true;
+  const items: unknown[] = Array.isArray(subscription?.items?.data) ? subscription.items.data : [];
+  return items.some((item: any) => isProgramPilotMetadata(item?.price?.metadata));
+};
+
 export const getStripeSubscriptionPriceId = (subscription: any): string | null => {
   const priceId = subscription?.items?.data?.[0]?.price?.id;
   return typeof priceId === "string" && priceId.trim().length > 0 ? priceId.trim() : null;

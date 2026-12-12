@@ -144,3 +144,47 @@ test('stripe webhook delegates subscription checkout and deletion to transaction
   assert.match(source, /downgrade_stripe_subscription_to_rookie/);
   assert.match(source, /buildDowngradeStripeSubscriptionToRookieRpcPayload/);
 });
+
+// Program pilots (/enterprise, a Stripe Payment Link) share the Stripe account
+// but are not founder plans. Founder billing must recognise and skip them.
+test('program pilot subscriptions are recognised by Price or subscription metadata', async () => {
+  const { isProgramPilotSubscription, isProgramPilotMetadata } = await import('../supabase/functions/_shared/stripe-subscriptions.ts');
+  const pilotByPrice = {
+    id: 'sub_pilot',
+    items: { data: [{ price: { id: 'price_pilot', metadata: { kind: 'program_pilot' }, recurring: { interval: 'month' } } }] },
+  };
+  const pilotBySubscription = { ...subscription, metadata: { kind: 'Program_Pilot' } };
+  assert.equal(isProgramPilotSubscription(pilotByPrice), true);
+  assert.equal(isProgramPilotSubscription(pilotBySubscription), true);
+  assert.equal(isProgramPilotSubscription(subscription), false);
+  assert.equal(isProgramPilotSubscription(null), false);
+  assert.equal(isProgramPilotMetadata({ kind: 'credit_pack' }), false);
+  assert.equal(isProgramPilotMetadata({ kind: 'program_pilot' }), true);
+});
+
+test('founder billing skips program pilots before resolving a user or a tier', () => {
+  const webhook = readFileSync(new URL('../supabase/functions/stripe-webhook/index.ts', import.meta.url), 'utf8');
+  for (const handler of ['handleSubscriptionChange', 'handleSubscriptionDeleted', 'handleInvoicePaid', 'handleCheckoutCompleted', 'handlePaymentFailure']) {
+    const start = webhook.indexOf(`async function ${handler}(`);
+    assert.ok(start >= 0, `${handler} exists`);
+    const next = webhook.indexOf('\nasync function ', start + 10);
+    const body = webhook.slice(start, next === -1 ? undefined : next);
+    const guard = body.search(/isProgramPilot(Subscription|Metadata)\(/);
+    assert.ok(guard >= 0, `${handler} checks for a program pilot`);
+    const tierLookup = body.indexOf('resolveCanonicalSubscriptionConfig(');
+    if (tierLookup >= 0) assert.ok(guard < tierLookup, `${handler} skips pilots before the tier lookup`);
+  }
+  // One-off pilots (2026-12-11): skipped before the credit-pack path and before a declined card looks for a user.
+  const section = (name: string) => {
+    const start = webhook.indexOf(`async function ${name}(`);
+    const next = webhook.indexOf('\nasync function ', start + 10);
+    return webhook.slice(start, next === -1 ? undefined : next);
+  };
+  const checkout = section('handleCheckoutCompleted');
+  assert.ok(checkout.indexOf('checkoutHasProgramPilotPrice(') >= 0 && checkout.indexOf('checkoutHasProgramPilotPrice(') < checkout.indexOf('handleCreditPackPurchase('));
+  assert.ok(checkout.indexOf('isProgramPilotMetadata(combinedMetadata)') < checkout.indexOf('resolveUserId('));
+  const failure = section('handlePaymentFailure');
+  assert.ok(failure.indexOf('isProgramPilotPaymentIntent(') >= 0 && failure.indexOf('isProgramPilotPaymentIntent(') < failure.indexOf('resolveUserId('));
+  const checkSubscription = readFileSync(new URL('../supabase/functions/check-subscription/index.ts', import.meta.url), 'utf8');
+  assert.match(checkSubscription, /!isProgramPilotSubscription\(subscription\)/);
+});

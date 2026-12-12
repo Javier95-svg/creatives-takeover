@@ -17,7 +17,14 @@ import {
   getStripeSubscriptionPeriodEnd,
   getStripeSubscriptionPeriodStart,
   getStripeSubscriptionPriceId,
+  isProgramPilotMetadata,
+  isProgramPilotSubscription,
 } from "../_shared/stripe-subscriptions.ts";
+
+/** Program pilots are set up by our team, not by this webhook (see isProgramPilotSubscription). */
+const skipProgramPilot = (where: string, details: Record<string, unknown>) => {
+  console.log(`[ProgramPilot] ${where}: program pilot, handled by the team; skipping founder billing`, details);
+};
 import { TOP_UP_PACKS_CENTS, inferTierFromAmountCents } from "../_shared/pricing.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY") || "", {
@@ -356,6 +363,28 @@ const getPaymentLinkMetadata = async (paymentLinkId: string | null | undefined) 
     console.error("[Webhook] Unable to load payment link metadata:", error);
     return {} as Record<string, unknown>;
   }
+};
+
+/**
+ * A one-off program pilot bought through the Payment Link (2026-12-11): tagged
+ * kind=program_pilot on the Payment Link, the session, the PaymentIntent or the
+ * Price. Our team sets these up by hand; founder billing must not touch them.
+ */
+const checkoutHasProgramPilotPrice = async (sessionId: unknown): Promise<boolean> => {
+  if (typeof sessionId !== "string") return false;
+  const lineItems = await stripe.checkout.sessions.listLineItems(sessionId, { limit: 10 });
+  return (lineItems.data ?? []).some((item: any) => isProgramPilotMetadata(item?.price?.metadata));
+};
+
+const isProgramPilotPaymentIntent = async (paymentIntent: any): Promise<boolean> => {
+  if (isProgramPilotMetadata(paymentIntent?.metadata)) return true;
+  if (typeof paymentIntent?.id !== "string") return false;
+  const sessions = await stripe.checkout.sessions.list({ payment_intent: paymentIntent.id, limit: 1 });
+  const session = sessions.data?.[0];
+  if (!session) return false;
+  if (isProgramPilotMetadata(session.metadata)) return true;
+  if (isProgramPilotMetadata(await getPaymentLinkMetadata(typeof session.payment_link === "string" ? session.payment_link : null))) return true;
+  return checkoutHasProgramPilotPrice(session.id);
 };
 
 const getCreditPackByLookup = async (
@@ -868,6 +897,15 @@ async function handleCheckoutCompleted(
     session.metadata as Record<string, unknown> | null | undefined
   );
 
+  // Pilots (one-off since 2026-12-11) go before every founder path, including credit packs.
+  if (
+    isProgramPilotMetadata(combinedMetadata)
+    || (session.mode === "payment" && await checkoutHasProgramPilotPrice(session.id))
+  ) {
+    skipProgramPilot("checkout", { sessionId: session.id, paymentLinkId, customerId });
+    return;
+  }
+
   const customerEmailFromSession =
     typeof session.customer_details?.email === "string"
       ? session.customer_details.email
@@ -902,6 +940,14 @@ async function handleCheckoutCompleted(
 
   if (session.mode !== "subscription") {
     throw new Error(`UNSUPPORTED_CHECKOUT_MODE: ${String(session.mode)}`);
+  }
+
+  if (
+    typeof session.subscription === "string"
+    && isProgramPilotSubscription(await stripe.subscriptions.retrieve(session.subscription))
+  ) {
+    skipProgramPilot("checkout", { sessionId: session.id, paymentLinkId, customerId });
+    return;
   }
 
   if (!resolvedUserId || !customerEmail || typeof session.subscription !== "string") {
@@ -1266,6 +1312,11 @@ async function handleSubscriptionChange(
 ) {
   console.log("[Subscription] Processing subscription change");
 
+  if (isProgramPilotSubscription(subscription)) {
+    skipProgramPilot("subscription change", { subscriptionId: subscription.id });
+    return;
+  }
+
   const customerId = typeof subscription.customer === "string" ? subscription.customer : null;
   const customerContext = await getStripeCustomerContext(customerId);
   const customerEmail = customerContext.email;
@@ -1347,6 +1398,12 @@ async function handleSubscriptionDeleted(
 ) {
   console.log("[Subscription] Processing subscription deletion");
 
+  // Never downgrade a founder because a program's pilot ended.
+  if (isProgramPilotSubscription(subscription)) {
+    skipProgramPilot("subscription deletion", { subscriptionId: subscription.id });
+    return;
+  }
+
   const customerId = typeof subscription.customer === "string" ? subscription.customer : null;
   const customerContext = await getStripeCustomerContext(customerId);
   const customerEmail = customerContext.email;
@@ -1426,6 +1483,10 @@ async function handleInvoicePaid(
   }
 
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+  if (isProgramPilotSubscription(subscription)) {
+    skipProgramPilot("invoice paid", { subscriptionId, invoiceId: invoice.id });
+    return;
+  }
   const customerId = typeof subscription.customer === "string"
     ? subscription.customer
     : (typeof invoice.customer === "string" ? invoice.customer : null);
@@ -1558,6 +1619,15 @@ async function handlePaymentFailure(
   const paymentIntentId = isInvoice
     ? (typeof object.payment_intent === "string" ? object.payment_intent : null)
     : (typeof object.id === "string" ? object.id : null);
+  if (subscriptionId && isProgramPilotSubscription(await stripe.subscriptions.retrieve(subscriptionId))) {
+    skipProgramPilot("payment failed", { subscriptionId });
+    return;
+  }
+  // A declined card on the one-off pilot: the buyer usually has no account to attach it to.
+  if (!isInvoice && await isProgramPilotPaymentIntent(object)) {
+    skipProgramPilot("payment failed", { paymentIntentId });
+    return;
+  }
   const customerId = typeof object.customer === "string" ? object.customer : null;
   const customerContext = await getStripeCustomerContext(customerId);
   const metadata = (object.metadata ?? {}) as Record<string, unknown>;

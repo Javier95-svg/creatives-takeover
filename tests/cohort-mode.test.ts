@@ -6,12 +6,15 @@ import {
   attentionReasons,
   cohortCsv,
   cohortKpis,
+  cohortPilotSummary,
   cohortTotalWeeks,
   cohortWeek,
   generateInviteCode,
+  daysWithoutStageProgress,
   linesToList,
   memberStage,
   memberStageAtJoin,
+  memberStatus,
   type CohortDashboardData,
   type CohortMemberProgress,
 } from '../src/lib/cohorts.ts';
@@ -100,7 +103,54 @@ test('the summary and the CSV come from the same numbers', () => {
   assert.equal(csv.length, 3);
   assert.match(csv[0], /^Founder,Email,Joined,Stage at join,Stage,/);
   assert.match(csv[0], /Experiments run/);
+  assert.match(csv[0], /,Status,Needs attention,/);
+  assert.match(csv[1], /,On track,|,Needs attention,|,Inactive,/);
+  assert.equal(typeof kpis.inactive, 'number');
   assert.match(csv[2], /^"Luis, Jr",/); // commas are quoted
+});
+
+// Status badges (brief 2026-12-11, 5.4): thresholds in src/config/cohortStatus.ts.
+test('each founder gets one status: on track, needs attention or inactive', () => {
+  const active = { lastActivityAt: '2026-10-14T10:00:00Z', outcomes: identityDone };
+  assert.equal(memberStatus(member(active), 1, NOW).key, 'on_track');
+  // Quiet for 7 days: needs attention; 14 days: inactive.
+  assert.equal(memberStatus(member({ ...active, lastActivityAt: '2026-10-08T10:00:00Z' }), 1, NOW).key, 'needs_attention');
+  assert.equal(memberStatus(member({ ...active, lastActivityAt: '2026-10-01T10:00:00Z' }), 1, NOW).key, 'inactive');
+  // Never active: counted from joining.
+  assert.equal(memberStatus(member({ lastActivityAt: null, joinedAt: '2026-10-10T10:00:00Z' }), 1, NOW).key, 'needs_attention');
+  assert.equal(memberStatus(member({ lastActivityAt: null, joinedAt: '2026-09-20T10:00:00Z' }), 3, NOW).key, 'inactive');
+  // Nothing to flag before the cohort starts.
+  assert.equal(memberStatus(member({ lastActivityAt: null }), 0, NOW).key, 'on_track');
+  // Custom thresholds apply.
+  assert.equal(memberStatus(member({ ...active, lastActivityAt: '2026-10-08T10:00:00Z' }), 1, NOW, { quietDays: 7, inactiveDays: 5, noStageProgressDays: 21 }).key, 'inactive');
+});
+
+test('three weeks without a new stage needs attention', () => {
+  const later = new Date('2026-10-26T12:00:00Z');
+  // Joined 1 Oct, last stage 3 Oct: 23 days by 26 Oct.
+  const stalled = member({ lastActivityAt: '2026-10-25T10:00:00Z', outcomes: identityDone });
+  assert.equal(daysWithoutStageProgress(stalled, later), 23);
+  assert.ok(attentionReasons(stalled, 1, later).some((reason) => reason.key === 'stalled'));
+  // Counted from joining when the founder completed stages before joining.
+  assert.equal(daysWithoutStageProgress(member({ joinedAt: '2026-10-20T10:00:00Z', outcomes: identityDone }), later), 6);
+});
+
+test('the pilot summary compares stages at join with now, from the dashboard data', () => {
+  const launch = ['icp_builder', 'demo_studio', 'pmf_lab', 'mvp_builder'].map((tool) => ({ tool, status: 'ready', completed_at: '2026-10-05T00:00:00Z' }));
+  const summary = cohortPilotSummary([
+    member({ name: 'Ana', outcomes: identityDone, interviews: { total: 4, verified: 1 }, experimentsRun: 1 }),
+    member({ name: 'Luis', outcomes: [...launch, { tool: 'gtm_strategist', status: 'draft' }] }),
+    member({ name: 'Eva', outcomes: [{ tool: 'icp_builder', status: 'ready', completed_at: '2026-09-01T00:00:00Z' }] }),
+  ]);
+  assert.equal(summary.founders, 3);
+  // Eva's only result predates joining, so she isn't activated.
+  assert.equal(summary.activated, 2);
+  assert.deepEqual(summary.stagesAtJoin, [2, 1, 0, 0, 0, 0]);
+  assert.deepEqual(summary.stagesNow, [0, 2, 0, 0, 1, 0]);
+  assert.equal(summary.movedUp, 2);
+  assert.deepEqual(summary.reachedMarket, ['Luis']);
+  assert.deepEqual(summary.interviews, { verified: 1, total: 4 });
+  assert.equal(cohortPilotSummary([]).activationRate, 0);
 });
 
 test('invite codes match the format the database accepts', () => {

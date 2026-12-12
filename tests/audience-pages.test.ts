@@ -57,8 +57,16 @@ test('copy never promises investment or calls the platform an accelerator to fou
 });
 
 test('cohort prices stay off the public pages', () => {
-  // "$0 cost to founders" (2026-12-07) is allowed: founders never pay. Any other amount is a price.
-  for (const page of pages) assert.doesNotMatch(page.copy, /\$\s?(?!0\b)\d/, page.path);
+  // Javier, 2026-12-11: no program price is published. Programs differ, so each
+  // pilot is a proposal scoped after a call. "$0 cost to founders" (2026-12-07)
+  // is allowed: founders never pay. Any other amount is a price.
+  for (const page of pages) assert.doesNotMatch(page.copy, /\$\s?(?!0\b)\d|USD\s?\d|\d\s?USD|€\s?\d|£\s?\d/, page.path);
+  const sources = ['src/data/enterprisePage.ts', 'src/config/pilotOffer.ts', 'src/pages/Enterprise.tsx', 'src/data/pricingPage.ts', 'src/lib/publicPlatformFacts.ts', 'public/llms.txt'];
+  for (const file of sources) assert.doesNotMatch(readFileSync(file, 'utf8'), /USD\s?\d|\b(750|1,?200)\b(?!\s*(px|ms))/, file);
+  // The proposal card says what we fit to each program and leads to a call.
+  assert.equal(enterprise.ENTERPRISE_SCOPE.callCta, 'Book a pilot call');
+  assert.match(enterprise.ENTERPRISE_SCOPE.note, /written proposal with the scope and price/);
+  assert.match(enterprise.ENTERPRISE_FAQS[0].answer, /written proposal/);
 });
 
 test('the enterprise page lands the pilot offer in the hero', () => {
@@ -71,7 +79,7 @@ test('the enterprise page lands the pilot offer in the hero', () => {
   const heroStart = enterprisePage.indexOf('className="ent-hero"');
   const hero = enterprisePage.slice(heroStart, enterprisePage.indexOf('</section>', heroStart));
   // The promises show as a list (2026-11-19; the partner perks joined 2026-12-02); lede is the same text as one sentence, for SEO.
-  assert.deepEqual(enterprise.ENTERPRISE_HERO.promises.map((p) => p.text), ['Interviews and experiments tracked per startup', 'Weekly follow-up and summary from our team', 'A written report with a next step per startup', 'Your cohorts and webinars promoted on the platform']);
+  assert.deepEqual(enterprise.ENTERPRISE_HERO.promises.map((p) => p.text), ['Interviews and experiments tracked per startup', 'Weekly follow-up and summary from our team', 'A written report with a next step per startup']);
   for (const piece of ['ENTERPRISE_HERO.titleLead', 'ENTERPRISE_HERO.promises', 'ENTERPRISE_HERO.facts', 'ENTERPRISE_HERO.primaryCta', 'ENTERPRISE_HERO.trust', 'HERO_DASHBOARD']) {
     assert.ok(hero.includes(piece), `hero is missing ${piece}`);
   }
@@ -82,12 +90,17 @@ test('the pilot promises a process and evidence, and shows proof without inventi
   assert.match(enterprise.ENTERPRISE_PILOT.honesty, /not a promise of customers or funding/);
   assert.match(enterprisePage, /ENTERPRISE_PILOT\.honesty/);
   // Partner perks (2026-12-02) as the flow (design A, 2026-12-03): three steps from event to
-  // founders, then what stays on; shown with fictional examples, never an applicant promise.
+  // founders; shown with fictional examples, never an applicant promise. Since 2026-12-11 the
+  // events are the only bonus: no Partner profile or Marketplace card on the page.
   assert.match(enterprisePage, /<PartnerPerks id=\{PERKS_ID\} \/>/);
   assert.deepEqual(enterprise.ENTERPRISE_PERKS.steps.map((step) => step.key), ['share', 'post', 'notify']);
-  assert.deepEqual(enterprise.ENTERPRISE_PERKS.items.map((item) => item.key), ['listing', 'marketplace']);
+  assert.equal('items' in enterprise.ENTERPRISE_PERKS, false);
+  assert.doesNotMatch(JSON.stringify(enterprise), /Partner profile|Marketplace|Accelerator Hunt/);
+  // Not an hours estimate (offer feedback, 2026-12-11).
+  assert.doesNotMatch(JSON.stringify(enterprise), /hours a week/);
+  assert.ok(enterprise.ENTERPRISE_DEAL.need.items.some((item) => item.title === 'The work your program already asks for'));
   // Real product screens on sample data, light and dark, never drawn mock-ups (Javier, 2026-12-03).
-  for (const asset of ['partner-post', 'partner-notification', 'partner-hunt', 'partner-marketplace']) {
+  for (const asset of ['partner-post', 'partner-notification']) {
     assert.match(partnerPerks, new RegExp(`@/assets/enterprise/${asset}\.webp`));
     assert.match(partnerPerks, new RegExp(`@/assets/enterprise/${asset}-light\.webp`));
   }
@@ -98,8 +111,18 @@ test('the pilot promises a process and evidence, and shows proof without inventi
   assert.match(partnerPerks, /ENTERPRISE_PERKS\.honesty/);
   assert.doesNotMatch(JSON.stringify(enterprise.ENTERPRISE_PERKS), /\d+\s*(founders|applicants|members|users)|ranks? (higher|first)|priority/i);
   assert.doesNotMatch(JSON.stringify(enterprise), /guaranteed (results|customers|funding|investment|applicants|outcomes)|get funded|achieve product-market fit|first (three|3) programs|free.pilot|ISO 27001/i);
-  assert.match(enterprise.ENTERPRISE_FAQS[0].answer, /proposal/);
   assert.equal(enterprise.ENTERPRISE_HERO.secondaryCta.href, '#report');
+  // The proposal card (no price, no buy button, 2026-12-11) and the funnel step it records.
+  assert.match(enterprisePage, /id=\{PILOT_ID\}/);
+  assert.match(enterprisePage, /ENTERPRISE_SCOPE\.points/);
+  assert.match(enterprisePage, /enterprise_pilot_viewed/);
+  assert.doesNotMatch(enterprisePage, /PILOT_PAYMENT_URL|pilot_checkout_clicked/);
+  // Founders keep their accounts (2026-12-11), and a named person runs onboarding.
+  assert.ok(enterprise.ENTERPRISE_HERO.trust.some((item) => item.key === 'keep'));
+  assert.ok(enterprise.ENTERPRISE_DAY30.items.some((item) => item.key === 'data'));
+  assert.match(JSON.stringify(enterprise.ENTERPRISE_DEAL.get), /Javier Alonso runs your onboarding/);
+  // Competitors' shutdowns are never named on the page.
+  assert.doesNotMatch(JSON.stringify(enterprise), /Anything|Rocket\.new|Bolt/);
   assert.match(enterprisePage, /id={REPORT_ID}/);
   assert.ok(enterprisePage.indexOf('<OutcomeCards') < enterprisePage.indexOf('<SampleReport'));
   assert.match(visuals, /Real product · Sample data/);

@@ -1,20 +1,20 @@
 /** Partnership copy. Examples are not customer results. SEO mirrors scripts/seo-route-config.mjs. */
+
 export const ENTERPRISE_PATH = '/enterprise';
 export const ENTERPRISE_SEO = {
   title: 'Enterprise: Accelerator Cohort Tracking | Creatives Takeover',
-  description: 'Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, plus a Partner profile founders can find.',
+  description: 'Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, starting with a 30-day pilot.',
   keywords: 'accelerator programs, incubators, university entrepreneurship, donor-funded programs, funder reporting, cohort reporting, founder validation',
 };
 /**
  * The hero's promises, shown as a list. Kept short on purpose: Javier
- * preferred these to longer "gains" wording (2026-11-20). The fourth is the
- * partner perks (2026-12-02); the dashboard stays the main service.
+ * preferred these to longer "gains" wording (2026-11-20). A fourth, the
+ * partner perks line was removed at Javier's request (2026-12-11).
  */
 const HERO_PROMISES = [
   { key: 'dashboard', text: 'Interviews and experiments tracked per startup' },
   { key: 'follow-up', text: 'Weekly follow-up and summary from our team' },
   { key: 'reports', text: 'A written report with a next step per startup' },
-  { key: 'partner', text: 'Your cohorts and webinars promoted on the platform' },
 ] as const;
 
 export const ENTERPRISE_HERO = {
@@ -38,6 +38,8 @@ export const ENTERPRISE_HERO = {
     // platform-verified from founder-reported, and an Export CSV of each week (checked 2026-11-19).
     { key: 'verified', label: 'Verified activity, not just self-reports' },
     { key: 'export', label: 'CSV export for funder reporting' },
+    // Founders return to their own plan, keeping the account, work and free plan (pilot-playbook.md section 5).
+    { key: 'keep', label: 'Founders keep their accounts after the program' },
   ],
 };
 export const ENTERPRISE_OUTCOMES = {
@@ -70,8 +72,11 @@ export const ENTERPRISE_REPORT = {
  * platform_update notifications are sent by our team
  * (docs/enterprise/pilot-playbook.md); Pulse suggests active accelerators by fit
  * (supabase/functions/_shared/pulse-resources.ts) and labels partners without
- * ranking them higher; Marketplace profiles link to the program's account for
- * messages (AdminServiceEditor).
+ * ranking them higher.
+ *
+ * The one bonus on the page (Javier, 2026-12-11, after the offer feedback): the
+ * Partner profile and Marketplace profile still exist in the product but are no
+ * longer sold here, so the offer reads as one promise plus one bonus.
  */
 export const ENTERPRISE_PERKS = {
   eyebrow: 'Included with the partnership',
@@ -87,11 +92,6 @@ export const ENTERPRISE_PERKS = {
     { key: 'cohort', label: 'A new cohort' },
     { key: 'webinar', label: 'A webinar' },
     { key: 'news', label: 'News to share' },
-  ],
-  alwaysLabel: 'Also yours while the partnership continues',
-  items: [
-    { key: 'listing', title: 'A Partner profile', body: 'Your profile in Accelerator Hunt carries a Partner label and your application dates. When founders ask Pulse for programs in your sector, stage or region, it can suggest yours.' },
-    { key: 'marketplace', title: 'A place in the Marketplace', body: 'Your program gets its own profile under Programs, and founders can message your team from it.' },
   ],
   honesty: 'Visibility on the platform guaranteed as long as the partnership continues.',
 };
@@ -115,42 +115,71 @@ export const ENTERPRISE_DAY30 = {
     { key: 'summaries', title: 'Four weekly summaries', body: 'Who needed support each week, and why.' },
     { key: 'report', title: 'A day-30 report', body: 'With a recommended next step for every startup.' },
     { key: 'decision', title: 'A clear basis to decide', body: 'Whether to continue with your full cohort, and on what scope.' },
+    // Export CSV is on the program dashboard; founders keep account, work and free plan after the end date.
+    { key: 'data', title: 'Your data, any time', body: 'Export the cohort CSV whenever you like. Founders keep their accounts and their work after the program.' },
   ],
 };
 export const ENTERPRISE_DEAL = {
   eyebrow: 'The pilot',
   title: 'A 30-day pilot, shaped around your goals.',
+  // No public price (Javier, 2026-12-11): programs differ, so each pilot is a proposal.
   copy: 'Every program has its own goals and answers to its own funders. Before day 1, we agree what your pilot needs to show, then set the dates, the weekly check-in day and the report format around it. The proposal and price follow that scope.',
   get: { title: 'We provide', items: [
     { key: 'dashboard', title: 'Dashboard and founder access', body: 'Track cohort activity and export progress data.' },
     { key: 'summary', title: 'Weekly follow-up', body: 'We follow up with founders and send you a summary every week.' },
     { key: 'report', title: 'Cohort report', body: 'Written by our team at day 30, in a format agreed at kickoff.' },
-    { key: 'kickoff', title: 'Kickoff and onboarding', body: 'Our team introduces the workflow to your founders.' },
-    { key: 'perks', title: 'Partner perks', body: 'A post and a notification for every event, a Partner profile and a Marketplace profile.' },
+    // A named person (brief 2026-12-11). Public name is Javier Alonso.
+    { key: 'kickoff', title: 'Javier Alonso runs your onboarding, a midpoint check-in and the exit review', body: 'Our founder introduces the workflow to your founders and reviews the pilot with you.' },
+    { key: 'perks', title: 'Your events on our platform', body: 'A post in Rooms and a notification to founders each time you open a cohort, host a webinar or share news.' },
   ] },
   need: { title: 'You bring', items: [
     { title: '5 to 10 startups', body: 'Selected by you for the same 30-day period.' },
     { title: 'One program contact', body: 'To coordinate introductions and review summaries.' },
     { title: 'A kickoff session', body: 'Bring your founders together for onboarding.' },
-    { title: 'About 3 hours a week per founder', body: 'For customer conversations, validation work and a short update.' },
+    // Not an hours estimate (offer feedback, 2026-12-11): the work programs already ask for.
+    { title: 'The work your program already asks for', body: 'Customer conversations and a short weekly update, recorded in one place.' },
   ] },
 };
 export const ENTERPRISE_FAQS = [
-  { question: 'How much does it cost?', answer: 'Pricing depends on cohort size and reporting needs, with founder access included. After the call we send a written proposal. Founders don’t pay to take part.' },
+  { question: 'How much does it cost?', answer: 'It depends on what your program needs: cohort size, program length and the reporting your funders ask for. Founder access is included, there is no seat counting, and founders don’t pay to take part. After the call we send a written proposal with the scope and price.' },
   { question: 'What if our founders don’t engage?', answer: 'The dashboard flags any startup that goes quiet, misses a weekly check-in, reports a blocker or asks for help. Our team follows up with those founders, and the weekly summary tells you who needs your attention.' },
   { question: 'How much of our team’s time does it take?', answer: 'One contact, a kickoff and a weekly review. We handle onboarding, follow-up and reporting, so you read one summary a week instead of chasing each founder yourself.' },
   { question: 'What do we see, and what stays private?', answer: 'You see each startup’s stage, interviews, experiments, weekly check-ins and whether it needs attention. Founders’ files, ideas, messages and the companies they research are never shown. Each founder agrees to share progress before joining and can leave at any time.' },
   { question: 'Who owns the data, and where is it kept?', answer: 'Each founder owns their account and their work. They agree to share progress with your program, and leaving the cohort stops sharing at once. During the pilot you can export the dashboard as a CSV whenever you like, and the report and every export are yours to keep. The platform’s database is hosted in London, UK, and data is encrypted in transit.' },
   { question: 'Can the report follow our funder’s or donor’s template?', answer: 'Yes, for what the platform records. The weekly CSV has one row per startup: stage at join and now, interviews and evidence (verified / total), assumptions tested, experiments, check-ins and attention flags. Share your template before kickoff and we confirm which sections we can fill.' },
   { question: 'Does it replace our program software, curriculum or mentors?', answer: 'No. Keep the tools you use for applications, judging, mentor scheduling and courses, and your own curriculum and mentors. We add what those tools don’t show: whether each startup is talking to customers and testing its idea, and who needs support this week.' },
-  { question: 'Does the partnership help us reach founders?', answer: 'It puts your program in front of founders already working on the platform: a post in Rooms and a notification each time you open applications, host a webinar or have news to promote, a Partner profile in Accelerator Hunt that Pulse can suggest, and a profile in the Marketplace. We don’t promise a number of applicants.' },
-  { question: 'What happens after the pilot?', answer: 'Founders keep their work and free-plan access. You keep the day-30 report and every CSV you exported. The partner perks run for as long as you are a client, and continued program support is scoped separately.' },
+  { question: 'Does the partnership help us reach founders?', answer: 'It puts your program in front of founders already working on the platform: a post in Rooms and a notification each time you open applications, host a webinar or have news to promote, for as long as you are a client. We don’t promise a number of applicants.' },
+  { question: 'What happens after the pilot?', answer: 'You decide whether to continue, and we scope continued support with you. Founders keep their work and free-plan access. You keep the day-30 report and every CSV you exported. Your events stay on the platform for as long as you are a client.' },
 ];
+/**
+ * The proposal card (#pilot), between the pilot copy and "By day 30 you have".
+ * No price (Javier, 2026-12-11): accelerators, incubators and universities need
+ * different things, so the card says what we fit to each program and leads to
+ * the call. The written proposal carries the price.
+ */
+export const ENTERPRISE_SCOPE = {
+  label: 'Your pilot proposal',
+  title: 'Scoped to your program',
+  points: [
+    { key: 'cohort', text: 'Cohort size, dates and weekly check-in day' },
+    { key: 'report', text: 'The report your funders, board or university ask for' },
+    { key: 'founders', text: 'Founder access included, founders never pay' },
+  ],
+  callCta: 'Book a pilot call',
+  note: 'After the call we send a written proposal with the scope and price.',
+};
+
+/** Shown on /enterprise?pilot=paid, where the Payment Link sends buyers back. */
+export const ENTERPRISE_PAID = {
+  title: 'Thank you. Your pilot is booked.',
+  body: 'Javier Alonso will email you within one working day to agree the dates and send your founder and staff links.',
+};
+
 export const ENTERPRISE_CONTACT = {
   eyebrow: 'Explore a partnership',
   title: 'Share your experience',
   copy: '30 minutes to explore the fit.',
-  // A quiet link to the qualifying Typeform; the form beside it is the main action.
+  // A quiet link to the optional qualifying Typeform; the form beside it is the main action.
   quizPrompt: 'Ready?',
   quizLink: 'Answer 8 quick questions',
   // What happens after "Send details": the form opens Javier's Cal page as soon as it sends.

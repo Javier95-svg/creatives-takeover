@@ -1,5 +1,6 @@
-import { useEffect, useRef, type CSSProperties, type RefObject } from "react";
-import { CAL_BOOKING_URL, PILOT_CALL_URL } from "@/config/pilotCall";
+import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { CAL_BOOKING_URL, PILOT_CALL_URL, PILOT_QUIZ_URL } from "@/config/pilotCall";
+import { PILOT_PAID_PARAM, PILOT_PAID_VALUE } from "@/config/pilotOffer";
 import { useLocation } from "react-router-dom";
 import {
   ArrowDown,
@@ -15,6 +16,8 @@ import {
   Mail,
   Rocket,
   ShieldCheck,
+  UserCheck,
+  X,
 } from "lucide-react";
 
 import SEO, { createBreadcrumbSchema, createFAQSchema, createWebPageSchema } from "@/components/SEO";
@@ -43,8 +46,10 @@ import {
   ENTERPRISE_FAQS,
   ENTERPRISE_OUTCOMES,
   ENTERPRISE_HERO,
+  ENTERPRISE_PAID,
   ENTERPRISE_PATH,
   ENTERPRISE_PILOT,
+  ENTERPRISE_SCOPE,
   ENTERPRISE_REPORT,
   ENTERPRISE_SEO,
 } from "@/data/enterprisePage";
@@ -55,6 +60,7 @@ const CONTACT_ID = "talk";
 const HOW_ID = "how";
 const REPORT_ID = "report";
 const PERKS_ID = "perks";
+const PILOT_ID = "pilot";
 
 // Real dashboard with two points of interest.
 const HERO_DASHBOARD = (
@@ -74,11 +80,11 @@ const HERO_DASHBOARD = (
 );
 
 // Icons for the hero's trust line and for what the program gets.
-const TRUST_ICONS: Record<string, LucideIcon> = { verified: ShieldCheck, export: Download };
-const PROMISE_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, "follow-up": CalendarCheck, reports: FileText, partner: Handshake };
+const TRUST_ICONS: Record<string, LucideIcon> = { verified: ShieldCheck, export: Download, keep: UserCheck };
+const PROMISE_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, "follow-up": CalendarCheck, reports: FileText };
 const GET_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, summary: CalendarCheck, report: FileText, kickoff: Rocket, perks: Handshake };
 const REPORT_ICONS: Record<string, LucideIcon> = { cohort: LayoutDashboard, next: ArrowRight, confirmed: ShieldCheck };
-const DAY30_ICONS: Record<string, LucideIcon> = { status: LayoutDashboard, summaries: CalendarCheck, report: FileText, decision: ArrowRight };
+const DAY30_ICONS: Record<string, LucideIcon> = { status: LayoutDashboard, summaries: CalendarCheck, report: FileText, decision: ArrowRight, data: Download };
 
 /** Delay for an element's scroll reveal, used to stagger lists and pairs. */
 const revealDelay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
@@ -146,6 +152,35 @@ const useVisualMotion = (root: RefObject<HTMLElement | null>) => {
   }, [root]);
 };
 
+/**
+ * Record once per session that a visitor reached the pilot proposal card, so
+ * the funnel reads sessions → pilot seen → "Book a pilot call" (2026-12-11).
+ */
+const usePilotSeen = (target: RefObject<HTMLElement | null>) => {
+  useEffect(() => {
+    const element = target.current;
+    if (!element || typeof IntersectionObserver === "undefined") return;
+    const key = "ct_enterprise_pilot_viewed";
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+    } catch {
+      // Storage blocked: fall through and record at most once per page view.
+    }
+    const observer = new IntersectionObserver((entries) => {
+      if (!entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      try {
+        window.sessionStorage.setItem(key, "1");
+      } catch {
+        // Ignore: the event still fires once for this page view.
+      }
+      captureEvent("enterprise_pilot_viewed");
+    }, { threshold: 0.4 });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [target]);
+};
+
 const SectionHead = ({
   eyebrow,
   title,
@@ -182,8 +217,26 @@ const SectionHead = ({
 const Enterprise = () => {
   const location = useLocation();
   const pageRef = useRef<HTMLDivElement>(null);
+  const pilotRef = useRef<HTMLDivElement>(null);
   useScrollReveal(pageRef);
   useVisualMotion(pageRef);
+  usePilotSeen(pilotRef);
+  // A pilot Payment Link, sent after the proposal, brings buyers back to /enterprise?pilot=paid.
+  const paidReturn = new URLSearchParams(location.search).get(PILOT_PAID_PARAM) === PILOT_PAID_VALUE;
+  const [paidBannerOpen, setPaidBannerOpen] = useState(paidReturn);
+
+  // An analytics hint only, once per session; Stripe is the source of truth for payments.
+  useEffect(() => {
+    if (!paidReturn) return;
+    const key = "ct_pilot_checkout_completed";
+    try {
+      if (window.sessionStorage.getItem(key)) return;
+      window.sessionStorage.setItem(key, "1");
+    } catch {
+      // Storage blocked: record it for this page view.
+    }
+    captureEvent("pilot_checkout_completed", { source: "payment_link_return" });
+  }, [paidReturn]);
   usePageAnalytics(ENTERPRISE_PATH, "Enterprise - Creatives Takeover");
 
   // Links like /enterprise#talk (pricing band, tour panel) land on the form.
@@ -224,6 +277,20 @@ const Enterprise = () => {
         <div className="relative z-10">
           <Navigation />
           <main>
+            {paidBannerOpen ? (
+              <div className="ent-container">
+                <div className="ent-paid" role="status">
+                  <CalendarCheck aria-hidden="true" />
+                  <div>
+                    <p className="ent-paid__title">{ENTERPRISE_PAID.title}</p>
+                    <p className="ent-paid__body">{ENTERPRISE_PAID.body}</p>
+                  </div>
+                  <button type="button" className="ent-paid__close" onClick={() => setPaidBannerOpen(false)} aria-label="Dismiss">
+                    <X aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            ) : null}
             {/* Hero: the pilot offer, its terms at a glance and three trust facts,
                 beside the real program dashboard (version B). */}
             <section className="ent-hero" aria-labelledby="ent-title">
@@ -261,7 +328,7 @@ const Enterprise = () => {
                   </ul>
 
                   <div className="ent-hero__ctas">
-                    {/* The qualifying Typeform, which redirects to Javier's Cal page; new tab (src/config/pilotCall.ts). */}
+                    {/* Straight to Javier's Cal page; new tab (src/config/pilotCall.ts). */}
                     <a href={PILOT_CALL_URL} target="_blank" rel="noopener noreferrer" className="ent-btn ent-btn--primary" onClick={() => track(ENTERPRISE_HERO.primaryCta, "hero")}>
                       {ENTERPRISE_HERO.primaryCta}
                       <ArrowRight aria-hidden="true" />
@@ -373,10 +440,39 @@ const Enterprise = () => {
               </div>
             </section>
 
-            {/* What the program gets and what it provides, then where founders go after day 30. */}
-            <section className="ent-section">
+            {/* The proposal card (no public price, 2026-12-11), what the program holds at day 30, then what each side provides. */}
+            <section id={PILOT_ID} className="ent-section scroll-mt-24">
               <div className="ent-container">
                 <SectionHead eyebrow={ENTERPRISE_DEAL.eyebrow} title={ENTERPRISE_DEAL.title} copy={ENTERPRISE_DEAL.copy} wide />
+                <div ref={pilotRef} className="ent-price" data-reveal="up" data-glow-follow>
+                  <div className="ent-price__amount">
+                    <p className="ent-price__label">{ENTERPRISE_SCOPE.label}</p>
+                    <p className="ent-price__value ent-price__value--text">
+                      <strong>{ENTERPRISE_SCOPE.title}</strong>
+                    </p>
+                  </div>
+                  <ul className="ent-price__points">
+                    {ENTERPRISE_SCOPE.points.map((point) => (
+                      <li key={point.key}>
+                        <Check aria-hidden="true" />
+                        {point.text}
+                      </li>
+                    ))}
+                  </ul>
+                  <div className="ent-price__ctas">
+                    <a
+                      href={PILOT_CALL_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="ent-btn ent-btn--primary"
+                      onClick={() => track(ENTERPRISE_SCOPE.callCta, "pilot")}
+                    >
+                      {ENTERPRISE_SCOPE.callCta}
+                      <ArrowRight aria-hidden="true" />
+                    </a>
+                  </div>
+                  <p className="ent-price__note">{ENTERPRISE_SCOPE.note}</p>
+                </div>
                 {/* What the program holds at the end, before what each side provides. */}
                 <div className="ent-day30" data-reveal="up">
                   <h3 className="ent-conditions__title">{ENTERPRISE_DAY30.title}</h3>
@@ -456,7 +552,7 @@ const Enterprise = () => {
                     {/* The Typeform as a quiet alternative: the form beside it is the main action here. */}
                     <p className="ent-contact__alt">
                       {ENTERPRISE_CONTACT.quizPrompt}{" "}
-                      <a href={PILOT_CALL_URL} target="_blank" rel="noopener noreferrer" onClick={() => track(ENTERPRISE_CONTACT.quizLink, "contact")}>
+                      <a href={PILOT_QUIZ_URL} target="_blank" rel="noopener noreferrer" onClick={() => track(ENTERPRISE_CONTACT.quizLink, "contact")}>
                         {ENTERPRISE_CONTACT.quizLink}
                         <ArrowRight aria-hidden="true" />
                       </a>
@@ -502,8 +598,8 @@ const Enterprise = () => {
                     <InstitutionContactForm
                       audience="enterprise"
                       defaultOrgType="accelerator"
-                      // Not "Book a pilot call": that label only ever links straight to the
-                      // qualifying Typeform (src/config/pilotCall.ts).
+                      // Not "Book a pilot call": that label only ever links straight to
+                      // Javier's calendar (src/config/pilotCall.ts).
                       submitLabel="Send details"
                       variant="plain"
                       // Every field first; the answers are emailed to Javier
@@ -523,7 +619,7 @@ const Enterprise = () => {
                   <h2 className="ent-h2">What program managers ask us</h2>
                   <p className="ent-head__copy">
                     Something else on your mind?{" "}
-                    <a href="mailto:javier@creatives-takeover.com?subject=Programs%20and%20partnerships">Email us</a>.
+                    <a href="mailto:javier@creatives-takeover.com?subject=Programs%20and%20partnerships" onClick={() => track("email", "faq")}>Email us</a>.
                   </p>
                 </div>
                 <Accordion type="single" collapsible className="ent-faq__list">
