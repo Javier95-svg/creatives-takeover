@@ -1,0 +1,153 @@
+/*
+ * Margin wallpapers (MarginWallpaper.tsx): sketches in the side margins outside
+ * the 72rem content column, plus one faint texture per page. The column is the
+ * width Marketplace, Newspaper and Podcast all use, so no stroke ever reaches
+ * text. The layer is fixed under the page content and never takes a click.
+ */
+.mwp {
+  --mwp-stroke: hsl(var(--foreground) / 0.24);
+  --mwp-accent: hsl(var(--primary) / 0.5);
+  --mwp-text: hsl(var(--foreground) / 0.3);
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.mwp-texture {
+  position: absolute;
+  inset: 0;
+  /* Full strength out in the margins, gone before the 72rem column begins. */
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 44rem), transparent calc(50% - 37rem), transparent calc(50% + 37rem), #000 calc(50% + 44rem), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 44rem), transparent calc(50% - 37rem), transparent calc(50% + 37rem), #000 calc(50% + 44rem), #000 100%);
+}
+
+.mwp-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: none;
+  /* The margin outside the 72rem column, less a gap so no stroke reaches it. */
+  width: calc((100vw - 72rem) / 2 - 1.25rem);
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 7.5rem 0 2rem;
+}
+.mwp-col--left { left: 0; }
+.mwp-col--right { right: 0; }
+
+@media (min-width: 1320px) {
+  .mwp-col { display: flex; }
+}
+
+.mwp svg {
+  width: min(100%, 11.5rem);
+  height: auto;
+  max-height: calc((100vh - 10rem) / 3);
+  overflow: visible;
+  fill: none;
+  stroke: var(--mwp-stroke);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mwp svg .mwp-accent { stroke: var(--mwp-accent); }
+.mwp svg .mwp-fill { fill: var(--mwp-stroke); stroke: none; }
+.mwp svg .mwp-fill-accent { fill: var(--mwp-accent); stroke: none; }
+.mwp svg .mwp-dash { stroke-dasharray: 3 6; }
+
+.mwp svg text {
+  fill: var(--mwp-text);
+  stroke: none;
+  font-family: "Space Grotesk", Inter, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+}
+.mwp svg text.mwp-accent { fill: var(--mwp-accent); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .mwp svg [pathLength] {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: mwp-draw 1.6s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
+    animation-delay: var(--mwp-d, 0ms);
+  }
+  .mwp svg text,
+  .mwp svg .mwp-dash,
+  .mwp svg .mwp-fill,
+  .mwp svg .mwp-fill-accent {
+    opacity: 0;
+    animation: mwp-fade 0.9s ease forwards;
+    animation-delay: calc(var(--mwp-d, 0ms) + 900ms);
+  }
+}
+
+@keyframes mwp-draw { to { stroke-dashoffset: 0; } }
+@keyframes mwp-fade { to { opacity: 1; } }
+
+@media print {
+  .mwp { display: none; }
+}
+
+/* Marketplace: blueprint lines in the brand blue, on a faint "+" grid. */
+.mwp--market {
+  --mwp-stroke: hsl(var(--primary) / 0.32);
+  --mwp-accent: hsl(var(--primary) / 0.62);
+  --mwp-text: hsl(var(--primary) / 0.45);
+}
+.dark .mwp--market {
+  --mwp-stroke: hsl(var(--primary) / 0.3);
+  --mwp-accent: hsl(var(--primary) / 0.55);
+  --mwp-text: hsl(var(--primary) / 0.45);
+}
+/* A faint grid of "+" marks, like a plan sheet. */
+.mwp--market .mwp-texture {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 10v8M10 14h8' stroke='%232c55c9' stroke-opacity='0.16' stroke-width='1'/%3E%3C/svg%3E");
+  background-size: 28px 28px;
+  background-repeat: repeat;
+  background-position: 0 0;
+}
+.dark .mwp--market .mwp-texture {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28'%3E%3Cpath d='M14 10v8M10 14h8' stroke='%237d9cf0' stroke-opacity='0.13' stroke-width='1'/%3E%3C/svg%3E");
+}
+
+/* Newspaper: ink and the editor's red pencil, with column rules in the margins. */
+.mwp--news {
+  --mwp-stroke: hsl(var(--foreground) / 0.3);
+  --mwp-accent: hsl(0 72% 52% / 0.55);
+  --mwp-text: hsl(var(--foreground) / 0.38);
+}
+.dark .mwp--news {
+  --mwp-stroke: hsl(var(--foreground) / 0.22);
+  --mwp-accent: hsl(0 85% 66% / 0.45);
+  --mwp-text: hsl(var(--foreground) / 0.32);
+}
+.mwp--news .mwp-texture {
+  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(9rem - 1px), hsl(var(--foreground) / 0.09) calc(9rem - 1px), hsl(var(--foreground) / 0.09) 9rem);
+}
+.dark .mwp--news .mwp-texture {
+  background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(9rem - 1px), hsl(var(--foreground) / 0.06) calc(9rem - 1px), hsl(var(--foreground) / 0.06) 9rem);
+}
+
+/* Podcast: studio lines in the brand blue, an on-air red, and sound rings
+   spreading in from both edges. */
+.mwp--pod {
+  --mwp-stroke: hsl(var(--primary) / 0.34);
+  --mwp-accent: hsl(0 80% 58% / 0.6);
+  --mwp-text: hsl(var(--primary) / 0.5);
+}
+.dark .mwp--pod {
+  --mwp-stroke: hsl(var(--primary) / 0.32);
+  --mwp-accent: hsl(0 85% 64% / 0.55);
+  --mwp-text: hsl(var(--primary) / 0.5);
+}
+.mwp--pod .mwp-texture {
+  background-image:
+    repeating-radial-gradient(circle at 0% 45%, transparent 0, transparent 46px, hsl(var(--primary) / 0.1) 47px, transparent 48px),
+    repeating-radial-gradient(circle at 100% 55%, transparent 0, transparent 46px, hsl(var(--primary) / 0.1) 47px, transparent 48px);
+}

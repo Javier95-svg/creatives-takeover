@@ -27,6 +27,7 @@ import type { MarketplaceService, ServiceCategory } from "@/types/serviceMarketp
 import { SERVICE_CATEGORIES, SERVICE_CATEGORY_LABELS } from "@/types/serviceMarketplace";
 import { resolveServiceMessageUserId } from "@/utils/serviceMarketplace";
 import { cn } from "@/lib/utils";
+import MarketplaceWallpaper from "@/components/wallpapers/MarketplaceWallpaper";
 
 const ALL_CATEGORIES = "all";
 type CategoryFilter = ServiceCategory | typeof ALL_CATEGORIES;
@@ -292,6 +293,7 @@ const ServiceMarketplaceHub = () => {
         ]}
       />
       <div className="relative min-h-screen bg-background">
+        <MarketplaceWallpaper />
         <Navigation />
         <main className="relative z-10 pt-header-offset">
           <header className="border-b border-border bg-muted/50">
