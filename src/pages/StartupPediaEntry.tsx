@@ -22,6 +22,7 @@ import {
   isTopicIndexable,
   topicPath,
 } from "@/data/startupPedia";
+import PediaWallpaper from "@/components/startup-pedia/PediaWallpaper";
 import "@/components/startup-pedia/startup-pedia.css";
 
 const SITE = "https://creatives-takeover.com";
@@ -106,6 +107,7 @@ export default function StartupPediaEntry() {
 
   return (
     <div className="sp">
+      <PediaWallpaper />
       <SEO
         title={entry.metaTitle}
         description={entry.metaDescription}

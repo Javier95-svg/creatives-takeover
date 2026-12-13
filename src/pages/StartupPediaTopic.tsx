@@ -16,6 +16,7 @@ import {
   topicPath,
   type PediaEntry,
 } from "@/data/startupPedia";
+import PediaWallpaper from "@/components/startup-pedia/PediaWallpaper";
 import "@/components/startup-pedia/startup-pedia.css";
 
 function EntryList({ title, entries }: { title: string; entries: PediaEntry[] }) {
@@ -51,6 +52,7 @@ export default function StartupPediaTopic() {
 
   return (
     <div className="sp">
+      <PediaWallpaper />
       <SEO
         title={topic.metaTitle}
         description={topic.metaDescription}

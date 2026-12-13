@@ -24,6 +24,7 @@ import {
   type PediaEntry,
   type PediaTopicKey,
 } from "@/data/startupPedia";
+import PediaWallpaper from "@/components/startup-pedia/PediaWallpaper";
 import "@/components/startup-pedia/startup-pedia.css";
 
 const START_HERE = ["how-to-validate-a-startup-idea", "ideal-customer-profile", "minimum-viable-product", "go-to-market-strategy"];
@@ -110,6 +111,7 @@ export default function StartupPediaHub() {
 
   return (
     <div className="sp">
+      <PediaWallpaper />
       <SEO
         title={PEDIA_HUB_SEO.title}
         description={PEDIA_HUB_SEO.description}

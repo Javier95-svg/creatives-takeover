@@ -441,3 +441,111 @@
 @media (prefers-reduced-motion: reduce) {
   .sp-cta-button:hover { transform: none; }
 }
+
+/*
+ * Wallpaper (2026-12-13, PediaWallpaper.tsx): fountain-pen sketches in the
+ * notebook's margins and a dot grid on the paper. Text must stay fully
+ * readable, so the sketches live only in the side margins outside the 72rem
+ * column (hidden below 1320px, where those margins are too narrow to hold
+ * them) and the dot grid is faded behind the column. The layer is fixed and
+ * sits under everything inside .sp, which isolates its own stacking context.
+ */
+.sp {
+  --spw-stroke: rgba(33, 58, 143, 0.3);
+  --spw-red: rgba(214, 72, 72, 0.42);
+  --spw-dot: rgba(33, 58, 143, 0.13);
+}
+
+.dark .sp {
+  --spw-stroke: rgba(169, 188, 255, 0.24);
+  --spw-red: rgba(255, 118, 118, 0.34);
+  --spw-dot: rgba(169, 188, 255, 0.1);
+}
+
+.spw {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.spw-dots {
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at 1px 1px, var(--spw-dot) 1px, transparent 1.4px);
+  background-size: 22px 22px;
+  /* Full strength in the margins, a third of it behind the text column. */
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 38rem), rgba(0, 0, 0, 0.32) calc(50% - 31rem), rgba(0, 0, 0, 0.32) calc(50% + 31rem), #000 calc(50% + 38rem), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 38rem), rgba(0, 0, 0, 0.32) calc(50% - 31rem), rgba(0, 0, 0, 0.32) calc(50% + 31rem), #000 calc(50% + 38rem), #000 100%);
+}
+
+.spw-col {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: none;
+  /* The margin outside the 72rem column, less a gap so no stroke reaches it. */
+  width: calc((100vw - 72rem) / 2 - 1.25rem);
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-evenly;
+  padding: 7.5rem 0 2rem;
+}
+.spw-col--left { left: 0; }
+.spw-col--right { right: 0; }
+
+@media (min-width: 1320px) {
+  .spw-col { display: flex; }
+}
+
+.spw svg {
+  width: min(100%, 11.5rem);
+  height: auto;
+  max-height: calc((100vh - 10rem) / 3);
+  overflow: visible;
+  fill: none;
+  stroke: var(--spw-stroke);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.spw svg .spw-red { stroke: var(--spw-red); }
+
+.spw svg .spw-dash { stroke-dasharray: 3 6; }
+
+.spw svg text {
+  fill: var(--spw-stroke);
+  stroke: none;
+  font-family: "Space Grotesk", Inter, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-anchor: middle;
+}
+
+.spw svg text.spw-big { font-size: 44px; font-weight: 600; }
+
+/* The pen draws each sketch once, margin by margin. */
+@media (prefers-reduced-motion: no-preference) {
+  .spw svg [pathLength] {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: spw-draw 1.6s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
+    animation-delay: var(--spw-d, 0ms);
+  }
+  .spw svg text,
+  .spw svg .spw-dash {
+    opacity: 0;
+    animation: spw-fade 0.9s ease forwards;
+    animation-delay: calc(var(--spw-d, 0ms) + 900ms);
+  }
+}
+
+@keyframes spw-draw { to { stroke-dashoffset: 0; } }
+@keyframes spw-fade { to { opacity: 1; } }
+
+@media print {
+  .spw { display: none; }
+}
