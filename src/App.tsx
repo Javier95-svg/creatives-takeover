@@ -83,7 +83,6 @@ const LaunchpadHome = lazy(() => import("./pages/launchpad/LaunchpadHome"));
 const LaunchpadRooms = lazy(() => import("./pages/launchpad/LaunchpadRooms"));
 const LaunchpadPostDetail = lazy(() => import("./pages/launchpad/LaunchpadPostDetail"));
 const NotFound = lazy(() => import("./pages/NotFound"));
-const Careers = lazy(() => import("./pages/Careers"));
 const PrivacyPolicy = lazy(() => import("./pages/PrivacyPolicy"));
 const ResearchOptOut = lazy(() => import("./pages/ResearchOptOut"));
 const DataPrivacy = lazy(() => import("./pages/DataPrivacy"));
@@ -500,7 +499,6 @@ function App() {
                         <Route path="/admin/adoption" element={<AdminRoute><AdminAdoption /></AdminRoute>} />
                         <Route path="/admin/vc-management" element={<AdminRoute><AdminVCManagement /></AdminRoute>} />
                         <Route path="/admin/accelerator-management" element={<AdminRoute><AdminAcceleratorManagement /></AdminRoute>} />
-                        <Route path="/careers" element={<Careers />} />
                         <Route path="/prompt-library" element={<ToolRouteWithCreditGate><PromptLibrary /></ToolRouteWithCreditGate>} />
                         <Route path="/privacy-policy" element={<PrivacyPolicy />} />
                         <Route path="/research-opt-out" element={<ResearchOptOut />} />

@@ -5,12 +5,11 @@ import { openCookieSettings } from '@/lib/consent';
 
 // Mirrored by the "Product" group in scripts/generate-prerendered-pages.mjs.
 const PRODUCT_LINKS = [
+  { href: "/enterprise/applicant-acquisition", label: "Applicant Acquisition Loop" },
+  { href: "/enterprise/cohort-tracking", label: "Cohort Tracking System" },
   { href: "/demo", label: "Try Pulse" },
   { href: "/founder-id", label: "Founder ID" },
-  { href: "/enterprise", label: "Enterprise" },
   { href: "/startup-pedia", label: "Startup Pedia" },
-  { href: "/marketplace", label: "Marketplace" },
-  { href: "/pricing", label: "Pricing" },
 ] as const;
 
 const Footer = () => {
@@ -21,7 +20,7 @@ const Footer = () => {
   return (
     <footer className="relative bg-background border-t border-border/60">
       <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-12 relative">
-        <div className="grid gap-6 sm:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.35fr_0.8fr_0.9fr_1.35fr]">
+        <div className="grid gap-6 sm:gap-8 grid-cols-1 sm:grid-cols-2 lg:grid-cols-[1fr_1.35fr_1.15fr_0.9fr_1.35fr]">
           <section aria-labelledby="footer-address">
             <p className="text-sm text-muted-foreground">
               Creatives Takeover Ltd is a company registered in England and Wales (Company No. 16741912).

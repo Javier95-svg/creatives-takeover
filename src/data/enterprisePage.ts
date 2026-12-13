@@ -3,7 +3,7 @@
 // Offer A of the enterprise offer test (src/config/enterpriseOffers.ts); /enterprise is the overview since 2026-12-12.
 export const ENTERPRISE_PATH = '/enterprise/cohort-tracking';
 export const ENTERPRISE_SEO = {
-  title: 'Enterprise: Accelerator Cohort Tracking | Creatives Takeover',
+  title: 'Cohort Tracking System for Accelerators | Creatives Takeover',
   description: 'Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, starting with a 30-day pilot.',
   keywords: 'accelerator programs, incubators, university entrepreneurship, donor-funded programs, funder reporting, cohort reporting, founder validation',
 };

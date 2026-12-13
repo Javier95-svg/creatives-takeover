@@ -394,7 +394,7 @@ export const INDEXABLE_ROUTES = [
   },
   {
     path: "/enterprise/cohort-tracking",
-    title: "Enterprise: Accelerator Cohort Tracking | Creatives Takeover",
+    title: "Cohort Tracking System for Accelerators | Creatives Takeover",
     description:
       "Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, starting with a 30-day pilot.",
     changefreq: "monthly",

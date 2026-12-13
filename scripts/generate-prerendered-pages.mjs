@@ -20,18 +20,18 @@ const TEMPLATE_PATH = path.join(DIST_DIR, "index.html");
 // the lever a site actually has. /demo was in the footer only, which is why the
 // result showed /demo-studio/try in its place.
 //
-// Since 2026-12-04 these are the product pages Javier wants under brand
-// searches, in the order of the public footer's Product column (Footer.tsx).
-// Search Console showed Google offering /about, /co-founder and /careers
-// instead: the navbar's dropdowns only exist once opened, so Founder ID,
-// Startup Pedia and Marketplace had no rendered sitewide link at all.
+// These are the pages Javier wants under brand searches (2026-12-13): the two
+// enterprise services, then the founder product. Same order as the public
+// footer's Product column (Footer.tsx). Search Console showed Google offering
+// /about, /co-founder and /careers instead: the navbar's dropdowns only exist
+// once opened, so these pages had no rendered sitewide link at all. /careers
+// no longer exists (deleted 2026-12-13; it answers 404).
 const SITELINK_NAV = [
+  { href: "/enterprise/applicant-acquisition", label: "Applicant Acquisition Loop" },
+  { href: "/enterprise/cohort-tracking", label: "Cohort Tracking System" },
   { href: "/demo", label: "Try Pulse" },
   { href: "/founder-id", label: "Founder ID" },
-  { href: "/enterprise", label: "Enterprise" },
   { href: "/startup-pedia", label: "Startup Pedia" },
-  { href: "/marketplace", label: "Marketplace" },
-  { href: "/pricing", label: "Pricing" },
 ];
 
 // The sitewide link budget: these appear on all 61 shells, so a slot spent here
@@ -45,6 +45,9 @@ const SITELINK_NAV = [
 const PRIMARY_NAV = [
   { href: "/", label: "Home" },
   ...SITELINK_NAV,
+  { href: "/enterprise", label: "Enterprise" },
+  { href: "/marketplace", label: "Marketplace" },
+  { href: "/pricing", label: "Pricing" },
   { href: "/about", label: "About" },
   { href: "/build", label: "Build" },
   { href: "/mentorship", label: "Collab" },

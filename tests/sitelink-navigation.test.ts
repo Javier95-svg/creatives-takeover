@@ -6,16 +6,16 @@ import { INDEXABLE_ROUTES } from '../scripts/seo-route-config.mjs';
 const script = readFileSync('scripts/generate-prerendered-pages.mjs', 'utf8');
 
 /**
- * The product pages, in the order they should be offered to Google under brand
- * searches (2026-12-04). They mirror the public footer's Product column.
+ * The pages Javier wants offered to Google under brand searches (2026-12-13):
+ * the two enterprise services, then the founder product. They mirror the public
+ * footer's Product column.
  */
 const WANTED = [
+  ['/enterprise/applicant-acquisition', 'Applicant Acquisition Loop'],
+  ['/enterprise/cohort-tracking', 'Cohort Tracking System'],
   ['/demo', 'Try Pulse'],
   ['/founder-id', 'Founder ID'],
-  ['/enterprise', 'Enterprise'],
   ['/startup-pedia', 'Startup Pedia'],
-  ['/marketplace', 'Marketplace'],
-  ['/pricing', 'Pricing'],
 ] as const;
 
 test('the sitelink routes are declared in order', () => {
@@ -37,6 +37,10 @@ test('every sitelink route is indexable and prerendered', () => {
 test('the sitewide nav leads with them, because order is the signal', () => {
   const table = script.slice(script.indexOf('const PRIMARY_NAV = ['), script.indexOf('];', script.indexOf('const PRIMARY_NAV = [')));
   assert.match(table, /\{ href: "\/", label: "Home" \},\s*\n\s*\.\.\.SITELINK_NAV,/);
+  // The pages that left the sitelink list keep a sitewide link.
+  for (const href of ['/enterprise', '/marketplace', '/pricing']) {
+    assert.match(table, new RegExp(`href: "${href}"`), `${href} stays in the sitewide nav`);
+  }
 });
 
 test('the navigation markup is emitted, and the homepage keeps its own block', () => {
@@ -73,12 +77,14 @@ test('the visible footer links the same product pages in the same order', () => 
   assert.match(footer, /PRODUCT_LINKS\.map/);
 });
 
-test('/careers stays out of Google', () => {
-  // It took a sitelink slot under brand searches. Not prerendered, not in the
-  // sitemap, and noindexed by the page itself (robots.txt must not block it).
+test('/careers no longer exists', () => {
+  // Deleted 2026-12-13 (Javier: the route is outdated). It still took a sitelink
+  // slot under brand searches; with no page and no SPA rewrite it answers a real
+  // 404, so Google drops it on the next crawl.
   const indexable = new Set(INDEXABLE_ROUTES.map((route: { path: string }) => route.path));
   assert.equal(indexable.has('/careers'), false);
-  assert.match(readFileSync('src/pages/Careers.tsx', 'utf8'), /<meta name="robots" content="noindex,follow" \/>/);
-  assert.doesNotMatch(readFileSync('public/robots.txt', 'utf8'), /Disallow: \/careers/);
+  assert.equal(existsSync('src/pages/Careers.tsx'), false);
+  assert.doesNotMatch(readFileSync('src/App.tsx', 'utf8'), /path="\/careers"/);
+  assert.doesNotMatch(readFileSync('vercel.json', 'utf8'), /\|careers\|/, 'no SPA rewrite, so the server answers 404');
   assert.doesNotMatch(script, /href: "\/careers"/);
 });

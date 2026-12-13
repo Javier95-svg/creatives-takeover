@@ -15,8 +15,8 @@ import { test, expect, type Page } from '@playwright/test';
  *   npm run seo:crawler-content
  */
 // Tool pages are not listed: signed-out visitors get a short sign-in screen,
-// so their hand-written route config says more. /insighta and /careers load
-// their lists from Supabase, which the dummy env cannot reach.
+// so their hand-written route config says more. /insighta loads
+// its list from Supabase, which the dummy env cannot reach.
 export const CRAWLER_CONTENT_ROUTES = [
   '/',
   '/about',
