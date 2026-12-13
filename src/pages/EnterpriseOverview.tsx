@@ -42,7 +42,7 @@ const OfferCard = ({ offer, position, cardOrder }: { offer: EnterpriseOffer; pos
         </span>
         <span className="ent-offer__status">{offer.card.status}</span>
       </div>
-      <p className="ent-offer__name">{offer.name}</p>
+      <p className="ent-offer__name">{offer.card.name}</p>
       <p className="ent-offer__problem">{offer.card.problem}</p>
       {/* The title links too: crawlers that skip the button still reach the offer page (no sitemap orphans). */}
       <h2 className="ent-offer__title">

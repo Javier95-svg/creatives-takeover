@@ -42,6 +42,8 @@ export type EnterpriseOffer = {
   nav: { label: string; description: string; tone: "blue" | "amber" };
   /** The card on /enterprise. Equal weight for both offers. */
   card: {
+    /** The name on the card. B's differs from `name` at Javier's request (2026-12-13). */
+    name: string;
     status: string;
     problem: string;
     title: string;
@@ -63,6 +65,7 @@ export const ENTERPRISE_OFFERS: Record<EnterpriseOfferKey, EnterpriseOffer> = {
     nav: { label: "Cohort Tracking System", description: "Know who’s moving and who’s stuck in your cohort", tone: "blue" },
     // Copy from the live offer (src/data/enterprisePage.ts), not new claims.
     card: {
+      name: "Cohort Tracking System",
       status: "30-day pilot",
       problem: "You find out who was stuck at demo day.",
       title: "Know who’s moving. Help who’s stuck.",
@@ -85,6 +88,7 @@ export const ENTERPRISE_OFFERS: Record<EnterpriseOfferKey, EnterpriseOffer> = {
     nav: { label: "Applicant Acquisition", description: "Find and measure the channels that bring you applicants", tone: "amber" },
     // Early access: nothing here may read as a live product or promise a number of applicants.
     card: {
+      name: "Applicant Acquisition Loop",
       status: "Early access",
       problem: "Every intake leans on the same newsletter and partner list.",
       title: "More qualified applicants, from channels you can measure.",

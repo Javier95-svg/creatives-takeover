@@ -362,7 +362,7 @@ export const INDEXABLE_ROUTES = [
         copy: "Know who’s moving. Help who’s stuck. Each startup’s interviews and experiments tracked as founders work, with weekly follow-up from our team and a report for your funders. Starts with a 30-day pilot.",
       },
       {
-        heading: "Applicant Acquisition CRM (early access)",
+        heading: "Applicant Acquisition Loop (early access)",
         copy: "More qualified applicants, from channels you can measure. An effective way to track, measure, and optimize applicant acquisition performance: communities where your future applicants already talk, posts and outreach tracked to the applications they bring, and a weekly read on which channels to keep.",
       },
     ],

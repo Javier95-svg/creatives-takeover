@@ -43,6 +43,12 @@ test('each offer has a unique path with its own route, and the pages agree with 
   assert.equal(offerForPath('/enterprise'), undefined);
 });
 
+test('the /enterprise cards name the offers as Javier asked', () => {
+  assert.equal(ENTERPRISE_OFFERS.applicant_acquisition.card.name, 'Applicant Acquisition Loop');
+  assert.equal(ENTERPRISE_OFFERS.cohort_tracking.card.name, 'Cohort Tracking System');
+  assert.match(read('src/pages/EnterpriseOverview.tsx'), /\{offer\.card\.name\}/);
+});
+
 test('the navbar offers each page and a call link anywhere under /enterprise', () => {
   assert.match(navbar, /label: "Enterprise", links: enterpriseLinks/);
   // Overview first, then the offers in ENTERPRISE_NAV_ORDER, by their short menu label (Javier, 2026-12-13).
