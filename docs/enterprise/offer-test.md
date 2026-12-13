@@ -40,7 +40,7 @@ The lead email to Javier starts with `Offer: <name>`. B's admin email subject re
 
 1. **Visitors per offer:** trend, unique users of `enterprise_offer_viewed`, broken down by `offer`, weekly.
 2. **Funnel per offer:** `enterprise_offer_viewed` → `enterprise_cta_clicked` → `b2b_lead_submitted`, broken down by `offer`, 14-day window.
-3. **High-intent actions per offer:** trend, total `enterprise_cta_clicked` where `cta` is "Book a pilot call" or "Request early access", plus `b2b_lead_submitted`, broken down by `offer`.
+3. **High-intent actions per offer:** trend, total `enterprise_cta_clicked` where `cta` is "Book a pilot call", "Request early access" or "Contact Us" (B's navbar button since 2026-12-13), plus `b2b_lead_submitted`, broken down by `offer`.
 4. **Overview card share:** `enterprise_offer_card_clicked` broken down by `offer` and by `position`.
 5. **Arms from outreach:** visitors per offer broken down by `utm_content`, filtered to `utm_campaign = offer_test`.
 

@@ -75,7 +75,7 @@ test('the Enterprise menu lists the overview, then Applicant Acquisition, then C
   await expect(items.nth(2)).toHaveAttribute('href', '/enterprise/cohort-tracking');
   await page.keyboard.press('Escape');
   // The main button follows the offer on screen.
-  await expect(page.getByRole('navigation', { name: 'Visitor navigation' }).getByRole('link', { name: 'Request early access' })).toHaveAttribute('href', CAL);
+  await expect(page.getByRole('navigation', { name: 'Visitor navigation' }).getByRole('link', { name: 'Contact Us' })).toHaveAttribute('href', CAL);
 });
 
 test('an early-access request is tagged with its offer', async ({ page, context }) => {

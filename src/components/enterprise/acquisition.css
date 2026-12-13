@@ -31,6 +31,7 @@
   --acq-display: "Space Grotesk", "Inter", sans-serif;
   --acq-mono: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace;
 
+  position: relative;
   min-height: 100vh;
   background: var(--acq-bg);
   color: var(--acq-fg);
@@ -112,6 +113,18 @@
 .acq-btn--ink { background: #0a0a0a; color: #ffffff; }
 .acq-btn--ink:hover { box-shadow: 4px 4px 0 #ffffff; }
 .acq-btn--ink:focus-visible { outline-color: #0a0a0a; }
+
+/* The wallpaper: drifting dots on a fixed canvas (AcquisitionWallpaper.tsx), under
+   the content and under the footer, which comes later and has its own background. */
+.acq-wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.acq > main { position: relative; z-index: 1; }
 
 /* The site navbar's main button (VisitorNavbar marks it data-nav-cta), in this page's orange. */
 .acq [data-nav-cta] { border-radius: 0; background: var(--acq-accent); color: var(--acq-on-accent); box-shadow: none; }
@@ -355,6 +368,7 @@
 /* ---------- Contact: two cells in one frame ---------- */
 .acq-contact {
   display: grid;
+  background: var(--acq-bg);
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
   border: 2px solid var(--acq-rule);
 }

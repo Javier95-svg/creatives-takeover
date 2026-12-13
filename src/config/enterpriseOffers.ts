@@ -96,7 +96,8 @@ export const ENTERPRISE_OFFERS: Record<EnterpriseOfferKey, EnterpriseOffer> = {
       ],
       link: "See Applicant Acquisition",
     },
-    navCta: { label: "Request early access", href: PILOT_CALL_URL, external: true },
+    // Short, to leave room in the navbar (Javier, 2026-12-13); the page's own buttons say "Request early access".
+    navCta: { label: "Contact Us", href: PILOT_CALL_URL, external: true },
   },
 };
 

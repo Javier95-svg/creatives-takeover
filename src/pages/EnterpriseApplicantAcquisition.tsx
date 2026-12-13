@@ -8,6 +8,7 @@ import Footer from "@/components/Footer";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import InstitutionContactForm from "@/components/audience/InstitutionContactForm";
 import { ChannelTable, FunnelBoard } from "@/components/enterprise/AcquisitionVisuals";
+import AcquisitionWallpaper from "@/components/enterprise/AcquisitionWallpaper";
 import { revealDelay, useHashScroll, useScrollReveal } from "@/components/enterprise/pageMotion";
 import javierPhoto from "@/assets/team-javier-pena-profile.jpg";
 import { CAL_BOOKING_URL, PILOT_CALL_URL } from "@/config/pilotCall";
@@ -86,6 +87,7 @@ const EnterpriseApplicantAcquisition = () => {
         structuredData={structuredData}
       />
       <div ref={pageRef} className="acq">
+        <AcquisitionWallpaper />
         <Navigation />
         <main>
           {/* Hero: the rule, the big headline, the value line, and the channel-to-application board. */}

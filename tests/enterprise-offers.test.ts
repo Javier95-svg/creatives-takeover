@@ -53,7 +53,7 @@ test('the navbar offers each page and a call link anywhere under /enterprise', (
   assert.match(navbar, /"All enterprise solutions", href: ENTERPRISE_OVERVIEW_PATH/);
   assert.equal(enterpriseNavCta('/enterprise')?.label, 'Book a call');
   assert.equal(enterpriseNavCta('/enterprise/cohort-tracking')?.label, 'Book a pilot call');
-  assert.equal(enterpriseNavCta('/enterprise/applicant-acquisition')?.label, 'Request early access');
+  assert.equal(enterpriseNavCta('/enterprise/applicant-acquisition')?.label, 'Contact Us');
   assert.equal(enterpriseNavCta('/pricing'), undefined);
   assert.equal(enterpriseNavCta('/enterprises'), undefined);
   // Both offers' main buttons open the calendar, so the two funnels match.
