@@ -5,7 +5,7 @@ A GTM validation experiment. The question is which problem cohort-based programs
 | Arm | Offer | Page | State |
 |---|---|---|---|
 | A | Cohort Tracking System | `/enterprise/cohort-tracking` | Live 30-day pilot (unchanged offer) |
-| B | Applicant Acquisition CRM | `/enterprise/applicant-acquisition` | Early access: our team does the channel research and weekly report by hand while the tool is built |
+| B | Applicant Acquisition Loop (named CRM until 2026-12-13) | `/enterprise/applicant-acquisition` | Early access: our team does the channel research and weekly report by hand while the tool is built |
 
 `/enterprise` is the overview. It shows both offers as equal cards, shuffled on every page view (in memory only), and records the order. The forms and FAQs live on the offer pages, so every lead belongs to one offer. Old links (`/enterprise#talk`, `#report`, `#pilot`, `#how`, `#perks` and the Payment Link return `?pilot=paid`) are forwarded to arm A.
 

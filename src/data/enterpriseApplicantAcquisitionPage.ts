@@ -1,6 +1,6 @@
 /**
  * Offer B of the enterprise offer test (src/config/enterpriseOffers.ts):
- * the Applicant Acquisition CRM, in early access.
+ * the Applicant Acquisition Loop, in early access.
  *
  * Honesty rules (copy-accuracy, 2026-12-12): the tool is not built. Early
  * access means our team does the community research and the weekly channel
@@ -17,7 +17,7 @@
 export const ACQUISITION_PATH = '/enterprise/applicant-acquisition';
 
 export const ACQUISITION_SEO = {
-  title: 'Applicant Acquisition CRM for Accelerators | Creatives Takeover',
+  title: 'Applicant Acquisition Loop for Accelerators | Creatives Takeover',
   description: 'Find the communities where your future applicants talk, track which channels bring applications, and keep the ones that work. Early access for cohort-based programs.',
   keywords: 'accelerator applicants, increase accelerator applications, incubator marketing, program applicant acquisition, cohort recruitment, community distribution',
 };

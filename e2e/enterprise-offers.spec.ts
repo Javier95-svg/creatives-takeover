@@ -83,7 +83,7 @@ test('an early-access request is tagged with its offer', async ({ page, context 
   await page.route('**/functions/v1/contact-form-submission', async route => {
     submissions++;
     const body = route.request().postDataJSON();
-    expect(body.message).toContain('Offer: Applicant Acquisition CRM');
+    expect(body.message).toContain('Offer: Applicant Acquisition Loop');
     expect(body.reason).toBe('Early access: Applicant Acquisition');
     await route.fulfill({ json: { success: true } });
   });

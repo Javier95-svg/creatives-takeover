@@ -45,6 +45,7 @@ test('each offer has a unique path with its own route, and the pages agree with 
 
 test('the /enterprise cards name the offers as Javier asked', () => {
   assert.equal(ENTERPRISE_OFFERS.applicant_acquisition.card.name, 'Applicant Acquisition Loop');
+  assert.equal(ENTERPRISE_OFFERS.applicant_acquisition.name, 'Applicant Acquisition Loop');
   assert.equal(ENTERPRISE_OFFERS.cohort_tracking.card.name, 'Cohort Tracking System');
   assert.match(read('src/pages/EnterpriseOverview.tsx'), /\{offer\.card\.name\}/);
 });

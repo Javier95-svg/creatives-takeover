@@ -369,7 +369,7 @@ export const INDEXABLE_ROUTES = [
   },
   {
     path: "/enterprise/applicant-acquisition",
-    title: "Applicant Acquisition CRM for Accelerators | Creatives Takeover",
+    title: "Applicant Acquisition Loop for Accelerators | Creatives Takeover",
     description:
       "Find the communities where your future applicants talk, track which channels bring applications, and keep the ones that work. Early access for cohort-based programs.",
     changefreq: "monthly",

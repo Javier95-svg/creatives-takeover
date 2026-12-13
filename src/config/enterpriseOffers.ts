@@ -3,7 +3,7 @@
  * each on its own page, compared on demand (visits, CTA clicks, leads).
  *
  * A: Cohort Tracking System, the live pilot (/enterprise/cohort-tracking).
- * B: Applicant Acquisition CRM, in early access: our team does the community
+ * B: Applicant Acquisition Loop (named CRM until 2026-12-13), in early access: our team does the community
  *    research by hand for the first programs while the tool is built
  *    (/enterprise/applicant-acquisition).
  *
@@ -42,7 +42,7 @@ export type EnterpriseOffer = {
   nav: { label: string; description: string; tone: "blue" | "amber" };
   /** The card on /enterprise. Equal weight for both offers. */
   card: {
-    /** The name on the card. B's differs from `name` at Javier's request (2026-12-13). */
+    /** The name on the /enterprise card. */
     name: string;
     status: string;
     problem: string;
@@ -84,7 +84,7 @@ export const ENTERPRISE_OFFERS: Record<EnterpriseOfferKey, EnterpriseOffer> = {
     arm: "B",
     enabled: true,
     path: "/enterprise/applicant-acquisition",
-    name: "Applicant Acquisition CRM",
+    name: "Applicant Acquisition Loop",
     nav: { label: "Applicant Acquisition", description: "Find and measure the channels that bring you applicants", tone: "amber" },
     // Early access: nothing here may read as a live product or promise a number of applicants.
     card: {
