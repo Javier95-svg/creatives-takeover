@@ -13,6 +13,8 @@ const PUBLIC_ROUTES = [
   '/',
   '/for-founders',
   '/enterprise',
+  '/enterprise/cohort-tracking',
+  '/enterprise/applicant-acquisition',
   '/for-investors',
   '/pricing',
   '/about',

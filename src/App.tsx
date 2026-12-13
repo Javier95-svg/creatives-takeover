@@ -62,6 +62,8 @@ const About = lazy(() => import("./pages/About"));
 const PricingPage = lazy(() => import("./pages/PricingPage"));
 const ForFounders = lazy(() => import("./pages/ForFounders"));
 const Enterprise = lazy(() => import("./pages/Enterprise"));
+const EnterpriseOverview = lazy(() => import("./pages/EnterpriseOverview"));
+const EnterpriseApplicantAcquisition = lazy(() => import("./pages/EnterpriseApplicantAcquisition"));
 const CohortAnalyticaHome = lazy(() => import("./features/cohort-analytica/pages/CohortAnalyticaHome"));
 const CohortAnalyticaDemo = lazy(() => import("./features/cohort-analytica/pages/CohortAnalyticaDemo"));
 const ForInvestors = lazy(() => import("./pages/ForInvestors"));
@@ -397,7 +399,10 @@ function App() {
                         <Route path="/about" element={<About />} />
                         <Route path="/pricing" element={<PricingPage />} />
                         <Route path="/for-founders" element={<ForFounders />} />
-                        <Route path="/enterprise" element={<Enterprise />} />
+                        {/* Enterprise offer test (2026-12-12, src/config/enterpriseOffers.ts): overview plus one page per offer. */}
+                        <Route path="/enterprise" element={<EnterpriseOverview />} />
+                        <Route path="/enterprise/cohort-tracking" element={<Enterprise />} />
+                        <Route path="/enterprise/applicant-acquisition" element={<EnterpriseApplicantAcquisition />} />
                         <Route path="/cohort-analytica" element={<AdminRoute><CohortAnalyticaHome /></AdminRoute>} />
                         <Route path="/cohort-analytica/demo" element={<AdminRoute><CohortAnalyticaDemo /></AdminRoute>} />
                         <Route path="/join/:code" element={<CohortJoinPage />} />

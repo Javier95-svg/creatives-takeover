@@ -22,6 +22,8 @@ export const CRAWLER_CONTENT_ROUTES = [
   '/about',
   '/build',
   '/enterprise',
+  '/enterprise/cohort-tracking',
+  '/enterprise/applicant-acquisition',
   '/for-founders',
   '/for-investors',
   '/pricing',
@@ -40,6 +42,9 @@ const updating = !!process.env.UPDATE_CRAWLER_CONTENT;
 
 async function captureCrawlerContent(page: Page, route: string) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
+  // /enterprise shuffles its two offer cards per page view (offer test): pin
+  // Math.random so the capture is the same on every run.
+  if (route === '/enterprise') await page.addInitScript(() => { Math.random = () => 0.5; });
   await page.goto(route, { waitUntil: 'domcontentloaded' });
   await expect(page.locator('#root')).not.toBeEmpty();
   // Below-the-fold sections mount as they near the viewport (LoadWhenNear), so

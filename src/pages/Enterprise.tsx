@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties, type RefObject } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CAL_BOOKING_URL, PILOT_CALL_URL, PILOT_QUIZ_URL } from "@/config/pilotCall";
 import { PILOT_PAID_PARAM, PILOT_PAID_VALUE } from "@/config/pilotOffer";
 import { useLocation } from "react-router-dom";
@@ -39,6 +39,9 @@ import cohortProgramShot from "@/assets/enterprise/cohort-program.webp";
 import cohortProgramLightShot from "@/assets/enterprise/cohort-program-light.webp";
 import { usePageAnalytics } from "@/hooks/usePageAnalytics";
 import { captureEvent } from "@/lib/analytics";
+import { ENTERPRISE_OFFERS, ENTERPRISE_OVERVIEW_PATH } from "@/config/enterpriseOffers";
+import { trackEnterpriseCta, useEnterpriseScrollDepth, useEnterpriseSeen, useEnterpriseView } from "@/lib/enterpriseExperiment";
+import { revealDelay, SectionHead, useHashScroll, useScrollReveal, useVisualMotion } from "@/components/enterprise/pageMotion";
 import {
   ENTERPRISE_CONTACT,
   ENTERPRISE_DAY30,
@@ -61,6 +64,7 @@ const HOW_ID = "how";
 const REPORT_ID = "report";
 const PERKS_ID = "perks";
 const PILOT_ID = "pilot";
+const OFFER = "cohort_tracking" as const;
 
 // Real dashboard with two points of interest.
 const HERO_DASHBOARD = (
@@ -86,142 +90,17 @@ const GET_ICONS: Record<string, LucideIcon> = { dashboard: LayoutDashboard, summ
 const REPORT_ICONS: Record<string, LucideIcon> = { cohort: LayoutDashboard, next: ArrowRight, confirmed: ShieldCheck };
 const DAY30_ICONS: Record<string, LucideIcon> = { status: LayoutDashboard, summaries: CalendarCheck, report: FileText, decision: ArrowRight, data: Download };
 
-/** Delay for an element's scroll reveal, used to stagger lists and pairs. */
-const revealDelay = (ms: number) => ({ "--reveal-delay": `${ms}ms` }) as CSSProperties;
-
-/**
- * Scroll reveals for every `[data-reveal]` element on the page: each one
- * animates in once as it scrolls into view (enterprise.css holds the motion).
- * The page renders fully without it: elements are only hidden once this has
- * armed, and never when the visitor prefers reduced motion.
- */
-const useScrollReveal = (root: RefObject<HTMLElement | null>) => {
-  useEffect(() => {
-    const element = root.current;
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (!entry.isIntersecting) continue;
-          entry.target.classList.add("is-in");
-          observer.unobserve(entry.target);
-        }
-      },
-      { rootMargin: "0px 0px -8% 0px", threshold: 0.12 },
-    );
-    element.querySelectorAll("[data-reveal]").forEach((target) => observer.observe(target));
-    element.classList.add("is-reveal-ready");
-    return () => observer.disconnect();
-  }, [root]);
-};
-
-/**
- * Graphics play their entry motion once, then glow (`is-glow-live`) only while
- * they are on screen, so off-screen loops cost nothing. Cards marked
- * `data-glow-follow` get a glow that follows the pointer.
- */
-const useVisualMotion = (root: RefObject<HTMLElement | null>) => {
-  useEffect(() => {
-    const element = root.current;
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        if (entry.isIntersecting) entry.target.classList.add("is-motion-visible", "is-glow-live");
-        else entry.target.classList.remove("is-glow-live");
-      }
-    }, { threshold: 0.2 });
-    element.querySelectorAll("[data-visual-motion]").forEach(target => observer.observe(target));
-
-    const follow = (event: PointerEvent) => {
-      if (event.pointerType !== "mouse") return;
-      // Cards can nest (a sample card inside an outcome card): update each one.
-      let card = (event.target as Element | null)?.closest<HTMLElement>("[data-glow-follow]");
-      while (card) {
-        const box = card.getBoundingClientRect();
-        card.style.setProperty("--glow-x", `${event.clientX - box.left}px`);
-        card.style.setProperty("--glow-y", `${event.clientY - box.top}px`);
-        card = card.parentElement?.closest<HTMLElement>("[data-glow-follow]");
-      }
-    };
-    element.addEventListener("pointermove", follow, { passive: true });
-    return () => {
-      observer.disconnect();
-      element.removeEventListener("pointermove", follow);
-    };
-  }, [root]);
-};
-
-/**
- * Record once per session that a visitor reached the pilot proposal card, so
- * the funnel reads sessions → pilot seen → "Book a pilot call" (2026-12-11).
- */
-const usePilotSeen = (target: RefObject<HTMLElement | null>) => {
-  useEffect(() => {
-    const element = target.current;
-    if (!element || typeof IntersectionObserver === "undefined") return;
-    const key = "ct_enterprise_pilot_viewed";
-    try {
-      if (window.sessionStorage.getItem(key)) return;
-    } catch {
-      // Storage blocked: fall through and record at most once per page view.
-    }
-    const observer = new IntersectionObserver((entries) => {
-      if (!entries.some((entry) => entry.isIntersecting)) return;
-      observer.disconnect();
-      try {
-        window.sessionStorage.setItem(key, "1");
-      } catch {
-        // Ignore: the event still fires once for this page view.
-      }
-      captureEvent("enterprise_pilot_viewed");
-    }, { threshold: 0.4 });
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [target]);
-};
-
-const SectionHead = ({
-  eyebrow,
-  title,
-  accent,
-  copy,
-  wide = false,
-}: {
-  /** Optional: some sections open straight on the title. */
-  eyebrow?: string;
-  title: string;
-  /** The end of the title to set in the hero's accent gradient; must be how the title ends. */
-  accent?: string;
-  copy?: string;
-  wide?: boolean;
-}) => {
-  const lead = accent && title.endsWith(accent) ? title.slice(0, -accent.length) : null;
-  return (
-    <header className={wide ? 'ent-head ent-head--wide' : 'ent-head'} data-reveal="up">
-      {eyebrow ? <p className="ent-eyebrow">{eyebrow}</p> : null}
-      <h2 className="ent-h2">
-        {lead !== null ? (
-          <>
-            {lead}
-            <span className="ent-h2__accent">{accent}</span>
-          </>
-        ) : (
-          title
-        )}
-      </h2>
-      {copy ? <p className="ent-head__copy">{copy}</p> : null}
-    </header>
-  );
-};
-
 const Enterprise = () => {
   const location = useLocation();
   const pageRef = useRef<HTMLDivElement>(null);
   const pilotRef = useRef<HTMLDivElement>(null);
   useScrollReveal(pageRef);
   useVisualMotion(pageRef);
-  usePilotSeen(pilotRef);
+  // Offer A of the enterprise offer test (src/config/enterpriseOffers.ts).
+  useEnterpriseView(OFFER);
+  useEnterpriseScrollDepth(OFFER);
+  // Once per session: the funnel reads visits, pilot card seen, then "Book a pilot call" (2026-12-11).
+  useEnterpriseSeen(pilotRef, "enterprise_pilot_viewed", OFFER, "ct_enterprise_pilot_viewed");
   // A pilot Payment Link, sent after the proposal, brings buyers back to /enterprise?pilot=paid.
   const paidReturn = new URLSearchParams(location.search).get(PILOT_PAID_PARAM) === PILOT_PAID_VALUE;
   const [paidBannerOpen, setPaidBannerOpen] = useState(paidReturn);
@@ -240,25 +119,17 @@ const Enterprise = () => {
   }, [paidReturn]);
   usePageAnalytics(ENTERPRISE_PATH, "Enterprise - Creatives Takeover");
 
-  // Links like /enterprise#talk (pricing band, tour panel) land on the form.
-  // The router doesn't scroll to hashes and the page is lazy-loaded, so wait a
-  // frame for the section to exist.
-  useEffect(() => {
-    const id = location.hash.slice(1);
-    if (!id) return;
-    const frame = window.requestAnimationFrame(() => {
-      document.getElementById(id)?.scrollIntoView({ block: "start" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [location.hash]);
+  // Links like /enterprise/cohort-tracking#talk land on the form (old /enterprise#talk links are forwarded here).
+  useHashScroll(location.hash);
 
-  const track = (cta: string, placement: string) => captureEvent("enterprise_cta_clicked", { cta, placement });
+  const track = (cta: string, placement: string) => trackEnterpriseCta(OFFER, cta, placement);
 
   const structuredData = [
     createWebPageSchema({ name: ENTERPRISE_SEO.title, description: ENTERPRISE_SEO.description, url: ENTERPRISE_PATH }),
     createBreadcrumbSchema([
       { name: "Home", url: "/" },
-      { name: "Enterprise", url: ENTERPRISE_PATH },
+      { name: "Enterprise", url: ENTERPRISE_OVERVIEW_PATH },
+      { name: ENTERPRISE_OFFERS[OFFER].name, url: ENTERPRISE_PATH },
     ]),
     createFAQSchema(ENTERPRISE_FAQS),
   ];
@@ -598,6 +469,7 @@ const Enterprise = () => {
                     <p className="ent-contact__form-copy">Two minutes. No commitment.</p>
                     <InstitutionContactForm
                       audience="enterprise"
+                      offer={ENTERPRISE_OFFERS[OFFER]}
                       defaultOrgType="accelerator"
                       // Not "Book a pilot call": that label only ever links straight to
                       // Javier's calendar (src/config/pilotCall.ts).

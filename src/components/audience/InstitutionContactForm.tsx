@@ -13,6 +13,7 @@ import {
   INSTITUTION_SIZES,
   type InstitutionOrgType,
 } from "@/data/audiencePages";
+import { ENTERPRISE_EXPERIMENT, type EnterpriseOffer } from "@/config/enterpriseOffers";
 
 const FALLBACK_EMAIL = "javier@creatives-takeover.com";
 
@@ -36,6 +37,12 @@ type InstitutionContactFormProps = {
    * nothing appended (Javier, 2026-11-19).
    */
   bookingUrl?: string;
+  /**
+   * The enterprise offer the page sells (offer test, src/config/enterpriseOffers.ts).
+   * Sent with the lead events and written into the emailed message, so every
+   * lead is counted against one offer.
+   */
+  offer?: Pick<EnterpriseOffer, "key" | "name">;
 };
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -49,6 +56,7 @@ type Status = "idle" | "sending" | "sent" | "error";
  * columns.
  */
 function buildInstitutionMessage(fields: {
+  offerName?: string;
   organization: string;
   orgTypeLabel: string;
   size: string;
@@ -56,6 +64,7 @@ function buildInstitutionMessage(fields: {
   message: string;
 }) {
   return [
+    ...(fields.offerName ? [`Offer: ${fields.offerName}`] : []),
     `Organization: ${fields.organization}`,
     `Type: ${fields.orgTypeLabel}`,
     `Cohort or portfolio size: ${fields.size || "Not given"}`,
@@ -73,6 +82,7 @@ const InstitutionContactForm = ({
   reason = "partnership",
   requireAll = false,
   bookingUrl,
+  offer,
 }: InstitutionContactFormProps) => {
   const framed = variant === "card";
   const [name, setName] = useState("");
@@ -115,6 +125,7 @@ const InstitutionContactForm = ({
           role: type.role,
           reason,
           message: buildInstitutionMessage({
+            offerName: offer?.name,
             organization: organization.trim(),
             orgTypeLabel: type.label,
             size,
@@ -126,7 +137,8 @@ const InstitutionContactForm = ({
 
       if (error) throw error;
 
-      captureEvent("b2b_lead_submitted", { audience, org_type: orgType, size: size || "not_given" });
+      const offerProps = offer ? { offer: offer.key, experiment: ENTERPRISE_EXPERIMENT } : {};
+      captureEvent("b2b_lead_submitted", { audience, org_type: orgType, size: size || "not_given", ...offerProps });
       if (bookingUrl) {
         const url = bookingUrl;
         if (tab && !tab.closed) {
@@ -158,7 +170,7 @@ const InstitutionContactForm = ({
           target="_blank"
           rel="noopener noreferrer"
           className="mt-5 inline-flex items-center gap-2 font-semibold text-primary hover:underline"
-          onClick={() => captureEvent("b2b_booking_link_clicked", { audience })}
+          onClick={() => captureEvent("b2b_booking_link_clicked", { audience, ...(offer ? { offer: offer.key, experiment: ENTERPRISE_EXPERIMENT } : {}) })}
         >
           <CalendarDays className="h-4 w-4" aria-hidden="true" />
           {calendar.opened ? "Didn’t open? Book a time" : "Book a time"}

@@ -343,8 +343,57 @@ export const INDEXABLE_ROUTES = [
       },
     ],
   },
+  // Enterprise offer test (2026-12-12): /enterprise is the overview, each offer
+  // has its own page. Mirrors src/data/enterpriseOverviewPage.ts and
+  // src/data/enterpriseApplicantAcquisitionPage.ts (tests/enterprise-offers.test.ts).
   {
     path: "/enterprise",
+    title: "Enterprise: Solutions for Accelerators and Incubators | Creatives Takeover",
+    description:
+      "Two ways we help accelerators, incubators and university programs: track every startup in your cohort, or find and measure the channels that bring you applicants.",
+    changefreq: "monthly",
+    priority: 0.9,
+    heroHeading: "Two ways we help cohort-based programs.",
+    heroCopy:
+      "For accelerators, incubators, universities and every program that runs founders in cohorts. Pick the problem you want solved first.",
+    sections: [
+      {
+        heading: "Cohort Tracking System",
+        copy: "Know who’s moving. Help who’s stuck. Each startup’s interviews and experiments tracked as founders work, with weekly follow-up from our team and a report for your funders. Starts with a 30-day pilot.",
+      },
+      {
+        heading: "Applicant Acquisition CRM (early access)",
+        copy: "More qualified applicants, from channels you can measure. An effective way to track, measure, and optimize applicant acquisition performance: communities where your future applicants already talk, posts and outreach tracked to the applications they bring, and a weekly read on which channels to keep.",
+      },
+    ],
+  },
+  {
+    path: "/enterprise/applicant-acquisition",
+    title: "Applicant Acquisition CRM for Accelerators | Creatives Takeover",
+    description:
+      "Find the communities where your future applicants talk, track which channels bring applications, and keep the ones that work. Early access for cohort-based programs.",
+    changefreq: "monthly",
+    priority: 0.8,
+    heroHeading: "Every channel. Every applicant. Counted.",
+    heroCopy:
+      "Communities where your future applicants already talk. Posts and outreach tracked to the applications they bring. A weekly read on which channels to keep.",
+    sections: [
+      {
+        heading: "Applications come from the same few places every intake.",
+        copy: "Most programs promote each intake through their newsletter, partner list and social accounts, then wait. Few can say which post brought which applicant, so next intake starts from the same guesswork.",
+      },
+      {
+        heading: "Find the channels. Track them. Keep what works.",
+        copy: "We map where your applicants talk (Reddit, forums, Slack and Discord groups, university boards, newsletters and directories), agree with you where and what to post within each community’s rules, you publish with tracked links to your application page, and every week we report visits, applications started and submitted per channel with a keep, test or drop recommendation. Our team does the research and the weekly report by hand for the first programs while the tool is built. We don’t promise a number of applicants.",
+      },
+      {
+        heading: "Join the first programs.",
+        copy: "Early access is scoped to your next intake: a channel map, a weekly report per channel until applications close, and a say in what the tool does first. After the call we send a written proposal with the scope and price.",
+      },
+    ],
+  },
+  {
+    path: "/enterprise/cohort-tracking",
     title: "Enterprise: Accelerator Cohort Tracking | Creatives Takeover",
     description:
       "Cohort tracking, founder follow-up and funder reports for accelerators, incubators and universities, starting with a 30-day pilot.",

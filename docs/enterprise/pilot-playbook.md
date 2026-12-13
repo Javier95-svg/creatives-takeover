@@ -14,7 +14,7 @@ What the product does for the pilot (from migration `20261023120000_cohort_pilot
 **Getting paid:** send a Stripe invoice, or a Payment Link made for that proposal. For each link:
 - **Set metadata `kind=program_pilot` on the Payment Link and on its Price.** `stripe-webhook` skips anything tagged this way before the credit-pack path, so a pilot never touches a founder plan or credits. Without the tag, a one-off pilot payment from someone with a founder account would be read as a credit-pack purchase.
 - Add custom fields for program name and cohort size.
-- Set the redirect to `https://creatives-takeover.com/enterprise?pilot=paid`. That page promises an email from Javier **within one working day**.
+- Set the redirect to `https://creatives-takeover.com/enterprise/cohort-tracking?pilot=paid`. That page promises an email from Javier **within one working day**. Links made before 2026-12-12 that point to `/enterprise?pilot=paid` still work: the overview forwards them there.
 
 Tag invoices' Prices the same way.
 

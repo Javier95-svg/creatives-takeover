@@ -10,7 +10,7 @@ test.beforeEach(async ({ page, context }) => {
 
 test('visual motion plays on entry, settles, and respects reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
-  await page.goto('/enterprise');
+  await page.goto('/enterprise/cohort-tracking');
   const offscreenGraphic = page.locator('[data-visual-motion]:has(.ent-evidence-date)').last();
   await expect(offscreenGraphic).not.toHaveClass(/is-motion-visible/);
   const graphic = page.locator('.ent-outcome [data-visual-motion]').first();
@@ -49,7 +49,7 @@ for (const theme of ['light', 'dark']) {
       await page.setViewportSize({ width, height: 960 });
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
       await page.addInitScript(value => localStorage.setItem('theme-preference', value), theme);
-      await page.goto('/enterprise');
+      await page.goto('/enterprise/cohort-tracking');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText('Know who’s moving. Help who’s stuck.');
       await expect(page.getByText('Real product · Sample data', { exact: true }).first()).toBeVisible();
       await expect(page.getByText(/Free for our first/)).toHaveCount(0);
@@ -114,7 +114,9 @@ for (const theme of ['light', 'dark']) {
 }
 
 test('buyers returning from the Payment Link see who will contact them', async ({ page }) => {
+  // The Payment Link still returns to /enterprise?pilot=paid; the overview forwards it to the pilot page.
   await page.goto('/enterprise?pilot=paid');
+  await expect(page).toHaveURL(/\/enterprise\/cohort-tracking\?pilot=paid$/);
   const banner = page.locator('.ent-paid');
   await expect(banner).toContainText('Your pilot is booked');
   await expect(banner).toContainText('Javier Alonso will email you within one working day');
@@ -130,9 +132,12 @@ for (const success of [true, false]) {
       const body = route.request().postDataJSON();
       expect(body.email).toBe('preview@example.com');
       expect(body.message).toContain('Organization: Preview Program');
+      expect(body.message).toContain('Offer: Cohort Tracking System');
       await route.fulfill({ status: success ? 200 : 500, json: success ? { success: true } : { error: 'Mock failure' } });
     });
+    // Old /enterprise#talk links are forwarded to the pilot page's form.
     await page.goto('/enterprise#talk');
+    await expect(page).toHaveURL(/\/enterprise\/cohort-tracking#talk$/);
     await page.getByLabel('Your name').fill('Preview Tester');
     await page.getByLabel('Work email').fill('preview@example.com');
     await page.getByLabel('Organization', { exact: false }).fill('Preview Program');

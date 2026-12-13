@@ -27,8 +27,10 @@ test('each audience page has a route; only Enterprise is in the navbar', () => {
   // The navbar stays short (2026-10-16): its For founders entry (2026-10-17) is
   // a menu of founder tools, not the /for-founders page, and investors wait
   // for case studies.
-  assert.equal(enterprise.ENTERPRISE_PATH, '/enterprise');
-  assert.match(navbar, /label: "Enterprise", href: "\/enterprise"/);
+  // Offer test (2026-12-12): Cohort Tracking moved under /enterprise, which is
+  // now the overview, and Enterprise is a menu of the offers (tests/enterprise-offers.test.ts).
+  assert.equal(enterprise.ENTERPRISE_PATH, '/enterprise/cohort-tracking');
+  assert.match(navbar, /label: "Enterprise", links: enterpriseLinks/);
   assert.doesNotMatch(navbar, /href: "\/for-founders"|href: "\/for-investors"|for-programs/);
 });
 
@@ -127,7 +129,7 @@ test('the pilot promises a process and evidence, and shows proof without inventi
   assert.ok(enterprisePage.indexOf('<OutcomeCards') < enterprisePage.indexOf('<SampleReport'));
   assert.match(visuals, /Real product · Sample data/);
   assert.match(visuals, /Illustrative report · Fictional data/);
-  const route = INDEXABLE_ROUTES.find((entry: { path: string }) => entry.path === '/enterprise');
+  const route = INDEXABLE_ROUTES.find((entry: { path: string }) => entry.path === enterprise.ENTERPRISE_PATH);
   assert.equal(route.heroHeading, enterprise.ENTERPRISE_HERO.titleLead + ' ' + enterprise.ENTERPRISE_HERO.titleAccent);
   assert.equal(route.heroCopy, enterprise.ENTERPRISE_HERO.lede);
   assert.match(enterprisePage, /ENTERPRISE_REPORT\.points\.map/);

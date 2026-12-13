@@ -13,8 +13,10 @@ import {
   Handshake,
   IdCard,
   Info,
+  LayoutDashboard,
   Lightbulb,
   type LucideIcon,
+  Megaphone,
   Menu,
   Mic,
   Newspaper,
@@ -37,7 +39,15 @@ import ctLogoNav132 from "@/assets/ct-logo-small-132.webp";
 import { cn } from "@/lib/utils";
 import { usePageAnalytics } from "@/hooks/usePageAnalytics";
 import { useCTAAttribution } from "@/hooks/useCTAAttribution";
-import { PILOT_CALL_URL } from "@/config/pilotCall";
+import {
+  ENTERPRISE_NAV_ORDER,
+  ENTERPRISE_OFFERS,
+  ENTERPRISE_OVERVIEW_PATH,
+  enterpriseNavCta,
+  offerForPath,
+  type EnterpriseOfferKey,
+} from "@/config/enterpriseOffers";
+import { trackEnterpriseCta } from "@/lib/enterpriseExperiment";
 
 // Menu items carry a one-line description (from each page's own copy) and a
 // colour for their icon tile in the desktop dropdown (2026-11-18, Javier's
@@ -68,6 +78,18 @@ const exploreLinks: VisitorLink[] = [
   { label: "Startup Pedia", href: "/startup-pedia", icon: BookMarked, tone: "sky", description: "Clear answers for your next decision" },
 ];
 
+// The Enterprise menu (offer test, 2026-12-12): the overview first (a dropdown
+// trigger can't link to it itself), then one entry per offer in
+// ENTERPRISE_NAV_ORDER (Javier, 2026-12-13). exact, so the overview isn't lit
+// on the offer pages.
+const ENTERPRISE_ICONS: Record<EnterpriseOfferKey, LucideIcon> = { cohort_tracking: LayoutDashboard, applicant_acquisition: Megaphone };
+const enterpriseLinks: VisitorLink[] = [
+  { label: "All enterprise solutions", href: ENTERPRISE_OVERVIEW_PATH, icon: Building2, tone: "sky", exact: true, description: "Both offers side by side" },
+  ...ENTERPRISE_NAV_ORDER.map((key) => ENTERPRISE_OFFERS[key])
+    .filter((offer) => offer.enabled)
+    .map((offer) => ({ label: offer.nav.label, href: offer.path, icon: ENTERPRISE_ICONS[offer.key], tone: offer.nav.tone, description: offer.nav.description })),
+];
+
 // The bar in display order (2026-10-17). Home is covered by the brand lockup.
 // For founders and Enterprise sit side by side, one per audience (B2B2C
 // repositioning); Enterprise is the programs page.
@@ -76,7 +98,7 @@ const visitorEntries: VisitorEntry[] = [
   // otherwise light this entry up while the visitor is somewhere else entirely.
   { label: "Try Pulse", href: "/demo", icon: PlayCircle, exact: true },
   { label: "For founders", links: founderLinks, icon: Lightbulb },
-  { label: "Enterprise", href: "/enterprise", icon: Building2 },
+  { label: "Enterprise", links: enterpriseLinks, icon: Building2 },
   { label: "Explore", links: exploreLinks, icon: Compass },
   { label: "About", href: "/about", icon: Info },
   { label: "Pricing", href: "/pricing", icon: DollarSign },
@@ -108,9 +130,14 @@ const LegacyVisitorNavbar = () => {
     setMobileOpen(false);
   }, [location.pathname, location.hash]);
 
-  // On /enterprise the visitor is a program, not a founder, so the main button
-  // books a pilot call (the form on that page) instead of founder sign-up.
-  const onEnterprise = location.pathname === "/enterprise";
+  // Under /enterprise the visitor is a program, not a founder, so the main
+  // button is the current offer's call link instead of founder sign-up.
+  const enterpriseCta = enterpriseNavCta(location.pathname);
+  const onEnterprise = Boolean(enterpriseCta);
+  const trackEnterpriseNav = (label: string) => {
+    trackNavClick(label);
+    trackEnterpriseCta(offerForPath(location.pathname)?.key ?? "overview", enterpriseCta?.label ?? label, "navbar");
+  };
 
   const isActive = (href: string, sectionId?: string, exact?: boolean) => {
     if (sectionId) {
@@ -276,10 +303,10 @@ const LegacyVisitorNavbar = () => {
                 </Link>
               </Button>
               <Button asChild size="sm" className={onEnterprise ? "gap-2" : "gap-2 nav-join-glow"}>
-                {onEnterprise ? (
-                  <a href={PILOT_CALL_URL} target="_blank" rel="noopener noreferrer" onClick={() => trackNavClick("Book a pilot call")}>
+                {enterpriseCta ? (
+                  <a href={enterpriseCta.href} data-nav-cta="enterprise" {...(enterpriseCta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => trackEnterpriseNav(enterpriseCta.label)}>
                     <CalendarDays className="h-4 w-4" aria-hidden="true" />
-                    Book a pilot call
+                    {enterpriseCta.label}
                   </a>
                 ) : (
                   <Link to="/signup" onClick={() => { trackNavClick("Join Today"); setAttribution('navbar_join_today', location.pathname); }}>
@@ -334,10 +361,10 @@ const LegacyVisitorNavbar = () => {
                     </Link>
                   </Button>
                   <Button asChild className="w-full">
-                    {onEnterprise ? (
-                      <a href={PILOT_CALL_URL} target="_blank" rel="noopener noreferrer" onClick={() => trackNavClick("Mobile Book a pilot call")}>
+                    {enterpriseCta ? (
+                      <a href={enterpriseCta.href} data-nav-cta="enterprise" {...(enterpriseCta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => trackEnterpriseNav(`Mobile ${enterpriseCta.label}`)}>
                         <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" />
-                        Book a pilot call
+                        {enterpriseCta.label}
                       </a>
                     ) : (
                       <Link to="/signup" onClick={() => { trackNavClick("Mobile Join Today"); setAttribution('navbar_join_today', location.pathname); }}>

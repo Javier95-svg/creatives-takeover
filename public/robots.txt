@@ -13,6 +13,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics
@@ -47,6 +48,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics
@@ -81,6 +83,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics
@@ -115,6 +118,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics
@@ -149,6 +153,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics
@@ -183,6 +188,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics
@@ -217,6 +223,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics
@@ -251,6 +258,7 @@ Disallow: /start/
 Disallow: /dashboard
 Disallow: /account
 Disallow: /messages
+Disallow: /cohort-summary/
 Disallow: /setup-quiz
 Disallow: /focus-funnel
 Disallow: /core-metrics

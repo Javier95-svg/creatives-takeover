@@ -37,7 +37,8 @@ test('the bar runs Try Pulse, For founders, Enterprise, Explore, About, Pricing'
   assert.deepEqual(labels, ['Try Pulse', 'For founders', 'Enterprise', 'Explore', 'About', 'Pricing']);
   assert.match(table, /label: "For founders", links: founderLinks/);
   assert.match(table, /label: "Explore", links: exploreLinks/);
-  assert.match(table, /label: "Enterprise", href: "\/enterprise"/);
+  // A menu since the offer test (2026-12-12): overview, Applicant Acquisition, Cohort Tracking.
+  assert.match(table, /label: "Enterprise", links: enterpriseLinks/);
   assert.equal(source.match(/<DropdownMenuTrigger/g)?.length, 1, 'one dropdown trigger, rendered for each menu entry');
 });
 

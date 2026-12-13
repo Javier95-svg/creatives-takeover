@@ -55,7 +55,7 @@ export function InstitutionsPanel() {
         </p>
         <div className="flex flex-wrap gap-2">
           <Button asChild size="sm" onClick={() => trackPlatformTourPartnershipClicked({ panel: 'for-institutions', destination: '/enterprise' })}>
-            <Link to="/enterprise#talk">For programs</Link>
+            <Link to="/enterprise">For programs</Link>
           </Button>
           <Button asChild variant="outline" size="sm" onClick={() => trackPlatformTourPartnershipClicked({ panel: 'for-institutions', destination: '/for-investors' })}>
             <Link to="/for-investors#talk">For investors</Link>
