@@ -1,0 +1,61 @@
+/*
+ * Podcast wallpaper (PodcastWallpaper.tsx): acoustic pyramid foam with a red
+ * ON AIR glow. Fixed under the content (main is z-10).
+ */
+.pdw {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.pdw-foam {
+  position: absolute;
+  inset: 0;
+  display: block;
+  /* Full foam in the margins, a faint trace behind the 72rem content column. */
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 46rem), rgba(0, 0, 0, 0.1) calc(50% - 37rem), rgba(0, 0, 0, 0.1) calc(50% + 37rem), #000 calc(50% + 46rem), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 46rem), rgba(0, 0, 0, 0.1) calc(50% - 37rem), rgba(0, 0, 0, 0.1) calc(50% + 37rem), #000 calc(50% + 46rem), #000 100%);
+}
+
+.pdw-top { fill: #fff; opacity: 0.6; }
+.pdw-right { fill: #000; opacity: 0.06; }
+.pdw-bottom { fill: #000; opacity: 0.1; }
+.pdw-left { fill: #000; opacity: 0.035; }
+.dark .pdw-top { opacity: 0.07; }
+.dark .pdw-right { opacity: 0.25; }
+.dark .pdw-bottom { opacity: 0.45; }
+.dark .pdw-left { fill: #fff; opacity: 0.035; }
+
+.pdw-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(0, 0, 0, 0.05));
+}
+.dark .pdw-vignette { background: radial-gradient(ellipse at 50% 40%, transparent 40%, rgba(0, 0, 0, 0.45)); }
+
+.pdw-onair {
+  position: absolute;
+  left: 50%;
+  top: -30rem;
+  width: 80rem;
+  height: 60rem;
+  margin-left: -40rem;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, hsl(0 85% 55% / 0.16), transparent 62%);
+}
+.dark .pdw-onair { background: radial-gradient(ellipse at center, hsl(0 85% 55% / 0.2), transparent 62%); }
+
+/* The ON AIR light breathes slowly. */
+@media (prefers-reduced-motion: no-preference) {
+  .pdw-onair { animation: pdw-breathe 7s ease-in-out infinite; }
+}
+@keyframes pdw-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.7; }
+}
+
+@media print {
+  .pdw { display: none; }
+}

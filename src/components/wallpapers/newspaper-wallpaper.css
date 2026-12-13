@@ -1,0 +1,51 @@
+/*
+ * Newspaper wallpaper (NewspaperWallpaper.tsx): warm newsprint, paper grain,
+ * CMYK halftone in two corners. Fixed under the content (main is z-10).
+ */
+.npw {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: hsl(42 33% 95%);
+}
+.dark .npw { background: hsl(40 7% 10%); }
+
+.npw-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.5;
+  mix-blend-mode: multiply;
+}
+.dark .npw-grain { opacity: 0.22; mix-blend-mode: screen; }
+
+/* The halftone never reaches the 72rem content column. */
+.npw-corners {
+  position: absolute;
+  inset: 0;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 46rem), transparent calc(50% - 37rem), transparent calc(50% + 37rem), #000 calc(50% + 46rem), #000 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 calc(50% - 46rem), transparent calc(50% - 37rem), transparent calc(50% + 37rem), #000 calc(50% + 46rem), #000 100%);
+}
+
+.npw-ht {
+  position: absolute;
+  width: 62rem;
+  height: 62rem;
+  opacity: 0.55;
+  mix-blend-mode: multiply;
+  -webkit-mask-image: radial-gradient(circle at 50% 50%, #000 0, rgba(0, 0, 0, 0.5) 28%, transparent 62%);
+  mask-image: radial-gradient(circle at 50% 50%, #000 0, rgba(0, 0, 0, 0.5) 28%, transparent 62%);
+}
+.dark .npw-ht { opacity: 0.24; mix-blend-mode: screen; }
+.npw-ht--tl { left: -20rem; top: -22rem; }
+.npw-ht--br { right: -22rem; bottom: -26rem; }
+
+/* Without real side margins there is no room for it: paper and grain only. */
+@media (max-width: 1319px) {
+  .npw-corners { display: none; }
+}
+
+@media print {
+  .npw { display: none; }
+}

@@ -1,111 +1,84 @@
-import MarginWallpaper, { Sketch } from "./MarginWallpaper";
+import type { CSSProperties } from "react";
+import "./marketplace-wallpaper.css";
 
-// Marketplace wallpaper (2026-12-13): blueprint lines of what happens on the
-// page, partner companies reviewed by our team whose decks founders read and
-// whom they message. A pitch-deck slide, a message, a founder joined to a
-// partner, a "reviewed" seal, a partner's card and the work they deliver (a
-// site, operations), in the margins only. Frame and rules: MarginWallpaper.tsx.
+// Marketplace wallpaper (2026-12-13, "The right fit", picked by Javier from three
+// prototypes): a jigsaw tessellation pressed blind into the page like an embossed
+// letterhead, and in the side margins a few pieces inked founder blue and partner
+// amber, locked together. The marketplace is about finding the partner that fits.
+// The relief fades to a faint trace behind the content column, so text stays clean.
 
-const Deck = () => (
-  <Sketch viewBox="0 0 200 170" delay={150}>
-    <path pathLength={1} d="M20 20 L180 20 L180 120 L20 120 Z" />
-    <path pathLength={1} d="M36 40 L110 40" />
-    <path pathLength={1} d="M36 52 L86 52" />
-    <path pathLength={1} d="M48 104 L48 86 M72 104 L72 74 M96 104 L96 80 M120 104 L120 64" />
-    <path className="mwp-accent" pathLength={1} d="M144 104 L144 50" />
-    <path pathLength={1} d="M38 106 L162 106" />
-    <path pathLength={1} d="M100 120 L100 140 M76 152 L100 140 L124 152" />
-    <text x="100" y="166">deck</text>
-  </Sketch>
-);
+const S = 104; // one piece
+const W = 32 * S; // board wider than any screen, centred on the viewport
+const H = 22 * S;
 
-const Message = () => (
-  <Sketch viewBox="0 0 200 160" delay={450}>
-    <path pathLength={1} d="M24 40 L176 40 L176 132 L24 132 Z" />
-    <path pathLength={1} d="M24 42 L100 96 L176 42" />
-    <path pathLength={1} d="M24 132 L80 86 M176 132 L120 86" />
-    <path className="mwp-accent" pathLength={1} d="M132 12 L186 12 C192 12 196 16 196 22 L196 38 C196 44 192 48 186 48 L160 48 L150 58 L151 48 L132 48 C126 48 122 44 122 38 L122 22 C122 16 126 12 132 12 Z" />
-    <circle className="mwp-fill-accent" cx="146" cy="30" r="2.5" />
-    <circle className="mwp-fill-accent" cx="159" cy="30" r="2.5" />
-    <circle className="mwp-fill-accent" cx="172" cy="30" r="2.5" />
-  </Sketch>
-);
+const hEdge = (x: number, y: number, s: number, d: number) => {
+  const t = s * 0.2 * d;
+  return `M${x},${y} L${x + s * 0.37},${y} C${x + s * 0.4},${y} ${x + s * 0.42},${y + t * 0.3} ${x + s * 0.38},${y + t * 0.6} C${x + s * 0.33},${y + t * 1.1} ${x + s * 0.4},${y + t * 1.3} ${x + s * 0.5},${y + t * 1.3} C${x + s * 0.6},${y + t * 1.3} ${x + s * 0.67},${y + t * 1.1} ${x + s * 0.62},${y + t * 0.6} C${x + s * 0.58},${y + t * 0.3} ${x + s * 0.6},${y} ${x + s * 0.63},${y} L${x + s},${y}`;
+};
+const vEdge = (x: number, y: number, s: number, d: number) => {
+  const t = s * 0.2 * d;
+  return `M${x},${y} L${x},${y + s * 0.37} C${x},${y + s * 0.4} ${x + t * 0.3},${y + s * 0.42} ${x + t * 0.6},${y + s * 0.38} C${x + t * 1.1},${y + s * 0.33} ${x + t * 1.3},${y + s * 0.4} ${x + t * 1.3},${y + s * 0.5} C${x + t * 1.3},${y + s * 0.6} ${x + t * 1.1},${y + s * 0.67} ${x + t * 0.6},${y + s * 0.62} C${x + t * 0.3},${y + s * 0.58} ${x},${y + s * 0.6} ${x},${y + s * 0.63} L${x},${y + s}`;
+};
+// Tabs alternate in a checkerboard, so the board repeats every 2 x 2 pieces.
+const dir = (i: number, j: number) => ((i + j) % 2 === 0 ? 1 : -1);
 
-const Connection = () => (
-  <Sketch viewBox="0 0 200 170" delay={750}>
-    <circle pathLength={1} cx="44" cy="60" r="22" />
-    <circle pathLength={1} cx="44" cy="54" r="7" />
-    <path pathLength={1} d="M30 74 C34 64 54 64 58 74" />
-    <path pathLength={1} d="M138 44 L182 44 L182 88 L138 88 Z" />
-    <path pathLength={1} d="M148 88 L148 64 L160 64 L160 88 M166 56 L174 56 M166 66 L174 66 M146 54 L154 54" />
-    <path className="mwp-accent" pathLength={1} d="M68 62 C92 40 112 40 136 62" />
-    <path className="mwp-accent" pathLength={1} d="M127 54 L136 62 L124 65" />
-    <text x="44" y="108">founder</text>
-    <text x="160" y="108">partner</text>
-    <path className="mwp-dash" d="M44 120 C70 150 130 150 160 120" />
-  </Sketch>
-);
+// One 2 x 2 tile. Edges on the far borders are repeated so tabs that cross a
+// tile border are drawn from both sides.
+const TILE = (() => {
+  const parts: string[] = [];
+  for (let j = 0; j <= 2; j++) for (let i = 0; i < 2; i++) parts.push(hEdge(i * S, j * S, S, dir(i, j)));
+  for (let i = 0; i <= 2; i++) for (let j = 0; j < 2; j++) parts.push(vEdge(i * S, j * S, S, dir(i, j)));
+  return parts.join(" ");
+})();
 
-const ReviewedSeal = () => (
-  <Sketch viewBox="0 0 200 190" delay={300}>
-    <path
-      pathLength={1}
-      d="M100 18 L112 30 L129 27 L134 43 L150 50 L146 67 L156 81 L144 93 L146 110 L129 115 L121 130 L104 125 L90 135 L79 122 L62 121 L59 104 L45 94 L52 79 L46 63 L61 54 L64 37 L81 36 L90 21 Z"
-    />
-    <circle pathLength={1} cx="100" cy="76" r="34" />
-    <path className="mwp-accent" pathLength={1} d="M84 77 L96 89 L118 64" />
-    <path pathLength={1} d="M78 128 L68 172 L86 162 L96 178 L104 132" />
-    <path pathLength={1} d="M122 128 L132 172 L114 162 L104 178" />
-    <text x="100" y="152">reviewed</text>
-  </Sketch>
-);
+const tail = (edge: string) => edge.replace(/^M\S+ /, "");
+const piece = (i: number, j: number) => {
+  const x = i * S;
+  const y = j * S;
+  return [
+    `M${x},${y}`,
+    tail(hEdge(x, y, S, dir(i, j))),
+    tail(vEdge(x + S, y, S, dir(i + 1, j))),
+    tail(hEdge(x + S, y + S, -S, -dir(i, j + 1))),
+    tail(vEdge(x, y + S, -S, -dir(i, j))),
+    "Z",
+  ].join(" ");
+};
 
-const PartnerCard = () => (
-  <Sketch viewBox="0 0 200 150" delay={600}>
-    <path pathLength={1} d="M18 24 L182 24 L182 124 L18 124 Z" />
-    <circle pathLength={1} cx="52" cy="62" r="18" />
-    <path pathLength={1} d="M82 52 L160 52" />
-    <path pathLength={1} d="M82 66 L138 66" />
-    <path pathLength={1} d="M34 98 L96 98 M34 108 L80 108" />
-    <path className="mwp-accent" pathLength={1} d="M120 92 L166 92 L166 112 L120 112 Z" />
-    <text className="mwp-accent" x="143" y="106">deck</text>
-  </Sketch>
-);
-
-const Delivery = () => (
-  <Sketch viewBox="0 0 210 180" delay={900}>
-    <path pathLength={1} d="M14 22 L150 22 L150 116 L14 116 Z" />
-    <path pathLength={1} d="M14 38 L150 38" />
-    <circle className="mwp-fill" cx="24" cy="30" r="2.5" />
-    <circle className="mwp-fill" cx="33" cy="30" r="2.5" />
-    <path pathLength={1} d="M28 54 L92 54 M28 66 L74 66" />
-    <path pathLength={1} d="M100 52 L136 52 L136 92 L100 92 Z" />
-    <path pathLength={1} d="M28 82 L58 82 L58 100 L28 100 Z" />
-    <circle pathLength={1} cx="160" cy="128" r="26" />
-    <circle className="mwp-accent" pathLength={1} cx="160" cy="128" r="9" />
-    <path pathLength={1} d="M160 96 L160 104 M160 152 L160 160 M128 128 L136 128 M184 128 L192 128 M138 106 L143 111 M177 145 L182 150 M182 106 L177 111 M143 145 L138 150" />
-    <text x="82" y="140">build · run</text>
-  </Sketch>
-);
+// Board column 16 sits on the viewport centre, so columns 8-9 and 22-23 land in
+// the side margins on laptop and desktop widths.
+const PIECES: { i: number; j: number; tone: "blue" | "amber"; delay: number }[] = [
+  { i: 9, j: 2, tone: "blue", delay: 200 },
+  { i: 9, j: 3, tone: "amber", delay: 420 },
+  { i: 22, j: 1, tone: "amber", delay: 320 },
+  { i: 23, j: 1, tone: "blue", delay: 540 },
+  { i: 8, j: 7, tone: "amber", delay: 660 },
+  { i: 22, j: 6, tone: "blue", delay: 760 },
+  { i: 22, j: 7, tone: "amber", delay: 980 },
+];
 
 const MarketplaceWallpaper = () => (
-  <MarginWallpaper
-    variant="mwp--market"
-    left={
-      <>
-        <Deck />
-        <Message />
-        <Connection />
-      </>
-    }
-    right={
-      <>
-        <ReviewedSeal />
-        <PartnerCard />
-        <Delivery />
-      </>
-    }
-  />
+  <div className="mkw" aria-hidden="true" data-crawler-skip>
+    <svg className="mkw-board" width={W} height={H} viewBox={`0 0 ${W} ${H}`} focusable="false">
+      <defs>
+        <pattern id="mkw-tile" width={2 * S} height={2 * S} patternUnits="userSpaceOnUse">
+          <path d={TILE} className="mkw-hi" transform="translate(1 1)" />
+          <path d={TILE} className="mkw-sh" />
+        </pattern>
+      </defs>
+      <rect width={W} height={H} fill="url(#mkw-tile)" />
+      <g className="mkw-pieces">
+        {PIECES.map((p) => (
+          <path
+            key={`${p.i}-${p.j}`}
+            d={piece(p.i, p.j)}
+            className={`mkw-piece mkw-piece--${p.tone}`}
+            style={{ ["--mkw-d" as string]: `${p.delay}ms` } as CSSProperties}
+          />
+        ))}
+      </g>
+    </svg>
+  </div>
 );
 
 export default MarketplaceWallpaper;
