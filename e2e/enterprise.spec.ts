@@ -158,7 +158,7 @@ for (const success of [true, false]) {
   });
 }
 
-test('Book a pilot call opens the qualifying quiz, and submitting it opens the calendar', async ({ page }) => {
+test('Book a pilot call opens the qualifying quiz, and submitting it opens the calendar in a new tab', async ({ page }) => {
   await page.goto('/enterprise/cohort-tracking');
   await page.getByRole('button', { name: 'Reject All' }).click({ timeout: 3000 }).catch(() => {});
   await page.locator('.ent-hero__ctas').getByRole('link', { name: 'Book a pilot call' }).click();
@@ -166,11 +166,15 @@ test('Book a pilot call opens the qualifying quiz, and submitting it opens the c
   const frame = page.locator('iframe[src*="form.typeform.com/to/EPRRkJNV"]');
   await expect(frame).toBeVisible();
   expect(page.url()).toContain('/enterprise/cohort-tracking');
-  // Typeform tells the embed the form was submitted; the visitor lands on the calendar.
+  // Typeform tells the embed the form was submitted; the calendar opens in a new tab and this page stays.
   const embedId = new URL((await frame.getAttribute('src')) ?? '').searchParams.get('typeform-embed-id');
   expect(embedId).toBeTruthy();
+  const calendarTab = page.waitForEvent('popup');
   await page.evaluate((id) => window.postMessage({ type: 'form-submit', embedId: id, responseId: 'test' }, '*'), embedId);
-  await page.waitForURL('https://cal.com/javier-creatives-takeover/30min');
+  const tab = await calendarTab;
+  await tab.waitForURL('https://cal.com/javier-creatives-takeover/30min');
+  expect(page.url()).toContain('/enterprise/cohort-tracking');
+  await expect(frame).toBeHidden();
 });
 
 test('the navbar "Book a pilot call" on Cohort Tracking opens the quiz too', async ({ page }) => {
