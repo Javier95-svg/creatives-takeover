@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CAL_BOOKING_URL, PILOT_CALL_URL, PILOT_QUIZ_URL } from "@/config/pilotCall";
+import { CAL_BOOKING_URL, PILOT_QUIZ_URL } from "@/config/pilotCall";
 import { PILOT_PAID_PARAM, PILOT_PAID_VALUE } from "@/config/pilotOffer";
 import { useLocation } from "react-router-dom";
 import {
@@ -41,6 +41,7 @@ import { usePageAnalytics } from "@/hooks/usePageAnalytics";
 import { captureEvent } from "@/lib/analytics";
 import { ENTERPRISE_OFFERS, ENTERPRISE_OVERVIEW_PATH } from "@/config/enterpriseOffers";
 import { trackEnterpriseCta, useEnterpriseScrollDepth, useEnterpriseSeen, useEnterpriseView } from "@/lib/enterpriseExperiment";
+import { openPilotQuiz } from "@/lib/pilotQuiz";
 import { revealDelay, SectionHead, useHashScroll, useScrollReveal, useVisualMotion } from "@/components/enterprise/pageMotion";
 import {
   ENTERPRISE_CONTACT,
@@ -200,8 +201,8 @@ const Enterprise = () => {
                   </ul>
 
                   <div className="ent-hero__ctas">
-                    {/* Straight to Javier's Cal page; new tab (src/config/pilotCall.ts). */}
-                    <a href={PILOT_CALL_URL} target="_blank" rel="noopener noreferrer" className="ent-btn ent-btn--primary" onClick={() => track(ENTERPRISE_HERO.primaryCta, "hero")}>
+                    {/* The qualifying quiz over the page, then Javier's Cal page (src/lib/pilotQuiz.ts). */}
+                    <a href={PILOT_QUIZ_URL} target="_blank" rel="noopener noreferrer" className="ent-btn ent-btn--primary" onClick={(event) => { track(ENTERPRISE_HERO.primaryCta, "hero"); openPilotQuiz(event, "hero"); }}>
                       {ENTERPRISE_HERO.primaryCta}
                       <ArrowRight aria-hidden="true" />
                     </a>
@@ -333,11 +334,14 @@ const Enterprise = () => {
                   </ul>
                   <div className="ent-price__ctas">
                     <a
-                      href={PILOT_CALL_URL}
+                      href={PILOT_QUIZ_URL}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="ent-btn ent-btn--primary"
-                      onClick={() => track(ENTERPRISE_SCOPE.callCta, "pilot")}
+                      onClick={(event) => {
+                        track(ENTERPRISE_SCOPE.callCta, "pilot");
+                        openPilotQuiz(event, "pilot");
+                      }}
                     >
                       {ENTERPRISE_SCOPE.callCta}
                       <ArrowRight aria-hidden="true" />
@@ -424,7 +428,7 @@ const Enterprise = () => {
                     {/* The Typeform as a quiet alternative: the form beside it is the main action here. */}
                     <p className="ent-contact__alt">
                       {ENTERPRISE_CONTACT.quizPrompt}{" "}
-                      <a href={PILOT_QUIZ_URL} target="_blank" rel="noopener noreferrer" onClick={() => track(ENTERPRISE_CONTACT.quizLink, "contact")}>
+                      <a href={PILOT_QUIZ_URL} target="_blank" rel="noopener noreferrer" onClick={(event) => { track(ENTERPRISE_CONTACT.quizLink, "contact"); openPilotQuiz(event, "contact"); }}>
                         {ENTERPRISE_CONTACT.quizLink}
                         <ArrowRight aria-hidden="true" />
                       </a>

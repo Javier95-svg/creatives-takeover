@@ -44,7 +44,7 @@ for (const theme of ['light', 'dark']) {
       await expect(page.locator('.acq main')).not.toContainText(/guarantee/i);
       // Its own look (acquisition.css), not the Cohort Tracking page's.
       await expect(page.locator('.ent')).toHaveCount(0);
-      // Every "Request early access" button opens the calendar, like "Book a pilot call" on Cohort Tracking.
+      // Every "Request early access" button opens the calendar directly (Cohort Tracking goes through its quiz first).
       const accessLinks = page.getByRole('link', { name: 'Request early access' });
       expect(await accessLinks.count()).toBeGreaterThanOrEqual(2);
       for (const link of await accessLinks.all()) {

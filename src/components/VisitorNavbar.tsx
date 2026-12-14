@@ -48,6 +48,7 @@ import {
   type EnterpriseOfferKey,
 } from "@/config/enterpriseOffers";
 import { trackEnterpriseCta } from "@/lib/enterpriseExperiment";
+import { openPilotQuiz } from "@/lib/pilotQuiz";
 
 // Menu items carry a one-line description (from each page's own copy) and a
 // colour for their icon tile in the desktop dropdown (2026-11-18, Javier's
@@ -304,7 +305,7 @@ const LegacyVisitorNavbar = () => {
               </Button>
               <Button asChild size="sm" className={onEnterprise ? "gap-2" : "gap-2 nav-join-glow"}>
                 {enterpriseCta ? (
-                  <a href={enterpriseCta.href} data-nav-cta="enterprise" {...(enterpriseCta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => trackEnterpriseNav(enterpriseCta.label)}>
+                  <a href={enterpriseCta.href} data-nav-cta="enterprise" {...(enterpriseCta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={(event) => { trackEnterpriseNav(enterpriseCta.label); if (enterpriseCta.quiz) openPilotQuiz(event, "navbar"); }}>
                     <CalendarDays className="h-4 w-4" aria-hidden="true" />
                     {enterpriseCta.label}
                   </a>
@@ -362,7 +363,7 @@ const LegacyVisitorNavbar = () => {
                   </Button>
                   <Button asChild className="w-full">
                     {enterpriseCta ? (
-                      <a href={enterpriseCta.href} data-nav-cta="enterprise" {...(enterpriseCta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={() => trackEnterpriseNav(`Mobile ${enterpriseCta.label}`)}>
+                      <a href={enterpriseCta.href} data-nav-cta="enterprise" {...(enterpriseCta.external ? { target: "_blank", rel: "noopener noreferrer" } : {})} onClick={(event) => { trackEnterpriseNav(`Mobile ${enterpriseCta.label}`); if (enterpriseCta.quiz) openPilotQuiz(event, "navbar_mobile"); }}>
                         <CalendarDays className="mr-2 h-4 w-4" aria-hidden="true" />
                         {enterpriseCta.label}
                       </a>

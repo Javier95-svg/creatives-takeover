@@ -63,10 +63,12 @@ test('the navbar offers each page and a call link anywhere under /enterprise', (
   assert.equal(enterpriseNavCta('/enterprise/applicant-acquisition')?.label, 'Contact Us');
   assert.equal(enterpriseNavCta('/pricing'), undefined);
   assert.equal(enterpriseNavCta('/enterprises'), undefined);
-  // Both offers' main buttons open the calendar, so the two funnels match.
-  for (const offer of ACTIVE_ENTERPRISE_OFFERS) {
-    assert.equal(offer.navCta.href, 'https://cal.com/javier-creatives-takeover/30min');
-  }
+  // Cohort Tracking goes through the qualifying quiz, then the calendar (Javier, 2026-12-13);
+  // Applicant Acquisition opens the calendar directly.
+  assert.equal(ENTERPRISE_OFFERS.cohort_tracking.navCta.href, 'https://form.typeform.com/to/EPRRkJNV');
+  assert.equal(ENTERPRISE_OFFERS.cohort_tracking.navCta.quiz, true);
+  assert.equal(ENTERPRISE_OFFERS.applicant_acquisition.navCta.href, 'https://cal.com/javier-creatives-takeover/30min');
+  assert.notEqual(ENTERPRISE_OFFERS.applicant_acquisition.navCta.quiz, true);
 });
 
 test('every lead and event is counted against one offer', () => {

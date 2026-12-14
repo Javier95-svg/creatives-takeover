@@ -12,7 +12,7 @@
  * without touching the pages. Plan and decision rule: docs/enterprise/offer-test.md.
  */
 // Relative with the extension so node tests can import this file (tests/enterprise-offers.test.ts).
-import { PILOT_CALL_URL } from "./pilotCall.ts";
+import { PILOT_CALL_URL, PILOT_QUIZ_URL } from "./pilotCall.ts";
 
 /** Sent with every event of the test, so the comparison can be filtered to it. */
 export const ENTERPRISE_EXPERIMENT = "enterprise_offer_test_2026_12";
@@ -28,6 +28,8 @@ export type EnterpriseNavCta = {
   href: string;
   /** Opens in a new tab (the calendar); in-page anchors stay in the tab. */
   external: boolean;
+  /** Opens the qualifying quiz over the page, then the calendar (src/lib/pilotQuiz.ts). */
+  quiz?: boolean;
 };
 
 export type EnterpriseOffer = {
@@ -77,7 +79,8 @@ export const ENTERPRISE_OFFERS: Record<EnterpriseOfferKey, EnterpriseOffer> = {
       ],
       link: "See Cohort Tracking",
     },
-    navCta: { label: "Book a pilot call", href: PILOT_CALL_URL, external: true },
+    // Through the qualifying quiz first, then the calendar (Javier, 2026-12-13).
+    navCta: { label: "Book a pilot call", href: PILOT_QUIZ_URL, external: true, quiz: true },
   },
   applicant_acquisition: {
     key: "applicant_acquisition",

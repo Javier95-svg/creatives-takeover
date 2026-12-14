@@ -47,13 +47,15 @@
 }
 .dark .pdw-onair { background: radial-gradient(ellipse at center, hsl(0 85% 55% / 0.2), transparent 62%); }
 
-/* The ON AIR light breathes slowly. */
+/* The ON AIR light comes on once when the page opens (no endless loops in wallpapers). */
 @media (prefers-reduced-motion: no-preference) {
-  .pdw-onair { animation: pdw-breathe 7s ease-in-out infinite; }
+  .pdw-onair { animation: pdw-on-air 1.6s ease-out 0.2s both; }
 }
-@keyframes pdw-breathe {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.7; }
+@keyframes pdw-on-air {
+  0% { opacity: 0; }
+  40% { opacity: 1; }
+  55% { opacity: 0.6; }
+  100% { opacity: 1; }
 }
 
 @media print {

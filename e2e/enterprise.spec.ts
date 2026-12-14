@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 test.beforeEach(async ({ page, context }) => {
   // Never send test leads or analytics to external services.
   await context.route('https://cal.com/**', route => route.fulfill({ body: '<p>Mock calendar</p>', contentType: 'text/html' }));
+  await context.route('https://form.typeform.com/**', route => route.fulfill({ body: '<p>Mock quiz</p>', contentType: 'text/html' }));
   await page.route('**/*.supabase.co/**', route => route.fulfill({ json: [] }));
   await page.route('**/*posthog.com/**', route => route.abort());
   await page.route('**/*amplitude.com/**', route => route.abort());
@@ -63,12 +64,12 @@ for (const theme of ['light', 'dark']) {
         expect(await section.locator('img, .ent-evidence-card, .ent-report, .ent-setup').count()).toBeGreaterThan(0);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      // Every "Book a pilot call" is a link straight to Javier's calendar, never a form button.
+      // Every "Book a pilot call" here is a link to the qualifying quiz, which then opens the calendar (2026-12-13).
       await expect(page.getByRole('button', { name: 'Book a pilot call' })).toHaveCount(0);
       const bookLinks = page.getByRole('link', { name: 'Book a pilot call' });
       expect(await bookLinks.count()).toBeGreaterThanOrEqual(2);
       for (const link of await bookLinks.all()) {
-        await expect(link).toHaveAttribute('href', 'https://cal.com/javier-creatives-takeover/30min');
+        await expect(link).toHaveAttribute('href', 'https://form.typeform.com/to/EPRRkJNV');
         await expect(link).toHaveAttribute('target', '_blank');
       }
       // The contact panel offers the Typeform as a quiet text link, not a second big button.
@@ -94,7 +95,7 @@ for (const theme of ['light', 'dark']) {
       const pilotCard = page.locator('#pilot .ent-price');
       await expect(pilotCard).toContainText('Scoped to your program');
       await expect(pilotCard).toContainText('written proposal with the scope and price');
-      await expect(pilotCard.getByRole('link', { name: 'Book a pilot call' })).toHaveAttribute('href', 'https://cal.com/javier-creatives-takeover/30min');
+      await expect(pilotCard.getByRole('link', { name: 'Book a pilot call' })).toHaveAttribute('href', 'https://form.typeform.com/to/EPRRkJNV');
       await expect(page.locator('.ent').first()).not.toContainText(/USD\s?\d/);
       await expect(page.getByRole('link', { name: 'Start a pilot', exact: true })).toHaveCount(0);
       await page.getByRole('link', { name: 'See the sample report' }).click();
@@ -156,3 +157,26 @@ for (const success of [true, false]) {
     for (const tab of context.pages()) if (tab !== page) await tab.close();
   });
 }
+
+test('Book a pilot call opens the qualifying quiz, and submitting it opens the calendar', async ({ page }) => {
+  await page.goto('/enterprise/cohort-tracking');
+  await page.getByRole('button', { name: 'Reject All' }).click({ timeout: 3000 }).catch(() => {});
+  await page.locator('.ent-hero__ctas').getByRole('link', { name: 'Book a pilot call' }).click();
+  // The quiz opens over the page, not in a new tab.
+  const frame = page.locator('iframe[src*="form.typeform.com/to/EPRRkJNV"]');
+  await expect(frame).toBeVisible();
+  expect(page.url()).toContain('/enterprise/cohort-tracking');
+  // Typeform tells the embed the form was submitted; the visitor lands on the calendar.
+  const embedId = new URL((await frame.getAttribute('src')) ?? '').searchParams.get('typeform-embed-id');
+  expect(embedId).toBeTruthy();
+  await page.evaluate((id) => window.postMessage({ type: 'form-submit', embedId: id, responseId: 'test' }, '*'), embedId);
+  await page.waitForURL('https://cal.com/javier-creatives-takeover/30min');
+});
+
+test('the navbar "Book a pilot call" on Cohort Tracking opens the quiz too', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/enterprise/cohort-tracking');
+  await page.getByRole('button', { name: 'Reject All' }).click({ timeout: 3000 }).catch(() => {});
+  await page.locator('[data-nav-cta="enterprise"]').first().click();
+  await expect(page.locator('iframe[src*="form.typeform.com/to/EPRRkJNV"]')).toBeVisible();
+});

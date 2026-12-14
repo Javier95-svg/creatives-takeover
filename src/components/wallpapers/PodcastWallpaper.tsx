@@ -2,7 +2,7 @@ import "./podcast-wallpaper.css";
 
 // Podcast wallpaper (2026-12-13, "Studio wall", picked by Javier from three
 // prototypes): the page becomes the acoustic foam wall of a recording booth,
-// lit from above, with a soft red ON AIR glow breathing at the top. The foam
+// lit from above, with a soft red ON AIR glow that comes on at the top. The foam
 // fades to a faint trace behind the content column, so text stays clean.
 
 const PodcastWallpaper = () => (
