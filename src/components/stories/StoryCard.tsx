@@ -11,9 +11,11 @@ interface StoryCardProps {
   article: StorySummary;
   featured?: boolean;
   showHashtags?: boolean;
+  /** First row on screen: load the banner at once instead of lazily. */
+  priority?: boolean;
 }
 
-const StoryCardComponent = ({ article, featured = false, showHashtags = true }: StoryCardProps) => {
+const StoryCardComponent = ({ article, featured = false, showHashtags = true, priority = false }: StoryCardProps) => {
   const navigate = useNavigate();
   // Always open the article in-platform (same tab) so reading and SEO stay on CT.
   const linkUrl = `/newspaper/${article.slug}`;
@@ -40,7 +42,8 @@ const StoryCardComponent = ({ article, featured = false, showHashtags = true }: 
               sizes={featured ? '(min-width: 1024px) 66vw, (min-width: 768px) 90vw, 100vw' : '(min-width: 1280px) 400px, (min-width: 1024px) 33vw, (min-width: 768px) 50vw, 100vw'}
               alt={article.title}
               className="w-full h-full object-cover"
-              loading="lazy"
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
               decoding="async"
               onError={(e) => {
                 const target = e.target as HTMLImageElement;

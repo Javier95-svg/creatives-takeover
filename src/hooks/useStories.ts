@@ -5,9 +5,10 @@ import { toast } from 'sonner';
 import { normalizeHashtag } from '@/utils/hashtagUtils';
 import { useQueryClient } from '@tanstack/react-query';
 import { PUBLIC_LIST_CACHE } from '@/lib/publicListCache';
+import { STORY_LIST_FIELDS, STORY_LIST_QUERY_KEY, fetchPublishedStoryRows } from '@/lib/publicListPrefetch';
 
 // Public listing/search caches never contain article bodies or drafts.
-export const STORY_LIST_FIELDS = 'id,slug,title,banner_image_url,linkedin_post_url,excerpt,hashtags,author_id,status,published_at,meta_title,meta_description,created_at,updated_at';
+export { STORY_LIST_FIELDS };
 export type StorySummary = Omit<StoryArticle, 'body_content'>;
 
 export interface StoryArticle {
@@ -63,16 +64,11 @@ export const useStories = () => {
       setLoading(true);
       
       let stories = await queryClient.fetchQuery({
-        queryKey: ['public-stories', 'list'],
+        queryKey: STORY_LIST_QUERY_KEY,
         ...PUBLIC_LIST_CACHE,
-        queryFn: async ({ signal }) => {
-          const { data, error } = await supabase.from('stories_articles')
-            .select(STORY_LIST_FIELDS).eq('status', 'published')
-            .order('published_at', { ascending: false }).abortSignal(signal);
-          if (error) throw error;
-          return sortStoriesByReleaseDate((data || []) as StorySummary[]);
-        },
-      });
+        // Shared with the boot prefetch, so an in-flight request is reused.
+        queryFn: async ({ signal }) => (await fetchPublishedStoryRows(signal)) as StorySummary[],
+      }) as StorySummary[];
 
       // Case-insensitive tag filtering (client-side for better compatibility)
       if (hashtag) {
@@ -302,7 +298,10 @@ export const useStories = () => {
       // Upload to storage
       const { error: uploadError } = await supabase.storage
         .from('story-banners')
-        .upload(fileName, file, { upsert: true });
+        // Each upload gets a new timestamped name, so the file never changes and
+        // the CDN can keep it (and its resized copies) for a year instead of the
+        // default hour; an uncached resize took ~3 s on the Newspaper grid.
+        .upload(fileName, file, { upsert: true, cacheControl: '31536000' });
 
       if (uploadError) throw uploadError;
 

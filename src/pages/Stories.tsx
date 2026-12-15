@@ -7,6 +7,7 @@ import { StoryCard } from "@/components/stories/StoryCard";
 import StoriesHero from "@/components/stories/StoriesHero";
 import NewspaperWallpaper from "@/components/wallpapers/NewspaperWallpaper";
 import { useStories } from "@/hooks/useStories";
+import { readListSnapshot } from "@/lib/publicListPrefetch";
 import { StoryArticle, StorySummary } from "@/hooks/useStories";
 import { Badge } from "@/components/ui/badge";
 import { Hash, X, FileText, Edit, Calendar, Search, SlidersHorizontal } from "lucide-react";
@@ -52,8 +53,12 @@ const Stories = () => {
   const currentPage = parseInt(searchParams.get("page") || "1", 10);
   const { fetchStories, searchStories, fetchDrafts, loading, isAdmin } = useStories();
   const { user } = useAuth();
-  const [stories, setStories] = useState<StorySummary[]>([]);
+  // The last published list this browser saw shows at once while a fresh copy
+  // loads (see publicListPrefetch); a search starts from the network.
+  const [stories, setStories] = useState<StorySummary[]>(() => (searchQuery ? [] : readListSnapshot<StorySummary>("stories") ?? []));
   const [drafts, setDrafts] = useState<StoryArticle[]>([]);
+  // Until the first answer, an empty list means "not loaded yet", not "none".
+  const [listLoaded, setListLoaded] = useState(false);
   const [searchInput, setSearchInput] = useState(searchQuery);
   const [selectedTopic, setSelectedTopic] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
@@ -128,6 +133,7 @@ const Stories = () => {
             }
             
             setStories(data);
+            setListLoaded(true);
           }
         }
       } catch (error) {
@@ -138,6 +144,7 @@ const Stories = () => {
             setDrafts([]);
           } else {
             setStories([]);
+            setListLoaded(true);
           }
         }
       }
@@ -524,7 +531,7 @@ const Stories = () => {
               )
             ) : (
               /* Published Stories View */
-              loading ? (
+              (loading || !listLoaded) && stories.length === 0 ? (
                 // A ~130px centred spinner was replaced by the full article
                 // grid once the query resolved, pushing everything below it
                 // down — measured CLS 0.30 desktop / 0.25 mobile. StoryCard's
@@ -580,9 +587,9 @@ const Stories = () => {
               ) : (
                 <>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {paginatedStories.map((story) => (
+                  {paginatedStories.map((story, index) => (
                       <div key={story.id} className="relative group">
-                        <StoryCard article={story} />
+                        <StoryCard article={story} priority={currentPage === 1 && index < 3} />
                         {/* Admin Edit Button - Overlay */}
                         {isAdmin && (
                           <Button

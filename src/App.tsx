@@ -1,5 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { prefetchPublicListForPath } from "@/lib/publicListPrefetch";
 import { BrowserRouter, Routes, Route, useLocation, useNavigate, Navigate } from "react-router-dom";
 import { bindWorkspaceNavigator } from '@/lib/workspaceNavigation';
 import { WorkspaceRolloutProvider, useWorkspaceRollout } from '@/contexts/WorkspaceRolloutContext';
@@ -223,6 +224,10 @@ const queryClient = new QueryClient({
     },
   },
 });
+
+// Start the Newspaper/Podcast list download now, alongside the page code,
+// rather than after it (see publicListPrefetch).
+if (typeof window !== "undefined") prefetchPublicListForPath(window.location.pathname, queryClient);
 
 const LegacyCommunityRedirect = () => {
   const location = useLocation();

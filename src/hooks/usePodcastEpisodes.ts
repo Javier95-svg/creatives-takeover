@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { PUBLIC_LIST_CACHE } from '@/lib/publicListCache';
+import { PODCAST_LIST_QUERY_KEY, fetchPodcastEpisodeRows, readListSnapshot } from '@/lib/publicListPrefetch';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -92,29 +95,38 @@ export function usePodcastEpisodes() {
   const { user } = useAuth();
   const isAdmin = user?.email?.toLowerCase() === PODCAST_ADMIN_EMAIL;
 
-  const [episodes, setEpisodes] = useState<PodcastEpisode[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const queryClient = useQueryClient();
+  // The last published list this browser saw shows at once; a fresh copy
+  // replaces it when it arrives (see publicListPrefetch).
+  const [episodes, setEpisodes] = useState<PodcastEpisode[]>(() => newestFirst((readListSnapshot<Record<string, unknown>>('podcast') ?? []).map(mapRow)));
+  const [isLoading, setIsLoading] = useState(() => episodes.length === 0);
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchEpisodes = useCallback(async () => {
-    setIsLoading(true);
     try {
-      const { data, error } = await table()
-        .select('*')
-        .order('created_at', { ascending: false });
-      if (error) throw error;
-      setEpisodes(Array.isArray(data) ? newestFirst(data.map(mapRow)) : []);
+      // Reuses the request App boot started for /podcast. The admin always
+      // reads fresh, as only their response includes unpublished episodes.
+      const rows = await queryClient.fetchQuery({
+        queryKey: PODCAST_LIST_QUERY_KEY,
+        ...PUBLIC_LIST_CACHE,
+        staleTime: isAdmin ? 0 : PUBLIC_LIST_CACHE.staleTime,
+        queryFn: ({ signal }) => fetchPodcastEpisodeRows(signal),
+      });
+      setEpisodes(newestFirst(rows.map(mapRow)));
     } catch (error) {
+      // Keep whatever is on screen (the saved list, if any).
       console.error('Error fetching podcast episodes:', error);
-      setEpisodes([]);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [queryClient, isAdmin]);
 
   useEffect(() => {
     void fetchEpisodes();
   }, [fetchEpisodes]);
+
+  // After an admin change the cached list is out of date for the next visit.
+  const dropCachedList = useCallback(() => queryClient.removeQueries({ queryKey: PODCAST_LIST_QUERY_KEY }), [queryClient]);
 
   const createEpisode = useCallback(
     async (input: PodcastEpisodeInput): Promise<PodcastEpisode | null> => {
@@ -146,6 +158,7 @@ export function usePodcastEpisodes() {
         if (error) throw error;
         const created = mapRow(data);
         setEpisodes((prev) => newestFirst([created, ...prev]));
+        dropCachedList();
         toast.success('Episode published');
         return created;
       } catch (error) {
@@ -156,7 +169,7 @@ export function usePodcastEpisodes() {
         setIsSaving(false);
       }
     },
-    [isAdmin]
+    [isAdmin, dropCachedList]
   );
 
   const updateEpisode = useCallback(
@@ -189,6 +202,7 @@ export function usePodcastEpisodes() {
         if (error) throw error;
         const updated = mapRow(data);
         setEpisodes((prev) => newestFirst(prev.map((ep) => (ep.id === id ? updated : ep))));
+        dropCachedList();
         toast.success('Episode updated');
         return updated;
       } catch (error) {
@@ -199,7 +213,7 @@ export function usePodcastEpisodes() {
         setIsSaving(false);
       }
     },
-    [isAdmin]
+    [isAdmin, dropCachedList]
   );
 
   const deleteEpisode = useCallback(
@@ -212,6 +226,7 @@ export function usePodcastEpisodes() {
         const { error } = await table().delete().eq('id', id);
         if (error) throw error;
         setEpisodes((prev) => prev.filter((ep) => ep.id !== id));
+        dropCachedList();
         toast.success('Episode removed');
         return true;
       } catch (error) {
@@ -220,7 +235,7 @@ export function usePodcastEpisodes() {
         return false;
       }
     },
-    [isAdmin]
+    [isAdmin, dropCachedList]
   );
 
   return {

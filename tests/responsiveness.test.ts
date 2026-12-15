@@ -101,10 +101,13 @@ test('public list requests deduplicate, reuse fresh results and refresh after mu
 
 test('listing/search exclude bodies; detail/editor reads stay complete; writes invalidate caches', () => {
   const stories = read('src/hooks/useStories.ts');
-  const fields = stories.match(/STORY_LIST_FIELDS = '([^']+)'/)![1].split(',');
+  // The list query is shared with the boot prefetch, so it lives in publicListPrefetch.
+  const listing = read('src/lib/publicListPrefetch.ts');
+  const fields = listing.match(/STORY_LIST_FIELDS = '([^']+)'/)![1].split(',');
   assert.ok(!fields.includes('body_content'));
   for (const field of ['title', 'slug', 'excerpt', 'hashtags', 'banner_image_url', 'published_at']) assert.ok(fields.includes(field));
-  assert.equal((stories.match(/\.select\(STORY_LIST_FIELDS\)/g) || []).length, 2);
+  assert.equal((stories + listing).match(/\.select\(STORY_LIST_FIELDS\)/g)?.length, 2);
+  assert.match(stories, /queryFn: async \(\{ signal \}\) => \(await fetchPublishedStoryRows\(signal\)\)/);
   assert.match(stories.slice(stories.indexOf('const fetchStoryBySlug')), /\.select\('\*'\)/);
   assert.match(stories.slice(stories.indexOf('const fetchStoryById')), /\.select\('\*'\)/);
   for (const [source, prefix] of [[stories, 'public-stories'], [read('src/hooks/useAngels.ts'), 'public-angels']]) {

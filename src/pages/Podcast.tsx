@@ -243,10 +243,11 @@ const Podcast = () => {
                 </div>
               ) : (
                 <div className="space-y-5">
-                  {pageEpisodes.map((episode) => (
+                  {pageEpisodes.map((episode, index) => (
                     <PodcastEpisodeBanner
                       key={episode.id}
                       episode={episode}
+                      priority={index < 2}
                       isAdmin={isAdmin}
                       onPlay={episode => {
                         if (linkedEpisodeId) setSearchParams(params => { params.delete('episode'); return params; }, { replace: true });

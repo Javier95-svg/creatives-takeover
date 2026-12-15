@@ -28,6 +28,8 @@ interface PodcastEpisodeBannerProps {
   onPlay: (episode: PodcastEpisode) => void;
   onEdit?: (episode: PodcastEpisode) => void;
   onDelete?: (episode: PodcastEpisode) => void;
+  /** First episodes on screen: load the thumbnail at once instead of lazily. */
+  priority?: boolean;
 }
 
 const PodcastEpisodeBanner = ({
@@ -36,6 +38,7 @@ const PodcastEpisodeBanner = ({
   onPlay,
   onEdit,
   onDelete,
+  priority = false,
 }: PodcastEpisodeBannerProps) => {
   const [thumbError, setThumbError] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
@@ -106,7 +109,8 @@ const PodcastEpisodeBanner = ({
               alt={episode.title}
               width={480}
               height={360}
-              loading="lazy"
+              loading={priority ? "eager" : "lazy"}
+              fetchPriority={priority ? "high" : "auto"}
               decoding="async"
               onError={() => setThumbError(true)}
               className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
