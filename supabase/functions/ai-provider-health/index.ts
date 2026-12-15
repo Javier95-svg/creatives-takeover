@@ -44,13 +44,37 @@ interface CheckResult {
 
 const TIMEOUT_MS = 20_000;
 
-const withTimeout = async (url: string, init: RequestInit) => {
+const fetchOnce = async (url: string, init: RequestInit) => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     return await fetch(url, { ...init, signal: controller.signal });
   } finally {
     clearTimeout(timer);
+  }
+};
+
+/** Waits before the 2nd and 3rd attempt when a provider has a passing outage. */
+const RETRY_DELAYS_MS = [3_000, 8_000];
+
+/**
+ * One provider request with a timeout. A server error (5xx) or a dropped
+ * connection is retried twice before it counts: on 2026-12-14 a single Resend
+ * "500 Something went wrong" sent an URGENT alert although every auth email was
+ * going out. Answers that mean something about our account (401, 403, 429 and
+ * other 4xx) are returned at once.
+ */
+const withTimeout = async (url: string, init: RequestInit) => {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= RETRY_DELAYS_MS.length;
+    try {
+      const response = await fetchOnce(url, init);
+      if (response.status < 500 || last) return response;
+      await response.body?.cancel().catch(() => undefined);
+    } catch (error) {
+      if (last) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
   }
 };
 
@@ -93,7 +117,12 @@ const CHECKS: ProviderCheck[] = [
       });
       if (!response.ok) {
         const failure = await describeFailure(response);
-        if (!/restricted_api_key/i.test(failure)) throw new Error(`Resend key rejected: ${failure}`);
+        // Only Resend refusing the key is a key problem. A 5xx that outlasted
+        // the retries is Resend itself being down, which still stops emails.
+        if (response.status >= 500) throw new Error(`Resend unavailable: ${failure}`);
+        if (!/restricted_api_key/i.test(failure)) {
+          throw new Error(response.status === 401 || response.status === 403 ? `Resend key rejected: ${failure}` : `Resend check failed: ${failure}`);
+        }
       }
       // 2. The queue: nothing failed lately, nothing stuck. The admins' own
       // new-signup notices share the queue but are not auth emails, so a bad

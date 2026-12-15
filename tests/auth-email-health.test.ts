@@ -26,3 +26,14 @@ test('auth emails are checked every 10 minutes: Resend key, failed and stuck que
   const outbox = read('supabase/migrations/20261116220000_auth_email_outbox.sql');
   assert.match(outbox, /cron\.schedule\('ai-provider-health-auth-email-hourly', '\*\/10 \* \* \* \*'/);
 });
+
+// 2026-12-14: one Resend "500 Something went wrong" sent an URGENT "key rejected"
+// alert while every auth email was going out. Server errors are retried, and only
+// a 401/403 is reported as a rejected key.
+test('a passing provider outage is retried and never called a rejected key', () => {
+  const health = read('supabase/functions/ai-provider-health/index.ts');
+  assert.match(health, /const RETRY_DELAYS_MS = \[3_000, 8_000\]/);
+  assert.match(health, /if \(response\.status < 500 \|\| last\) return response;/);
+  assert.match(health, /if \(response\.status >= 500\) throw new Error\(`Resend unavailable: /);
+  assert.match(health, /response\.status === 401 \|\| response\.status === 403 \? `Resend key rejected: /);
+});
