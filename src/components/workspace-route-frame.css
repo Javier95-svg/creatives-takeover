@@ -1,11 +1,28 @@
 /* Constrain legacy full-viewport tool roots to the new workspace region. */
-.workspace-route-content {
+.workspace-route-frame {
   position: relative;
   isolation: isolate;
   /* Legacy fixed wallpapers/tool controls must not use the browser viewport
      as their containing block or paint over persistent navigation. Portaled
-     dialogs remain outside this region and retain their normal modal behavior. */
-  contain: layout paint;
+     dialogs remain outside this region and retain their normal modal behavior.
+     The containing block is this frame, which does not scroll, rather than the
+     scroller inside it: anchored to a scroller, a fixed wallpaper covered only
+     the first screen and the rest of the page showed none. Layout containment
+     makes the frame that containing block; clip-path does the clipping, to the
+     border box, which the scrollbar strip below is part of. */
+  contain: layout;
+  clip-path: inset(0);
+  /* The containing block is the padding box, so a transparent border as wide
+     as the scrollbar (measured in WorkspaceLayout) keeps fixed wallpapers off
+     it; the scroller reaches back over the border with a negative margin. */
+  border-right: var(--workspace-scrollbar, 0px) solid transparent;
+}
+/* Positioned so absolute children still scroll with the page. The track takes
+   the page background so it reads as part of the page in either theme. */
+.workspace-route-content {
+  position: relative;
+  margin-right: calc(-1 * var(--workspace-scrollbar, 0px));
+  scrollbar-color: hsl(var(--muted-foreground) / 0.45) hsl(var(--background));
 }
 .workspace-shell > aside { z-index: 30; }
 .workspace-preview-persistent > main > header { overflow-x: auto; }

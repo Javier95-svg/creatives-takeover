@@ -1,4 +1,4 @@
-import { Suspense, useEffect, useState, type ReactNode } from 'react';
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLocation } from 'react-router-dom';
 import { Menu, MoreHorizontal, Search } from 'lucide-react';
 import { Sheet, SheetContent, SheetTitle, SheetDescription, SheetTrigger } from '@/components/ui/sheet';
@@ -52,6 +52,21 @@ export default function WorkspaceLayout({ children, account, avatar, profileHref
     setDrawer(false); setSearchOpen(false); setMore(false);
     document.querySelector('.workspace-route-content')?.scrollTo(0, 0);
   }, [location.pathname, location.search]);
+  // The frame anchors fixed wallpapers; its padding box must stop short of
+  // the scroller's scrollbar or an opaque wallpaper paints over the thumb. The
+  // width is measured because it is 0 with overlay scrollbars or short pages.
+  // A callback ref, as the frame sits under Suspense and can mount late.
+  const frameObserver = useRef<ResizeObserver | null>(null);
+  const routeFrame = useCallback((frame: HTMLDivElement | null) => {
+    frameObserver.current?.disconnect();
+    frameObserver.current = null;
+    const scroller = frame?.firstElementChild as HTMLElement | null;
+    if (!frame || !scroller || typeof ResizeObserver === 'undefined') return;
+    const measure = () => frame.style.setProperty('--workspace-scrollbar', `${Math.max(0, scroller.offsetWidth - scroller.clientWidth)}px`);
+    frameObserver.current = new ResizeObserver(measure);
+    frameObserver.current.observe(scroller);
+    measure();
+  }, []);
   // MVP Builder is the one exception: it is a full-screen workspace with its
   // own header (projects, credits, save), so the shell's top bar is dropped
   // there to give the chat and preview the full height.
@@ -85,7 +100,10 @@ export default function WorkspaceLayout({ children, account, avatar, profileHref
           </div>
         </header>}
         <Suspense fallback={<div role="status" aria-live="polite" className="min-h-0 flex-1 p-8 text-muted-foreground">Loading page…</div>}>
-          {home ? children : <div role="region" aria-label="Route content" className="workspace-route-content min-h-0 flex-1 overflow-auto">{children}</div>}
+          {/* The frame holds still and the content scrolls inside it. Fixed
+              wallpapers anchor to the frame, so they fill the visible region at
+              every scroll position instead of scrolling away after one screen. */}
+          {home ? children : <div ref={routeFrame} className="workspace-route-frame min-h-0 flex-1"><div role="region" aria-label="Route content" className="workspace-route-content h-full overflow-auto">{children}</div></div>}
         </Suspense>
       </main>
     </div>
