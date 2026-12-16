@@ -106,7 +106,9 @@ test('listing/search exclude bodies; detail/editor reads stay complete; writes i
   const fields = listing.match(/STORY_LIST_FIELDS = '([^']+)'/)![1].split(',');
   assert.ok(!fields.includes('body_content'));
   for (const field of ['title', 'slug', 'excerpt', 'hashtags', 'banner_image_url', 'published_at']) assert.ok(fields.includes(field));
-  assert.equal((stories + listing).match(/\.select\(STORY_LIST_FIELDS\)/g)?.length, 2);
+  // Search reads through supabase-js; the list is a public read of the same fields.
+  assert.equal(stories.match(/\.select\(STORY_LIST_FIELDS\)/g)?.length, 1);
+  assert.match(listing, /stories_articles\?select=\$\{STORY_LIST_FIELDS\}&status=eq\.published/);
   assert.match(stories, /queryFn: async \(\{ signal \}\) => \(await fetchPublishedStoryRows\(signal\)\)/);
   assert.match(stories.slice(stories.indexOf('const fetchStoryBySlug')), /\.select\('\*'\)/);
   assert.match(stories.slice(stories.indexOf('const fetchStoryById')), /\.select\('\*'\)/);

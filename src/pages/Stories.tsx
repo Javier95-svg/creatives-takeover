@@ -7,7 +7,8 @@ import { StoryCard } from "@/components/stories/StoryCard";
 import StoriesHero from "@/components/stories/StoriesHero";
 import NewspaperWallpaper from "@/components/wallpapers/NewspaperWallpaper";
 import { useStories } from "@/hooks/useStories";
-import { readListSnapshot } from "@/lib/publicListPrefetch";
+import { readListSnapshot, STORY_LIST_QUERY_KEY } from "@/lib/publicListPrefetch";
+import { useQueryClient } from "@tanstack/react-query";
 import { StoryArticle, StorySummary } from "@/hooks/useStories";
 import { Badge } from "@/components/ui/badge";
 import { Hash, X, FileText, Edit, Calendar, Search, SlidersHorizontal } from "lucide-react";
@@ -53,9 +54,11 @@ const Stories = () => {
   const currentPage = parseInt(searchParams.get("page") || "1", 10);
   const { fetchStories, searchStories, fetchDrafts, loading, isAdmin } = useStories();
   const { user } = useAuth();
-  // The last published list this browser saw shows at once while a fresh copy
-  // loads (see publicListPrefetch); a search starts from the network.
-  const [stories, setStories] = useState<StorySummary[]>(() => (searchQuery ? [] : readListSnapshot<StorySummary>("stories") ?? []));
+  // The list App boot fetched, else the last one this browser saw, shows at
+  // once while a fresh copy loads (see publicListPrefetch); a search starts
+  // from the network.
+  const queryClient = useQueryClient();
+  const [stories, setStories] = useState<StorySummary[]>(() => (searchQuery ? [] : queryClient.getQueryData<StorySummary[]>(STORY_LIST_QUERY_KEY) ?? readListSnapshot<StorySummary>("stories") ?? []));
   const [drafts, setDrafts] = useState<StoryArticle[]>([]);
   // Until the first answer, an empty list means "not loaded yet", not "none".
   const [listLoaded, setListLoaded] = useState(false);

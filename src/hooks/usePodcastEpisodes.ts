@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { PUBLIC_LIST_CACHE } from '@/lib/publicListCache';
-import { PODCAST_LIST_QUERY_KEY, fetchPodcastEpisodeRows, readListSnapshot } from '@/lib/publicListPrefetch';
+import { PODCAST_LIST_QUERY_KEY, fetchPublishedPodcastRows, readListSnapshot } from '@/lib/publicListPrefetch';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
@@ -96,23 +96,31 @@ export function usePodcastEpisodes() {
   const isAdmin = user?.email?.toLowerCase() === PODCAST_ADMIN_EMAIL;
 
   const queryClient = useQueryClient();
-  // The last published list this browser saw shows at once; a fresh copy
-  // replaces it when it arrives (see publicListPrefetch).
-  const [episodes, setEpisodes] = useState<PodcastEpisode[]>(() => newestFirst((readListSnapshot<Record<string, unknown>>('podcast') ?? []).map(mapRow)));
+  // Shows at once: the list App boot already fetched, else the last published
+  // list this browser saw; a fresh copy replaces it (see publicListPrefetch).
+  const [episodes, setEpisodes] = useState<PodcastEpisode[]>(() => newestFirst((
+    queryClient.getQueryData<Record<string, unknown>[]>(PODCAST_LIST_QUERY_KEY)
+    ?? readListSnapshot<Record<string, unknown>>('podcast') ?? []).map(mapRow)));
   const [isLoading, setIsLoading] = useState(() => episodes.length === 0);
   const [isSaving, setIsSaving] = useState(false);
 
   const fetchEpisodes = useCallback(async () => {
     try {
-      // Reuses the request App boot started for /podcast. The admin always
-      // reads fresh, as only their response includes unpublished episodes.
-      const rows = await queryClient.fetchQuery({
+      // Reuses the request App boot started for /podcast (public, no session).
+      const published = await queryClient.fetchQuery({
         queryKey: PODCAST_LIST_QUERY_KEY,
         ...PUBLIC_LIST_CACHE,
-        staleTime: isAdmin ? 0 : PUBLIC_LIST_CACHE.staleTime,
-        queryFn: ({ signal }) => fetchPodcastEpisodeRows(signal),
+        queryFn: ({ signal }) => fetchPublishedPodcastRows(signal),
       });
-      setEpisodes(newestFirst(rows.map(mapRow)));
+      setEpisodes(newestFirst(published.map(mapRow)));
+      setIsLoading(false);
+      if (isAdmin) {
+        // Unpublished episodes need the admin's session; they join the list
+        // when that answer arrives, without holding the published ones back.
+        const { data, error } = await table().select('*').order('created_at', { ascending: false });
+        if (error) throw error;
+        setEpisodes(newestFirst((Array.isArray(data) ? data : []).map(mapRow)));
+      }
     } catch (error) {
       // Keep whatever is on screen (the saved list, if any).
       console.error('Error fetching podcast episodes:', error);

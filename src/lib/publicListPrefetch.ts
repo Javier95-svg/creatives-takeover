@@ -1,14 +1,19 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { supabase } from '@/integrations/supabase/client';
+import { supabaseBrowserConfig } from '@/integrations/supabase/env';
 import { PUBLIC_LIST_CACHE } from '@/lib/publicListCache';
 
 /*
  * The Newspaper and Podcast lists used to be requested only once the page's own
- * code had downloaded and mounted, about 1.3-1.5 s into a cold visit (more when
- * signed in, as the workspace loads first). App boot now starts the request for
- * the route being opened, so the data downloads alongside the page code, and the
- * last list a visitor saw is kept in localStorage so a return visit shows it at
- * once while a fresh copy loads. Only published, public rows are stored.
+ * code had downloaded and mounted, and signed in that came after the workspace
+ * shell, so the episodes appeared ~6 s into a throttled visit. Three things now
+ * keep them fast:
+ * - App boot starts the list request and the page code for the route being
+ *   opened, so both download alongside the workspace instead of after it.
+ * - The lists are public, so they are read with the public key over plain
+ *   fetch. They never wait for the browser session to load or refresh, which
+ *   every supabase-js request does first.
+ * - The last list a visitor saw is kept in localStorage, so a return visit
+ *   shows it at once while a fresh copy loads. Only published rows are stored.
  */
 
 export const STORY_LIST_FIELDS = 'id,slug,title,banner_image_url,linkedin_post_url,excerpt,hashtags,author_id,status,published_at,meta_title,meta_description,created_at,updated_at';
@@ -40,37 +45,40 @@ function writeListSnapshot(name: SnapshotName, rows: unknown[]) {
   }
 }
 
+/** A public-key read: what a signed-out visitor may see, whoever is signed in. */
+async function readPublicRows(pathAndQuery: string, signal?: AbortSignal): Promise<Record<string, unknown>[]> {
+  const { url, publishableKey } = supabaseBrowserConfig;
+  const response = await fetch(`${url}/rest/v1/${pathAndQuery}`, {
+    headers: { apikey: publishableKey, Authorization: `Bearer ${publishableKey}`, Accept: 'application/json' },
+    signal,
+  });
+  if (!response.ok) throw new Error(`Public list request failed (${response.status})`);
+  const data: unknown = await response.json();
+  return Array.isArray(data) ? data as Record<string, unknown>[] : [];
+}
+
 export async function fetchPublishedStoryRows(signal?: AbortSignal) {
-  let query = supabase.from('stories_articles')
-    .select(STORY_LIST_FIELDS).eq('status', 'published')
-    .order('published_at', { ascending: false });
-  if (signal) query = query.abortSignal(signal);
-  const { data, error } = await query;
-  if (error) throw error;
-  const rows = data ?? [];
+  const rows = await readPublicRows(`stories_articles?select=${STORY_LIST_FIELDS}&status=eq.published&order=published_at.desc`, signal);
   writeListSnapshot('stories', rows);
   return rows;
 }
 
-export async function fetchPodcastEpisodeRows(signal?: AbortSignal): Promise<Record<string, unknown>[]> {
-  // podcast_episodes is not in the generated Supabase types yet.
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  let query = (supabase as any).from('podcast_episodes').select('*').order('created_at', { ascending: false });
-  if (signal) query = query.abortSignal(signal);
-  const { data, error } = await query;
-  if (error) throw error;
-  const rows: Record<string, unknown>[] = Array.isArray(data) ? data : [];
-  // The admin also receives unpublished episodes; those never go to storage.
-  writeListSnapshot('podcast', rows.filter((row) => row.is_published === true));
+export async function fetchPublishedPodcastRows(signal?: AbortSignal) {
+  const rows = await readPublicRows('podcast_episodes?select=*&is_published=eq.true&order=created_at.desc', signal);
+  writeListSnapshot('podcast', rows);
   return rows;
 }
 
-/** Starts the list request for the route being opened, before its page code has loaded. */
+/** Starts the list request and the page code for the route being opened. */
 export function prefetchPublicListForPath(pathname: string, queryClient: QueryClient) {
   const path = pathname.replace(/\/+$/, '') || '/';
   if (path === '/newspaper' || path.startsWith('/newspaper/tags/')) {
     void queryClient.prefetchQuery({ queryKey: STORY_LIST_QUERY_KEY, ...PUBLIC_LIST_CACHE, queryFn: ({ signal }) => fetchPublishedStoryRows(signal) });
+    // Same module App's lazy route loads; fetching it now overlaps the shell.
+    if (path === '/newspaper') void import('@/pages/Stories').catch(() => undefined);
+    else void import('@/pages/StoryTagPage').catch(() => undefined);
   } else if (path === '/podcast') {
-    void queryClient.prefetchQuery({ queryKey: PODCAST_LIST_QUERY_KEY, ...PUBLIC_LIST_CACHE, queryFn: ({ signal }) => fetchPodcastEpisodeRows(signal) });
+    void queryClient.prefetchQuery({ queryKey: PODCAST_LIST_QUERY_KEY, ...PUBLIC_LIST_CACHE, queryFn: ({ signal }) => fetchPublishedPodcastRows(signal) });
+    void import('@/pages/Podcast').catch(() => undefined);
   }
 }

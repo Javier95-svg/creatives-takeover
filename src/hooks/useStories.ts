@@ -66,7 +66,8 @@ export const useStories = () => {
       let stories = await queryClient.fetchQuery({
         queryKey: STORY_LIST_QUERY_KEY,
         ...PUBLIC_LIST_CACHE,
-        // Shared with the boot prefetch, so an in-flight request is reused.
+        // Shared with the boot prefetch, so an in-flight request is reused. A
+        // public read: the published list never waits for the session to load.
         queryFn: async ({ signal }) => (await fetchPublishedStoryRows(signal)) as StorySummary[],
       }) as StorySummary[];
 
