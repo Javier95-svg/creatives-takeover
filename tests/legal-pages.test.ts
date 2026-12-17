@@ -110,6 +110,10 @@ test('search engines index the legal documents and Contact, not the utility page
   assert.ok(vercel.redirects.some((rule: { source: string; destination: string; permanent: boolean }) =>
     rule.source === '/ip-policy' && rule.destination === '/terms' && rule.permanent));
   assert.doesNotMatch(read('../src/App.tsx'), /ip-policy/);
+  // Served as a header too, so the noindex holds before any JavaScript runs.
+  const noindexHeader = vercel.headers.find((rule: { source: string }) =>
+    rule.source === '/(cookie-settings|research-opt-out|unsubscribe)');
+  assert.deepEqual(noindexHeader?.headers, [{ key: 'X-Robots-Tag', value: 'noindex' }]);
 });
 
 test('no code path can send data to DeepSeek', () => {
