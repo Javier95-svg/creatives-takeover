@@ -14,8 +14,8 @@ type BrandLogoProps = {
 };
 
 /**
- * The knot logo with its rim matched to the theme: a dark rim on light pages,
- * a silver rim on dark ones (Javier, 2026-12-17). Both images are tiny and only
+ * The knot logo with its rim matched to the theme: a dark rim on light pages and
+ * none on dark ones (Javier, 2026-12-17). Both images are tiny and only
  * the one for the current theme is displayed. The files come from
  * scripts/generate-brand-logo.mjs.
  */

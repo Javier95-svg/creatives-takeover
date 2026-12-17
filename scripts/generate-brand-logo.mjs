@@ -1,5 +1,6 @@
 // The Creatives Takeover logo, drawn as a vector: the trefoil knot as a glass
-// tube with a metallic edge (picked 2026-12-17: option C, silver/dark rim). Every logo file in the app and every favicon is
+// tube (picked 2026-12-17: option C). On light backgrounds it gets a thin dark
+// rim so the shape reads; on dark ones it has none (the silver rim was dropped). Every logo file in the app and every favicon is
 // rendered from here, so they always match.
 //
 //   node scripts/generate-brand-logo.mjs
@@ -20,7 +21,8 @@ const TOP = 0.92; // nudge down: the drop shadow falls below the knot
 
 // band: width in a 200 x 200 box; gap: space either side of a strand that passes over.
 // rim: a thin metallic edge outside the band so the shape reads at a glance
-// (Javier, 2026-12-17): "silver" for dark backgrounds, "dark" for light ones.
+// on light backgrounds (Javier, 2026-12-17). "silver" is kept for reference only:
+// he dropped it on dark backgrounds the same day.
 const RIMS = {
   silver: { lit: "#f6f8fc", shade: "#8b94a5" },
   dark: { lit: "#46506a", shade: "#0b1222" },
@@ -165,10 +167,10 @@ function ico(pngs) {
   return Buffer.concat([head, ...pngs.map((p) => p.data)]);
 }
 
-const mark = knotSvg({ rim: "silver", gap: 1.2 });       // in-app logo on dark backgrounds
+const mark = knotSvg();                                  // in-app logo on dark backgrounds, no rim
 const markLight = knotSvg({ rim: "dark", gap: 1.2 });    // in-app logo on light backgrounds
 const tight = knotSvg({ pad: 3, band: 30, gap: 6 });     // favicons: heavier band, no rim (too small for one)
-const tile = knotSvg({ pad: 26, background: "#0b1020", rim: "silver", gap: 1.2 }); // home-screen icons: OSes crop the corners
+const tile = knotSvg({ pad: 26, background: "#0b1020" }); // home-screen icons: OSes crop the corners
 
 await render(mark, 512).png({ compressionLevel: 9 }).toFile("src/assets/ct-logo-polished-borders.png");
 await render(mark, 512).webp({ quality: 80, alphaQuality: 90, effort: 6 }).toFile("src/assets/ct-logo-polished-borders.webp");
