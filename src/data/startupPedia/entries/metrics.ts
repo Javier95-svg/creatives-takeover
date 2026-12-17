@@ -407,6 +407,11 @@ export const metricEntries: PediaEntry[] = [
         heading: "Common mistakes",
         body: "- Counting logins or page views as activity.\n- Comparing DAU/MAU across products used at different frequencies.\n- Reporting MAU growth while retention falls. New sign-ups can hide users leaving. Pair active users with cohort retention, as described in [product-market fit](/startup-pedia/product-market-fit).",
       },
+      {
+        id: "comparing",
+        heading: "Comparing active users across companies",
+        body: "There is no standard definition of an active user, so two companies' DAU or MAU figures rarely measure the same thing. Public companies say so in their own filings.\n\n- **Twitter's mDAU.** In its 2018 annual report, Twitter (now X) defined monetizable daily active users (mDAU) as users who logged in and accessed Twitter on a given day through Twitter.com or Twitter apps able to show ads. The same report noted that mDAU is not based on any standardized industry methodology and may not be comparable to similarly named measures at other companies.\n- **Meta's daily active people.** Meta reports daily active people (DAP): registered, logged-in users of Facebook, Instagram, Messenger and/or WhatsApp who visited at least one of them on a given day. Because one person can hold several accounts, Meta estimates the number of people rather than counting accounts.\n\nBefore you compare two products, check three things: which action counts as active, which apps or platforms are included, and whether the figure counts accounts or people.",
+      },
     ],
     roleNotes: {
       investor: "Ask how \"active\" is defined before comparing DAU or MAU between companies.",
@@ -424,13 +429,23 @@ export const metricEntries: PediaEntry[] = [
         question: "What counts as an active user?",
         answer: "Someone who performs a meaningful action that reflects real value, such as completing a task, not just opening the app. Define it and keep it consistent.",
       },
+      {
+        question: "What is mDAU?",
+        answer: "Monetizable daily active users, a metric Twitter (now X) used: people who logged in and used the service on a given day through Twitter.com or apps able to show ads. It counts only the users the company could earn advertising revenue from.",
+      },
+      {
+        question: "Can you compare MAU between two companies?",
+        answer: "Only after checking their definitions. Companies choose their own rules for what counts as active and whether they count accounts or people, so the same label can measure different things.",
+      },
     ],
     sources: [
       { title: "16 More Startup Metrics", publisher: "Andreessen Horowitz", url: "https://a16z.com/16-more-startup-metrics/" },
+      { title: "Annual Report (Form 10-K), fiscal year 2018", publisher: "Twitter, Inc. via SEC EDGAR", url: "https://www.sec.gov/Archives/edgar/data/1418091/000156459019003523/twtr-10k_20181231.htm" },
+      { title: "Quarterly Report (Form 10-Q), Q2 2023", publisher: "Meta Platforms, Inc. via SEC EDGAR", url: "https://www.sec.gov/Archives/edgar/data/1326801/000132680123000093/meta-20230630.htm" },
     ],
     relatedSlugs: ["kpis-and-okrs", "product-market-fit", "net-promoter-score"],
     publishedAt: "2026-10-25",
-    modifiedAt: "2026-10-25",
+    modifiedAt: "2026-12-17",
   },
   {
     slug: "net-promoter-score",

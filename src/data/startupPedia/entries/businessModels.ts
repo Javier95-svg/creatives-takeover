@@ -206,6 +206,10 @@ export const businessModelEntries: PediaEntry[] = [
         question: "Is ARR the same as annual revenue?",
         answer: "No. ARR is the current recurring run rate. Annual revenue is what you actually earned over a year, including one-off income.",
       },
+      {
+        question: "How do I calculate MRR from ARR?",
+        answer: "Divide ARR by 12. An ARR of $240,000 is an MRR of $20,000. This only holds if the ARR was itself built from recurring subscription revenue; if it includes one-off fees or services, remove those first.",
+      },
     ],
     sources: [
       { title: "SaaS Metrics 2.0", publisher: "David Skok, For Entrepreneurs", url: "https://www.forentrepreneurs.com/saas-metrics-2/" },
@@ -213,6 +217,6 @@ export const businessModelEntries: PediaEntry[] = [
     ],
     relatedSlugs: ["saas", "customer-lifetime-value", "kpis-and-okrs", "customer-acquisition-cost"],
     publishedAt: "2026-10-25",
-    modifiedAt: "2026-10-25",
+    modifiedAt: "2026-12-17",
   },
 ];

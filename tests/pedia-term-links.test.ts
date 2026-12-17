@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 import { PEDIA_ENTRIES } from "../src/data/startupPedia/index.ts";
-import { MAX_PEDIA_LINKS_PER_ARTICLE, PEDIA_TERM_LINKS, linkPediaTerms } from "../src/lib/pediaTermLinks.ts";
+import { MAX_PEDIA_LINKS_PER_ARTICLE, PEDIA_TERM_LINKS, STORY_PEDIA_READING, linkPediaTerms, pediaReadingFor } from "../src/lib/pediaTermLinks.ts";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
@@ -19,7 +19,9 @@ test("api/newspaper-og.ts carries an identical copy of the linker", () => {
   const sourceBlock = from(source).trim();
   const apiBlock = from(api).slice(0, from(api).indexOf("// --- end of Startup Pedia term links ---")).trim();
   assert.equal(apiBlock, sourceBlock);
-  assert.match(api, /markdownToHtml\(linkPediaTerms\(article\.body_content, SITE_ORIGIN\)\)/);
+  assert.match(api, /const linkedBody = linkPediaTerms\(article\.body_content, SITE_ORIGIN\);/);
+  assert.match(api, /markdownToHtml\(linkedBody\)/);
+  assert.match(api, /pediaReadingFor\(article\.slug, linkedBody\)/);
   assert.match(read("src/pages/StoryArticle.tsx"), /<ArticleBody content=\{linkPediaTerms\(article\.body_content\)\}/);
 });
 
@@ -63,4 +65,22 @@ test("the server copy writes absolute links its converter accepts", () => {
     /\[pitch deck\]\(https:\/\/creatives-takeover\.com\/startup-pedia\/pitch-deck-outline\)/,
   );
   assert.equal(linkPediaTerms(null), "");
+});
+
+test("story reading points at real entries, with their exact titles, at most two per story", () => {
+  const titles = new Map(PEDIA_ENTRIES.map((entry) => [entry.slug, entry.title]));
+  for (const [story, reading] of Object.entries(STORY_PEDIA_READING)) {
+    assert.ok(reading.length >= 1 && reading.length <= 2, story);
+    for (const entry of reading) assert.equal(titles.get(entry.slug), entry.title, `${story} -> ${entry.slug}`);
+  }
+  assert.match(read("src/pages/StoryArticle.tsx"), /<StoryPediaReading reading=\{pediaReadingFor\(article\.slug, linkPediaTerms\(article\.body_content\)\)\} \/>/);
+});
+
+test("story reading skips entries the article body already links to", () => {
+  const story = "12-startups-12-months-one-survived";
+  assert.deepEqual(pediaReadingFor(story).map((entry) => entry.slug), ["how-to-validate-a-startup-idea", "minimum-viable-product"]);
+  const linked = linkPediaTerms("He shipped an MVP every month.", "https://creatives-takeover.com");
+  assert.deepEqual(pediaReadingFor(story, linked).map((entry) => entry.slug), ["how-to-validate-a-startup-idea"]);
+  assert.deepEqual(pediaReadingFor("some-other-story"), []);
+  assert.deepEqual(pediaReadingFor(undefined), []);
 });

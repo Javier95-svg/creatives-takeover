@@ -126,3 +126,73 @@ export function linkPediaTerms(markdown: string | null | undefined, base = ""): 
 
   return lines.join("\n");
 }
+
+export interface PediaReading {
+  slug: string;
+  /** The entry's title, kept equal to it by tests/pedia-term-links.test.ts. */
+  title: string;
+}
+
+/**
+ * Hand-picked Startup Pedia entries for Newspaper case studies that AI answers
+ * cite (Bing AI Performance, Sep–Dec 2026) but whose text names no Pedia term,
+ * so the term linker gives readers who click through nowhere to go next. Only
+ * entries that genuinely fit the story's lesson; stories without one are left out.
+ */
+export const STORY_PEDIA_READING: Record<string, PediaReading[]> = {
+  "whats-gone-wrong-at-starbucks": [
+    { slug: "kpis-and-okrs", title: "KPIs vs OKRs: What They Are and Which Ones a Startup Needs" },
+    { slug: "net-promoter-score", title: "Net Promoter Score (NPS): Formula, Survey and Examples" },
+  ],
+  "why-red-bull-hired-students-instead-of-marketers": [
+    { slug: "how-to-get-your-first-100-users", title: "How to Get Your First 100 Users" },
+    { slug: "go-to-market-strategy", title: "Go-to-Market (GTM) Strategy: What It Is and How to Build One" },
+  ],
+  "fewer-customers-sometimes-means-higher-revenue": [
+    { slug: "ideal-customer-profile", title: "Ideal Customer Profile (ICP): What It Is and How to Define One" },
+    { slug: "customer-lifetime-value", title: "Customer Lifetime Value (LTV): Formula and the LTV:CAC Ratio" },
+  ],
+  "why-myspace-couldnt-adapt-the-story-of-the-internets-first-giant": [
+    { slug: "product-market-fit", title: "Product-Market Fit (PMF): What It Means and How to Measure It" },
+    { slug: "kpis-and-okrs", title: "KPIs vs OKRs: What They Are and Which Ones a Startup Needs" },
+  ],
+  "nokia-had-50-of-the-global-market-then-it-had-nothing": [
+    { slug: "startup-positioning-examples", title: "Startup Positioning: A Simple Formula and Examples" },
+  ],
+  "chinese-ai-model-beats-claude-at-coding": [
+    { slug: "how-to-choose-a-startup-tech-stack", title: "How to Choose a Tech Stack for Your Startup" },
+  ],
+  "12-startups-12-months-one-survived": [
+    { slug: "how-to-validate-a-startup-idea", title: "How to Validate a Startup Idea Before You Build" },
+    { slug: "minimum-viable-product", title: "What Is an MVP? Minimum Viable Product Meaning and Examples" },
+  ],
+  "he-built-a-1-8-billion-telehealth-company-with-two-employees": [
+    { slug: "how-to-choose-a-startup-tech-stack", title: "How to Choose a Tech Stack for Your Startup" },
+  ],
+  "why-ai-browsers-could-not-dethrone-chrome": [
+    { slug: "go-to-market-strategy", title: "Go-to-Market (GTM) Strategy: What It Is and How to Build One" },
+  ],
+  "raising-money-too-early-is-not-a-milestone-it-is-a-trap": [
+    { slug: "what-vcs-look-for", title: "What Do VCs Look For in a Startup?" },
+    { slug: "startup-funding-stages", title: "Startup Funding Stages: Pre-Seed, Seed, Series A to IPO" },
+  ],
+  "base44-sold-before-100m-revenue-heres-why-it-mattered": [
+    { slug: "sales-for-technical-founders", title: "Sales for Technical Founders: How to Sell When You'd Rather Build" },
+  ],
+  "how-a-young-swiss-brand-out-marketed-nike-and-adidas-on-a-fraction-of-the-budget": [
+    { slug: "startup-positioning-examples", title: "Startup Positioning: A Simple Formula and Examples" },
+    { slug: "go-to-market-strategy", title: "Go-to-Market (GTM) Strategy: What It Is and How to Build One" },
+  ],
+  "cold-email-2026-startup-client-acquisition": [
+    { slug: "how-to-get-your-first-100-users", title: "How to Get Your First 100 Users" },
+  ],
+  "what-whatsapp-did-5-engineers-meta-could-do-thousands": [
+    { slug: "how-to-choose-a-startup-tech-stack", title: "How to Choose a Tech Stack for Your Startup" },
+  ],
+};
+
+/** Reading for a story, minus entries its body already links to. */
+export function pediaReadingFor(storySlug: string | null | undefined, linkedMarkdown = ""): PediaReading[] {
+  if (!storySlug) return [];
+  return (STORY_PEDIA_READING[storySlug] ?? []).filter((entry) => !linkedMarkdown.includes(`/startup-pedia/${entry.slug})`));
+}

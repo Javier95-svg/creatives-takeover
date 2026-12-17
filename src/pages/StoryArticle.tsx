@@ -16,7 +16,8 @@ import { createArticleSchema, createBreadcrumbSchema } from "@/components/SEO";
 import { FOUNDER_AUTHOR, founderPersonSchema, isFounderArticle } from "@/config/founderAuthor";
 import { slugifyTag } from "@/utils/hashtagUtils";
 import { openingText, stripEmoji, truncateAtWord } from "@/utils/storyMeta";
-import { linkPediaTerms } from "@/lib/pediaTermLinks";
+import { linkPediaTerms, pediaReadingFor } from "@/lib/pediaTermLinks";
+import { StoryPediaReading } from "@/components/stories/StoryPediaReading";
 import RelatedStories from "@/components/stories/RelatedStories";
 import { LinkedInPostEmbed } from "@/components/stories/LinkedInPostEmbed";
 import { ArticleBody } from "@/components/stories/ArticleBody";
@@ -442,6 +443,8 @@ const StoryArticle = () => {
                 <p>No content available for this article.</p>
               </div>
             )}
+
+            <StoryPediaReading reading={pediaReadingFor(article.slug, linkPediaTerms(article.body_content))} />
 
             <NewspaperSignupCard placement="newspaper_article_end" />
 
