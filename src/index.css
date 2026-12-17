@@ -2955,11 +2955,11 @@ img {
 }
 
 /* The brand logo always breathes, gently (Javier, 2026-12-17): a 5% swell
-   over 5s, with a soft glow pulsing behind it. It used to animate scale plus
+   over 5s. No glow or circle behind it: he asked for that to go. It used to animate scale plus
    three drop-shadow blurs on the image, which made the frosted navbar
    recompute its backdrop blur every frame (2.4s busy of every 5s on /pricing
    at 4x CPU slowdown), so it was frozen. Now only transform and opacity
-   animate, each on its own layer, and the logo art carries its own shadow, so
+   animates, on its own layer, and the logo art carries its own shadow, so
    no frame needs a repaint. If it ever costs too much, make it cheaper; don't
    freeze it. */
 .animate-logo-breathing {
@@ -2979,33 +2979,12 @@ img {
   display: inline-grid;
   place-items: center;
 }
-.brand-mark > img {
-  position: relative;
-  z-index: 1;
-}
-.brand-mark::before {
-  content: "";
-  position: absolute;
-  inset: -0.3rem;
-  z-index: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, hsl(var(--blue-primary) / 0.3), hsl(var(--red-primary) / 0.14) 45%, hsl(var(--green-primary) / 0.08) 65%, transparent 72%);
-  opacity: 0.35;
-  will-change: transform, opacity;
-  animation: brand-logo-halo 5s cubic-bezier(0.4, 0, 0.2, 1) infinite;
-  pointer-events: none;
-}
 @keyframes brand-logo-breathe {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.05); }
 }
-@keyframes brand-logo-halo {
-  0%, 100% { transform: scale(0.9); opacity: 0.3; }
-  50% { transform: scale(1.12); opacity: 0.85; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .animate-logo-breathing,
-  .brand-mark::before { animation: none; }
+  .animate-logo-breathing { animation: none; }
 }
 
 /* Normalize navbar logo rendering across engines (Chrome/Firefox/Safari/Edge). */

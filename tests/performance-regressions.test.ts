@@ -119,12 +119,15 @@ test('the navbar logo breathes on the compositor only; the busiest wallpapers st
   assert.ok(logoRule, 'logo rule exists');
   assert.match(logoRule, /animation: brand-logo-breathe 5s/);
   assert.doesNotMatch(logoRule, /filter:/);
-  for (const name of ['brand-logo-breathe', 'brand-logo-halo']) {
+  for (const name of ['brand-logo-breathe']) {
     const frames = css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n\\}`))?.[0] ?? '';
     assert.ok(frames, `${name} keyframes exist`);
     assert.doesNotMatch(frames, /filter|shadow|width|height|top|left|margin/);
   }
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.animate-logo-breathing,\s*\.brand-mark::before \{ animation: none; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.animate-logo-breathing \{ animation: none; \}/);
+  // No glow or circle behind the logo (Javier, 2026-12-17).
+  assert.doesNotMatch(css, /\.brand-mark::before/);
+  assert.doesNotMatch(read('../src/components/workspace/workspace-sidebar.css'), /\.ws-logo::before/);
   assert.match(read('../src/components/VisitorNavbar.tsx'), /<span className="brand-mark shrink-0">/);
 
   const angels = read('../src/components/wallpapers/CommunityAngelsWallpaper.tsx');
