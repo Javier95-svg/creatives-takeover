@@ -1,4 +1,4 @@
-import ctLogo from '@/assets/ct-logo-small-88.webp';
+import { BrandLogo } from '@/components/BrandLogo';
 import { useWorkspaceFrame } from '@/contexts/WorkspaceFrameContext';
 
 /**
@@ -27,7 +27,7 @@ export function WorkspaceSkeleton({ label = 'Loading your workspace…' }: { lab
 
       <aside aria-hidden="true" className="hidden h-dvh w-72 shrink-0 flex-col border-r border-border/70 bg-card px-4 pb-3 pt-5 md:flex">
         <div className="flex items-center gap-3 px-2">
-          <img src={ctLogo} alt="" className="h-10 w-10 shrink-0 object-contain" />
+          <BrandLogo alt="" size={40} className="h-10 w-10 shrink-0 object-contain" />
           <div className="min-w-0">
             <p className="truncate font-space-grotesk text-sm font-semibold text-foreground">Creatives Takeover</p>
             <p className="text-xs text-foreground">Think. Test. Ship.</p>

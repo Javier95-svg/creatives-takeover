@@ -33,9 +33,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import ThemeToggle from "@/components/ThemeToggle";
-import ctLogoNav44 from "@/assets/ct-logo-small-44.webp";
-import ctLogoNav88 from "@/assets/ct-logo-small-88.webp";
-import ctLogoNav132 from "@/assets/ct-logo-small-132.webp";
+import { BrandLogo } from "@/components/BrandLogo";
 import { cn } from "@/lib/utils";
 import { usePageAnalytics } from "@/hooks/usePageAnalytics";
 import { useCTAAttribution } from "@/hooks/useCTAAttribution";
@@ -224,15 +222,7 @@ const LegacyVisitorNavbar = () => {
               onClick={() => trackNavClick("Logo")}
             >
               <span className="brand-mark shrink-0">
-                <img
-                  src={ctLogoNav44}
-                  srcSet={`${ctLogoNav44} 1x, ${ctLogoNav88} 2x, ${ctLogoNav132} 3x`}
-                  alt="Creatives Takeover"
-                  className="site-nav-logo animate-logo-breathing nav-logo-hover h-11 w-11"
-                  width={44}
-                  height={44}
-                  decoding="async"
-                />
+                <BrandLogo className="site-nav-logo animate-logo-breathing nav-logo-hover h-11 w-11" />
               </span>
               <span className="hidden shrink-0 flex-col whitespace-nowrap leading-tight xl:flex">
                 <span className="font-space-grotesk text-[13px] font-semibold text-foreground">

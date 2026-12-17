@@ -1,12 +1,12 @@
-// The Creatives Takeover logo, drawn as a vector: the trefoil knot in "satin"
-// style (picked 2026-12-17). Every logo file in the app and every favicon is
+// The Creatives Takeover logo, drawn as a vector: the trefoil knot as a glass
+// tube with a metallic edge (picked 2026-12-17: option C, silver/dark rim). Every logo file in the app and every favicon is
 // rendered from here, so they always match.
 //
 //   node scripts/generate-brand-logo.mjs
 //
 // The band is built from thin filled slices along the curve. That gives clean
 // cuts where the knot crosses itself, soft light from the upper left across
-// the band, and a colour change that only happens while a strand passes
+// the tube, and a colour change that only happens while a strand passes
 // under a crossing, where it can't be seen.
 import { writeFileSync } from "node:fs";
 import sharp from "sharp";
@@ -19,12 +19,19 @@ const rawD = (t) => [Math.cos(t) + 4 * Math.cos(2 * t), -Math.sin(t) + 4 * Math.
 const TOP = 0.92; // nudge down: the drop shadow falls below the knot
 
 // band: width in a 200 x 200 box; gap: space either side of a strand that passes over.
-function knotSvg({ pad = 10, background = null, band: BAND = 21, gap: GAP = 4.5 } = {}) {
+// rim: a thin metallic edge outside the band so the shape reads at a glance
+// (Javier, 2026-12-17): "silver" for dark backgrounds, "dark" for light ones.
+const RIMS = {
+  silver: { lit: "#f6f8fc", shade: "#8b94a5" },
+  dark: { lit: "#46506a", shade: "#0b1222" },
+};
+function knotSvg({ pad = 10, background = null, band: BAND = 21, gap: GAP = 4.5, rim = null, rimWidth: RIM = 3.2 } = {}) {
+  if (!rim) RIM = 0;
   const sample = [];
   for (let i = 0; i <= N; i++) sample.push(raw((i / N) * TAU));
   const xs = sample.map((p) => p[0]), ys = sample.map((p) => p[1]);
   const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
-  const edge = BAND / 2 + pad;
+  const edge = BAND / 2 + RIM + pad;
   const scale = Math.min((200 - 2 * edge) / (maxX - minX), (200 - 2 * edge) / (maxY - minY));
   const offX = 100 - ((minX + maxX) / 2) * scale;
   const offY = 100 - ((minY + maxY) / 2) * scale + TOP;
@@ -53,7 +60,7 @@ function knotSvg({ pad = 10, background = null, band: BAND = 21, gap: GAP = 4.5 
   const UNDER = passes.filter((_, k) => k % 2 === 1);
   const wrap = (t) => ((t % TAU) + TAU) % TAU;
   const dist = (a, b) => { const d = Math.abs(wrap(a) - wrap(b)); return Math.min(d, TAU - d); };
-  const halfT = OVER.map((c) => ((BAND / 2 + GAP + 3) / speed(c)) * 1.6);
+  const halfT = OVER.map((c) => ((BAND / 2 + RIM + GAP + 3) / speed(c)) * 1.6);
   const isOver = (t) => OVER.some((c, k) => dist(t, c) < halfT[k] + 0.04);
 
   // Colour: teal top loop, blue bottom left, red bottom right; each lighter at its tip.
@@ -83,7 +90,8 @@ function knotSvg({ pad = 10, background = null, band: BAND = 21, gap: GAP = 4.5 
     return mix(base(u - 0.07), base(u + 0.07), Math.max(0, Math.min(1, f)));
   };
 
-  // Satin light from the upper left, the same whichever way the band runs.
+  // Glass tube lit from the upper left, the same whichever way the band runs:
+  // darker towards both edges, one soft highlight on the side facing the light.
   const LIGHT = [-0.55, -0.83];
   const h = BAND / 2;
   const slice = (t0, t1, v0, v1, fill) => {
@@ -94,14 +102,24 @@ function knotSvg({ pad = 10, background = null, band: BAND = 21, gap: GAP = 4.5 
   const step = (t0, t1) => {
     const tm = (t0 + t1) / 2, c = colour(tm), n = Nrm(tm);
     const side = n[0] * LIGHT[0] + n[1] * LIGHT[1];
-    const K = 10;
+    const K = 12;
     let s = "";
     for (let k = 0; k < K; k++) {
-      const v0 = -1 + (2 * k) / K, v1 = -1 + (2 * (k + 1)) / K;
-      const lam = 0.5 + 0.5 * side * ((v0 + v1) / 2);
-      let col = mix(c, [0, 0, 0], 0.3 * (1 - lam));
-      col = mix(col, [255, 255, 255], 0.2 * lam ** 3);
+      const v0 = -1 + (2 * k) / K, v1 = -1 + (2 * (k + 1)) / K, v = (v0 + v1) / 2;
+      const round = Math.sqrt(1 - v * v);
+      const highlight = Math.exp(-((v - 0.45 * side) ** 2) / 0.045);
+      let col = mix(c, [0, 0, 0], 0.42 * (1 - round));
+      col = mix(col, [255, 255, 255], 0.34 * highlight);
       s += slice(t0, t1, v0, v1, toHex(col));
+    }
+    if (rim) {
+      // Brushed-metal edge: bright where it faces the light, darker opposite.
+      const r = RIM / h;
+      for (const sgn of [-1, 1]) {
+        const lam = 0.5 + 0.5 * side * sgn;
+        const col = mix(hex(RIMS[rim].shade), hex(RIMS[rim].lit), lam);
+        s += sgn < 0 ? slice(t0, t1, -1 - r, -1, toHex(col)) : slice(t0, t1, 1, 1 + r, toHex(col));
+      }
     }
     return s;
   };
@@ -121,7 +139,7 @@ function knotSvg({ pad = 10, background = null, band: BAND = 21, gap: GAP = 4.5 
       const p = P(c - halfT[k] + (2 * halfT[k] * j) / 48);
       d += (j ? "L" : "M") + p[0].toFixed(2) + " " + p[1].toFixed(2);
     }
-    return `<path d="${d}" fill="none" stroke="#000" stroke-width="${BAND + 2 * GAP}" stroke-linejoin="round"/>`;
+    return `<path d="${d}" fill="none" stroke="#000" stroke-width="${BAND + 2 * RIM + 2 * GAP}" stroke-linejoin="round"/>`;
   }).join("");
   const bg = background ? `<rect width="200" height="200" fill="${background}"/>` : "";
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200"><defs>`
@@ -147,14 +165,16 @@ function ico(pngs) {
   return Buffer.concat([head, ...pngs.map((p) => p.data)]);
 }
 
-const mark = knotSvg();                                  // in-app logo, transparent
-const tight = knotSvg({ pad: 3, band: 30, gap: 6 });     // favicons: heavier band, as large as possible
-const tile = knotSvg({ pad: 26, background: "#0b1020" }); // home-screen icons: OSes crop the corners
+const mark = knotSvg({ rim: "silver", gap: 1.2 });       // in-app logo on dark backgrounds
+const markLight = knotSvg({ rim: "dark", gap: 1.2 });    // in-app logo on light backgrounds
+const tight = knotSvg({ pad: 3, band: 30, gap: 6 });     // favicons: heavier band, no rim (too small for one)
+const tile = knotSvg({ pad: 26, background: "#0b1020", rim: "silver", gap: 1.2 }); // home-screen icons: OSes crop the corners
 
 await render(mark, 512).png({ compressionLevel: 9 }).toFile("src/assets/ct-logo-polished-borders.png");
 await render(mark, 512).webp({ quality: 80, alphaQuality: 90, effort: 6 }).toFile("src/assets/ct-logo-polished-borders.webp");
 for (const px of [44, 88, 132]) {
   await render(mark, px).webp({ quality: 92, alphaQuality: 100 }).toFile(`src/assets/ct-logo-small-${px}.webp`);
+  await render(markLight, px).webp({ quality: 92, alphaQuality: 100 }).toFile(`src/assets/ct-logo-small-${px}-light.webp`);
 }
 const small = {};
 for (const px of [16, 32, 48]) {
@@ -166,4 +186,4 @@ await render(tight, 1024).png({ compressionLevel: 9 }).toFile("public/favicon-so
 await render(tile, 192).png({ compressionLevel: 9 }).toFile("public/favicon-192x192.png");
 await render(tile, 512).png({ compressionLevel: 9 }).toFile("public/favicon.png");
 await render(tile, 180).png({ compressionLevel: 9 }).toFile("public/apple-touch-icon.png");
-console.log("Brand logo: 5 app images, 4 favicons + .ico, 3 home-screen icons.");
+console.log("Brand logo: 8 app images (dark + light), 4 favicons + .ico, 3 home-screen icons.");

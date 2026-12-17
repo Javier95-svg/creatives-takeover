@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Github, Mail, X, Zap } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import ctLogoMark from '@/assets/ct-logo-small-132.webp';
+import { BrandLogo } from '@/components/BrandLogo';
 import { startSocialOAuth } from '@/lib/socialAuth';
 import { supabase } from '@/integrations/supabase/client';
 
@@ -85,7 +85,7 @@ export function AccountSignupDialog({
           </button>
 
           <div className="flex flex-col items-center text-center">
-            <img src={ctLogoMark} alt="Creatives Takeover" className="mb-4 h-14 w-14 rounded-2xl object-cover shadow-lg" />
+            <BrandLogo size={56} className="mb-4 h-14 w-14 rounded-2xl object-cover shadow-lg" />
 
             <DialogTitle className="font-space-grotesk text-2xl font-bold tracking-tight">{title}</DialogTitle>
             {subtitle && <p className="mt-2 text-sm text-muted-foreground">{subtitle}</p>}
