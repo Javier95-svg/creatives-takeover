@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ChevronDown } from "lucide-react";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
-import { useWorkspaceFrame } from "@/contexts/WorkspaceFrameContext";
+import { usePageTopOffset } from "@/hooks/usePageTopOffset";
 import { cn } from "@/lib/utils";
 import "./legal.css";
 
@@ -65,7 +65,7 @@ const useActiveSection = (ids: string[]) => {
 };
 
 const LegalLayout = ({ path, title, lastUpdated, metaDescription, lede, contents, children }: LegalLayoutProps) => {
-  const inWorkspace = useWorkspaceFrame();
+  const topOffset = usePageTopOffset();
   const active = useActiveSection(contents.map((item) => item.id));
 
   const contentsList = (
@@ -105,7 +105,7 @@ const LegalLayout = ({ path, title, lastUpdated, metaDescription, lede, contents
         <main
           className={cn(
             "mx-auto w-full max-w-[1120px] px-5 pb-24 sm:px-8",
-            inWorkspace ? "pt-10 md:pt-14" : "pt-[calc(var(--banner-height,0px)+7.5rem)] md:pt-[calc(var(--banner-height,0px)+8.5rem)]",
+            topOffset,
           )}
         >
           <nav aria-label="Legal pages" className="-mx-1 mb-9 flex flex-wrap gap-1.5 text-sm">

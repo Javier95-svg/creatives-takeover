@@ -30,7 +30,12 @@ test('the four legal pages share one sober layout', () => {
     assert.ok(layout.includes(`path: "${path}"`), `${path} missing from the legal page links`);
   }
   // The title must clear the fixed visitor navbar.
-  assert.ok(layout.includes('pt-[calc(var(--banner-height,0px)+7.5rem)]'));
+  assert.match(layout, /usePageTopOffset\(\)/);
+  assert.ok(read('../src/hooks/usePageTopOffset.ts').includes('pt-[calc(var(--banner-height,0px)+7.5rem)]'));
+  // Pages linked from the legal pages get the same room under the navbar.
+  for (const page of ['ResearchOptOut', 'IPPolicy', 'Contact']) {
+    assert.match(read(`../src/pages/${page}.tsx`), /usePageTopOffset\(\)/, page);
+  }
   // Every contents entry points at a section that exists.
   for (const source of [privacy, dataPrivacy, terms, cookieSettings]) {
     for (const [, id] of source.matchAll(/\{ id: "([a-z-]+)", label:/g)) {

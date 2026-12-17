@@ -3,6 +3,7 @@ import { Helmet } from 'react-helmet-async';
 import { Loader2 } from 'lucide-react';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
+import { usePageTopOffset } from '@/hooks/usePageTopOffset';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -10,6 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 
 /** Public page where a company asks to be left out of customer research. */
 export default function ResearchOptOut() {
+  const topOffset = usePageTopOffset();
   const [website, setWebsite] = useState('');
   const [email, setEmail] = useState('');
   const [reason, setReason] = useState('');
@@ -44,7 +46,7 @@ export default function ResearchOptOut() {
       </Helmet>
       <div className="min-h-screen bg-background">
         <Navigation />
-        <main className="container mx-auto max-w-2xl px-4 py-24 sm:px-6">
+        <main className={`container mx-auto max-w-2xl px-4 pb-24 sm:px-6 ${topOffset}`}>
           <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">Opt out of customer research</h1>
           <p className="mt-4 text-muted-foreground">
             Founders on Creatives Takeover can ask our research tool to find companies that might need their product. It reads public pages of those companies and shows the founder why each one might fit. We never contact the companies found; founders decide whether to.

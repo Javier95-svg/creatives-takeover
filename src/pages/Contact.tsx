@@ -1,8 +1,10 @@
 import SEO, { createContactPageSchema, createBreadcrumbSchema } from "@/components/SEO";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
+import { usePageTopOffset } from "@/hooks/usePageTopOffset";
 
 const Contact = () => {
+  const topOffset = usePageTopOffset();
   // Structured data for Contact page
   const structuredData = [
     createContactPageSchema(),
@@ -25,7 +27,7 @@ const Contact = () => {
       />
       <div className="min-h-screen bg-background">
         <Navigation />
-        <main className="container mx-auto px-6 py-24">
+        <main className={`container mx-auto px-6 pb-24 ${topOffset}`}>
           <header className="mb-8">
             <h1 className="text-3xl md:text-5xl font-bold">Contact</h1>
             <p className="mt-4 text-muted-foreground max-w-2xl">Reach out for product questions, partnerships, or support. We'll get back within 1–2 business days.</p>
