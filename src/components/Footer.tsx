@@ -168,7 +168,19 @@ const Footer = () => {
                 </a>
               </li>
             </ul>
-            
+            <div className="mt-4 flex justify-center">
+              <a href="https://appboard.pro/product/creatives-takeover/" target="_blank" rel="noopener">
+                <img
+                  src="https://api.appboard.pro/api/product/name/creatives-takeover/badge.svg?style=race&period=day&key=2026-12-16&layout=full&theme=light"
+                  alt="Creatives Takeover — Product of the Day (Dec 16, 2026) on AppBoard"
+                  width={413}
+                  height={72}
+                  loading="lazy"
+                  decoding="async"
+                  style={{ maxWidth: "100%", height: "auto" }}
+                />
+              </a>
+            </div>
           </nav>
         </div>
 
