@@ -60,8 +60,8 @@ type VisitorEntry = VisitorLink | VisitorMenu;
 
 const isMenu = (entry: VisitorEntry): entry is VisitorMenu => "links" in entry;
 
-// The For founders menu's contents: what founders build, who they work with,
-// and the Founder ID page (2026-10-21).
+// The Solutions menu's contents (named "For founders" until 2026-12-16): what
+// founders build, who they work with, and the Founder ID page (2026-10-21).
 const founderLinks: VisitorLink[] = [
   { label: "Build", href: "/build", icon: Wrench, tone: "amber", description: "Turn your evidence into a first version" },
   { label: "Collab", href: "/mentorship", icon: Handshake, tone: "teal", description: "Book sessions with mentors and founders" },
@@ -92,13 +92,13 @@ const enterpriseLinks: VisitorLink[] = [
 ];
 
 // The bar in display order (2026-10-17). Home is covered by the brand lockup.
-// For founders and Enterprise sit side by side, one per audience (B2B2C
+// Solutions and Enterprise sit side by side, one per audience (B2B2C
 // repositioning); Enterprise is the programs page.
 const visitorEntries: VisitorEntry[] = [
   // exact, because /demo-studio and /demo-calls both start with /demo and would
   // otherwise light this entry up while the visitor is somewhere else entirely.
   { label: "Try Pulse", href: "/demo", icon: PlayCircle, exact: true },
-  { label: "For founders", links: founderLinks, icon: Lightbulb },
+  { label: "Solutions", links: founderLinks, icon: Lightbulb },
   { label: "Enterprise", links: enterpriseLinks, icon: Building2 },
   { label: "Explore", links: exploreLinks, icon: Compass },
   { label: "About", href: "/about", icon: Info },

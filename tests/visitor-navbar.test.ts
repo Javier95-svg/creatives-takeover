@@ -24,18 +24,19 @@ const linkTable = (name: string) => {
 };
 
 test('visitor navigation keeps the intended public destinations', () => {
-  for (const label of ['Try Pulse', 'For founders', 'Explore', 'Enterprise', 'Build', 'Collab', 'Founder ID', 'Newspaper', 'Podcast', 'About', 'Pricing']) {
+  for (const label of ['Try Pulse', 'Solutions', 'Explore', 'Enterprise', 'Build', 'Collab', 'Founder ID', 'Newspaper', 'Podcast', 'About', 'Pricing']) {
     assert.match(source, new RegExp(`label: "${label}"`));
   }
 });
 
-test('the bar runs Try Pulse, For founders, Enterprise, Explore, About, Pricing', () => {
+test('the bar runs Try Pulse, Solutions, Enterprise, Explore, About, Pricing', () => {
   // Order requested 2026-10-17. Tour became "How it works" on the same route
   // (renamed "Platform Tour" 2026-11-18, then "Try Pulse" 2026-11-19, Javier),
-  // and Enterprise is the programs page. For founders and Explore are menus.
+  // and Enterprise is the programs page. Solutions ("For founders" until
+  // 2026-12-16, Javier) and Explore are menus.
   const { table, labels } = linkTable('visitorEntries');
-  assert.deepEqual(labels, ['Try Pulse', 'For founders', 'Enterprise', 'Explore', 'About', 'Pricing']);
-  assert.match(table, /label: "For founders", links: founderLinks/);
+  assert.deepEqual(labels, ['Try Pulse', 'Solutions', 'Enterprise', 'Explore', 'About', 'Pricing']);
+  assert.match(table, /label: "Solutions", links: founderLinks/);
   assert.match(table, /label: "Explore", links: exploreLinks/);
   // A menu since the offer test (2026-12-12): overview, Applicant Acquisition, Cohort Tracking.
   assert.match(table, /label: "Enterprise", links: enterpriseLinks/);
@@ -52,7 +53,7 @@ test('every bar entry keeps its icon on the left', () => {
   assert.equal(source.match(/<entry\.icon className="hidden h-4 w-4 shrink-0 2xl:block"/g)?.length, 2, 'icon on links and on menu triggers');
 });
 
-test('For founders holds Build, Collab and Founder ID', () => {
+test('Solutions holds Build, Collab and Founder ID', () => {
   const { table, labels } = linkTable('founderLinks');
   assert.deepEqual(labels, ['Build', 'Collab', 'Founder ID']);
   // Collab replaced Guidance and keeps the same destination.

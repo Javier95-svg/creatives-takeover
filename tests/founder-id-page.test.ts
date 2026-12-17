@@ -13,7 +13,7 @@ const navbar = readFileSync('src/components/VisitorNavbar.tsx', 'utf8');
 const page = readFileSync('src/pages/FounderIdPage.tsx', 'utf8');
 const copy = JSON.stringify(founderId);
 
-test('the page has a route and the For founders menu links to it', () => {
+test('the page has a route and the Solutions menu links to it', () => {
   assert.equal(founderId.FOUNDER_ID_PATH, '/founder-id');
   assert.match(app, /<Route path="\/founder-id" element=\{<FounderIdPage \/>\} \/>/);
   assert.match(navbar, /label: "Founder ID", href: "\/founder-id"/);
