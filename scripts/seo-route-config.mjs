@@ -22,12 +22,12 @@ import { markdownToHtml } from "../src/lib/markdownToHtml.ts";
 import { FOUNDER_ID_FAQS } from "../src/data/founderIdPage.ts";
 import {
   ACCELERATOR_TERMS,
-  ACCELERATOR_TERMS_CHECKED_AT,
   acceleratorProfilePath,
   acceleratorTermRows,
   acceleratorTermsTitle,
   formatCheckedAt,
   possessiveName,
+  termsCheckedAt,
 } from "../src/data/acceleratorTerms.ts";
 
 export const BASE_URL = "https://creatives-takeover.com";
@@ -226,7 +226,7 @@ const acceleratorBodyHtml = (terms) =>
     `<h2>${escapeHtml(terms.name)} terms</h2>`,
     `<dl>${acceleratorTermRows(terms).map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`).join("")}</dl>`,
     terms.note ? `<p>${escapeHtml(terms.note)}</p>` : "",
-    `<p>Checked against ${escapeHtml(possessiveName(terms.name))} own website on ${formatCheckedAt()}. Terms change between cohorts, so confirm them on the official site before you apply.</p>`,
+    `<p>Checked against ${escapeHtml(possessiveName(terms.name))} own website on ${formatCheckedAt(termsCheckedAt(terms))}. Terms change between cohorts, so confirm them on the official site before you apply.</p>`,
     `<p>Before signing, read <a href="/startup-pedia/accelerator-terms-explained">how to read accelerator terms</a> and <a href="/startup-pedia/equity-vs-no-equity-accelerator">equity vs no-equity accelerators</a>.</p>`,
   ].filter(Boolean).join("\n");
 
@@ -236,7 +236,7 @@ export const ACCELERATOR_ROUTES = ACCELERATOR_TERMS.map((terms) => ({
   description: truncateDescription(terms.summary),
   changefreq: "monthly",
   priority: 0.6,
-  lastmod: ACCELERATOR_TERMS_CHECKED_AT,
+  lastmod: termsCheckedAt(terms),
   heroHeading: `${terms.name}: investment, equity and fees`,
   heroCopy: terms.summary,
   bodyHtml: acceleratorBodyHtml(terms),

@@ -6,7 +6,8 @@
 // quoted as closely as possible. A field the official site does not state is
 // left out rather than guessed. Programs whose sites state no terms, or did
 // not load, are not listed: their profiles stay sign-in only and noindex.
-// Re-check before editing a value, and update ACCELERATOR_TERMS_CHECKED_AT.
+// Re-check before editing a value, and update ACCELERATOR_TERMS_CHECKED_AT,
+// or set checkedAt on the programs you re-checked if you did not check them all.
 
 export const ACCELERATOR_TERMS_CHECKED_AT = "2026-11-23";
 
@@ -26,6 +27,8 @@ export interface AcceleratorTerms {
   note?: string;
   /** Official pages where the values above are stated. */
   sources: string[];
+  /** YYYY-MM-DD this program was last re-checked, when later than ACCELERATOR_TERMS_CHECKED_AT. */
+  checkedAt?: string;
 }
 
 export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
@@ -39,18 +42,20 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     equity: "7% for the $125,000 SAFE, plus what the uncapped SAFE converts into at the next priced round",
     fee: "None",
     sources: ["https://www.ycombinator.com/deal"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "techstars",
     name: "Techstars",
     model: "Accelerator",
     summary:
-      "Techstars invests $220,000 ($200,000 uncapped MFN SAFE plus $20,000 for common stock) for at least 5% equity, with no program fee.",
-    investment: "$220,000: a $200,000 uncapped MFN SAFE plus $20,000 for common stock; Asia-Pacific programs use different amounts",
-    equity: "A minimum of 5%, plus what the uncapped SAFE converts into",
+      "Techstars invests $220,000 ($200,000 uncapped MFN SAFE plus $20,000 on a post-money CEA) for at least 5% equity, with no program fee.",
+    investment: "$220,000: a $200,000 uncapped MFN SAFE plus $20,000 through a post-money Convertible Equity Agreement (CEA); Asia-Pacific programs use different amounts",
+    equity: "A minimum of 5% in common stock, plus what the uncapped SAFE converts into",
     fee: "None",
     duration: "3 months",
     sources: ["https://www.techstars.com/newsroom/investment-terms"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "500-global-flagship-accelerator",
@@ -68,12 +73,14 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     name: "Antler",
     model: "Residency and pre-seed investor",
     summary:
-      "Antler's US residency has no fee to join and an initial commitment of typically $500K–$1M. Terms and residency length vary by location.",
-    investment: "US: initial commitment typically $500K–$1M, plus $650K in partner credits",
-    fee: "None to join the US residency",
-    duration: "US: up to 3 months; Australia: 8-week residency in February and July",
-    note: "Antler publishes terms per location. Equity is not stated on the pages checked.",
-    sources: ["https://www.antler.co/location/us", "https://www.antler.co/location/australia"],
+      "Antler UK invests £210k at inception (£125k for 8.5% equity plus an £85k note). In the US it commits typically $500K–$1M. Terms vary by location.",
+    investment: "UK: £210k at inception (£125k for 8.5% equity + £85k convertible note, plus a £40k program fee), with up to £330k more in the next round. US: initial commitment typically $500K–$1M, plus $650K in partner credits",
+    equity: "UK: 8.5% for the £125k. Not stated on the US page",
+    fee: "UK: a £40k program fee, listed with the investment. US: no fee to join the residency",
+    duration: "UK: up to six weeks, starting any time of year; US: up to 3 months; Australia: 8-week residency in February and July",
+    note: "Antler publishes terms per location and the amounts differ by country, so check the page for the location you apply to.",
+    sources: ["https://www.antler.co/location/uk", "https://www.antler.co/location/us", "https://www.antler.co/location/australia"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "berkeley-skydeck",
@@ -134,8 +141,9 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     investment: "Typically $100,000–$175,000",
     equity: "10–15%",
     duration: "About 12 months on average (3 to 24 months)",
-    location: "No relocation required; offices in Los Angeles",
+    location: "No relocation required; offices in Los Angeles, Austin and Toronto",
     sources: ["https://mucker.com/accelerator/"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "hax",
@@ -166,12 +174,13 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     name: "Carbon13",
     model: "Climate venture accelerator",
     summary:
-      "Carbon13 founders can pitch for €150,000–€250,000 on a SAFE targeting 4–7% equity; Phase 1 startups grant Carbon13 1% in options.",
-    investment: "The chance to pitch for €150,000–€250,000 from Carbon13",
-    equity: "The SAFE targets 4–7%; Phase 1 startups grant Carbon13 1% in options",
-    duration: "Phase 1: 8 weeks. Phase 2: 12 months",
-    location: "Phase 1 is remote; companies must be registered in the UK or EU",
+      "Carbon13's Venture Accelerator offers €150,000–€250,000 in pre-seed investment if it invests at the end of an 8-week Phase 1, then a 12-month Growth Phase.",
+    investment: "€150,000–€250,000 pre-seed investment, if Carbon13 invests at the end of Phase 1",
+    duration: "Phase 1: 8 weeks. Phase 2 (Growth Phase): 12 months",
+    location: "Fully virtual; companies must be registered in the UK or EU",
+    note: "The programme page no longer states the investment instrument or the equity taken; ask Carbon13 before you apply.",
     sources: ["https://carbonthirteen.com/programmes/venture-accelerator/"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "founder-institute",
@@ -180,21 +189,24 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     summary:
       "Founder Institute charges an entrance fee that varies by chapter and takes a warrant for 2.5% of future equity, which activates only at a qualifying financing.",
     equity: "2.5% of future equity through a warrant, activated only by a qualifying financing; no board seat or votes",
-    fee: "Entrance fee varies by chapter (for example, $349 for the Colombia cohort); teams of 2–3 pay 1.5x",
-    duration: "10 sessions plus a Funding Day",
+    fee: "Entrance fee varies by chapter (for example, $349 for the Colombia cohort), fully refundable through the third session; teams of 2–3 pay 1.5x and teams of 4–5 pay 2x",
+    duration: "FI Agentic Program: 10 sessions plus a Funding Day",
     location: "Chapters in many cities, plus online cohorts",
     sources: ["https://fi.co/equity", "https://fi.co/"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "entrepreneur-first",
     name: "Entrepreneur First",
     model: "Talent investor (pre-team)",
     summary:
-      "Entrepreneur First invests up to $250,000 once you form a company. You can join without an idea or a co-founder; local terms vary.",
-    investment: "Up to $250,000 once you form a company; local terms vary",
+      "Entrepreneur First pays an equity-free grant while you ideate, then invests up to $250,000 once you form a company and pass its Investment Committee.",
+    investment: "An equity-free Talent Investment (grant) for living costs, then up to $250,000 of equity investment for teams that pass the Investment Committee and move to San Francisco for LAUNCH; local terms vary",
+    equity: "Grant: none. The equity for the investment is not stated on the pages checked",
     duration: "12 weeks in a local hub (FORM), then 12 weeks in San Francisco (LAUNCH)",
     location: "In person: London, Bangalore, San Francisco",
     sources: ["https://www.joinef.com/", "https://www.joinef.com/faqs/"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "creative-destruction-lab",
@@ -236,9 +248,10 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     summary: "MIT delta v gives teams $75,000 in equity-free funding over a summer program in Cambridge, Massachusetts.",
     investment: "$75,000 equity-free funding",
     equity: "None",
-    duration: "Summer (2026: 1 June to 11 September)",
+    duration: "Summer (2026: 1 June to 11 September; 2027 dates not yet published)",
     location: "Cambridge, Massachusetts",
     sources: ["https://entrepreneurship.mit.edu/accelerator/program/"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "start-up-chile",
@@ -334,14 +347,15 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
   {
     slug: "founderfuel",
     name: "FounderFuel",
-    model: "Accelerator",
-    summary: "FounderFuel's published terms are CA$120,000: a CA$100,000 SAFE plus CA$20,000 for 5% in founder shares, over 16 weeks in Montreal.",
-    investment: "CA$120,000: a CA$100,000 SAFE (20% discount, CA$4M post-money cap) plus CA$20,000 equity investment",
-    equity: "5% in founder shares for the CA$20,000, plus the SAFE",
-    duration: "16 weeks",
-    location: "Montreal",
-    note: "These terms come from FounderFuel's 2023 program FAQ; confirm current terms before applying.",
-    sources: ["https://founderfuel.com/about/"],
+    model: "Accelerator (run by Real Ventures)",
+    summary: "FounderFuel invests CA$500,000 in each of 8 companies for 8% plus a top-up fixed at the next round, over 5 full-time months in Montreal.",
+    investment: "CA$500,000 for each of the eight selected companies",
+    equity: "8%, plus an incremental amount fixed when you raise from other investors; Real Ventures says its total usually ends up between 10% and 15%",
+    duration: "5 months, full-time (2027 cohort: 5 April to 27 August; applications close 29 January 2027)",
+    location: "Montreal (in person)",
+    note: "FounderFuel's old site now redirects to Real Ventures, and these terms replace the CA$120,000 deal FounderFuel published in 2023.",
+    sources: ["https://realventures.com/founderfuel"],
+    checkedAt: "2026-12-17",
   },
   {
     slug: "alchemist-accelerator",
@@ -432,6 +446,9 @@ export const acceleratorTermsTitle = (terms: AcceleratorTerms) => {
 
 /** "Techstars'" / "ERA's", for "checked against X's own website". */
 export const possessiveName = (name: string) => (name.endsWith("s") ? `${name}'` : `${name}'s`);
+
+/** When this program's terms were last checked on its own site (YYYY-MM-DD). */
+export const termsCheckedAt = (terms: Pick<AcceleratorTerms, "checkedAt">) => terms.checkedAt ?? ACCELERATOR_TERMS_CHECKED_AT;
 
 /** "23 November 2026", for "checked on" lines. */
 export const formatCheckedAt = (iso: string = ACCELERATOR_TERMS_CHECKED_AT) => {

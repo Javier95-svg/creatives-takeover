@@ -22,6 +22,7 @@ import {
   formatCheckedAt,
   getAcceleratorTerms,
   possessiveName,
+  termsCheckedAt,
 } from "@/data/acceleratorTerms";
 import {
   ArrowLeft,
@@ -500,7 +501,7 @@ const AcceleratorProfilePage = () => {
             </dl>
             {publicTerms.note && <p className="text-sm text-muted-foreground">{publicTerms.note}</p>}
             <p className="text-xs leading-5 text-muted-foreground">
-              Checked against {possessiveName(publicTerms.name)} own website on {formatCheckedAt()}:{' '}
+              Checked against {possessiveName(publicTerms.name)} own website on {formatCheckedAt(termsCheckedAt(publicTerms))}:{' '}
               {publicTerms.sources.map((url, index) => (
                 <span key={url}>
                   {index > 0 && ', '}
