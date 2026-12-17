@@ -67,13 +67,18 @@ test('the built homepage carries both blocks with the sitelink entries in order'
   assert.match(html, /"@type": "WebSite"/);
 });
 
-test('the visible footer links the same product pages in the same order', () => {
+test('the visible footer still links the sitelink pages it carries', () => {
   // Real, rendered sitewide links are the strongest signal; the crawler-only
-  // markup above only names them.
+  // markup above only names them. On 2026-12-16 Javier swapped the footer's
+  // Startup Pedia slot for Mentor Network and renamed Try Pulse; Startup Pedia
+  // keeps its sitewide link through the prerendered navigation.
   const footer = readFileSync('src/components/Footer.tsx', 'utf8');
   const table = footer.slice(footer.indexOf('const PRODUCT_LINKS = ['), footer.indexOf('] as const;'));
-  const entries = [...table.matchAll(/\{ href: "([^"]+)", label: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
-  assert.deepEqual(entries, WANTED.map(([href, label]) => [href, label]));
+  const hrefs = [...table.matchAll(/\{ href: "([^"]+)"/g)].map((m) => m[1]);
+  for (const [href] of WANTED) {
+    if (href === '/startup-pedia') continue;
+    assert.ok(hrefs.includes(href), `${href} stays in the visible footer`);
+  }
   assert.match(footer, /PRODUCT_LINKS\.map/);
 });
 
@@ -87,4 +92,18 @@ test('/careers no longer exists', () => {
   assert.doesNotMatch(readFileSync('src/App.tsx', 'utf8'), /path="\/careers"/);
   assert.doesNotMatch(readFileSync('vercel.json', 'utf8'), /\|careers\|/, 'no SPA rewrite, so the server answers 404');
   assert.doesNotMatch(script, /href: "\/careers"/);
+});
+
+test('the prerendered footer mirrors the public footer Product column', () => {
+  // Since 2026-12-16 the footer has its own Product list (Pulse Workspace,
+  // Mentor Network); the sitelink list above stayed as Javier chose it.
+  const rows = (source: string) => [...source.matchAll(/\{ href: "([^"]+)", label: "([^"]+)" \}/g)].map((m) => [m[1], m[2]]);
+  const footer = readFileSync('src/components/Footer.tsx', 'utf8');
+  const visible = rows(footer.slice(footer.indexOf('const PRODUCT_LINKS = ['), footer.indexOf('] as const;')));
+  const start = script.indexOf('const FOOTER_PRODUCT_LINKS = [');
+  const crawled = rows(script.slice(start, script.indexOf('];', start)));
+  assert.deepEqual(crawled, visible);
+  assert.deepEqual(visible.find(([href]) => href === '/demo'), ['/demo', 'Pulse Workspace']);
+  assert.deepEqual(visible.find(([href]) => href === '/mentorship'), ['/mentorship', 'Mentor Network']);
+  assert.match(script, /heading: "Product",\s*\n\s*links: FOOTER_PRODUCT_LINKS,/);
 });

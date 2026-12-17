@@ -21,8 +21,9 @@ const TEMPLATE_PATH = path.join(DIST_DIR, "index.html");
 // result showed /demo-studio/try in its place.
 //
 // These are the pages Javier wants under brand searches (2026-12-13): the two
-// enterprise services, then the founder product. Same order as the public
-// footer's Product column (Footer.tsx). Search Console showed Google offering
+// enterprise services, then the founder product. The public footer's Product
+// column started from this list; it has its own since 2026-12-16 (see
+// FOOTER_PRODUCT_LINKS). Search Console showed Google offering
 // /about, /co-founder and /careers instead: the navbar's dropdowns only exist
 // once opened, so these pages had no rendered sitewide link at all. /careers
 // no longer exists (deleted 2026-12-13; it answers 404).
@@ -65,10 +66,21 @@ const PRIMARY_NAV = [
 //
 // A grouped footer is the conventional fix: it costs a little link equity per
 // page and buys every route at least one real inbound link.
+// Mirrors the Product column of the public footer (Footer.tsx). Javier changed
+// it on 2026-12-16 (Pulse Workspace, Mentor Network); the sitelink list above
+// was left as it was.
+const FOOTER_PRODUCT_LINKS = [
+  { href: "/enterprise/applicant-acquisition", label: "Applicant Acquisition Loop" },
+  { href: "/enterprise/cohort-tracking", label: "Cohort Tracking System" },
+  { href: "/demo", label: "Pulse Workspace" },
+  { href: "/founder-id", label: "Founder ID" },
+  { href: "/mentorship", label: "Mentor Network" },
+];
+
 const FOOTER_GROUPS = [
   {
     heading: "Product",
-    links: SITELINK_NAV,
+    links: FOOTER_PRODUCT_LINKS,
   },
   {
     heading: "Who it's for",

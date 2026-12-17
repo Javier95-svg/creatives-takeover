@@ -3,13 +3,13 @@ import { Mail, Linkedin, Instagram, Youtube } from "lucide-react";
 import { useWorkspaceFrame } from '@/contexts/WorkspaceFrameContext';
 import { openCookieSettings } from '@/lib/consent';
 
-// Mirrored by the "Product" group in scripts/generate-prerendered-pages.mjs.
+// Mirrored by FOOTER_PRODUCT_LINKS in scripts/generate-prerendered-pages.mjs.
 const PRODUCT_LINKS = [
   { href: "/enterprise/applicant-acquisition", label: "Applicant Acquisition Loop" },
   { href: "/enterprise/cohort-tracking", label: "Cohort Tracking System" },
-  { href: "/demo", label: "Try Pulse" },
+  { href: "/demo", label: "Pulse Workspace" },
   { href: "/founder-id", label: "Founder ID" },
-  { href: "/startup-pedia", label: "Startup Pedia" },
+  { href: "/mentorship", label: "Mentor Network" },
 ] as const;
 
 const Footer = () => {
