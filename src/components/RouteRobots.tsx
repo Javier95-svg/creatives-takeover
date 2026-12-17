@@ -19,6 +19,11 @@ const EXACT_NOINDEX_ROUTES = new Set([
   "/subscription-success",
   "/rag-test",
   "/test-phase1",
+  // Utility pages linked from the legal pages: controls and forms, not content.
+  // The Privacy Policy covers what they say (agreed 2026-12-17).
+  "/cookie-settings",
+  "/research-opt-out",
+  "/unsubscribe",
 ]);
 
 const NOINDEX_PREFIXES = [

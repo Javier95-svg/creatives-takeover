@@ -732,14 +732,14 @@ export const INDEXABLE_ROUTES = [
     heroCopy: "Read the rules and terms that govern use of the platform.",
   },
   {
-    path: "/cookie-settings",
-    title: "Cookie settings | Creatives Takeover",
+    path: "/contact",
+    title: "Contact | Creatives Takeover",
     description:
-      "Choose whether Creatives Takeover can use analytics cookies, see your current choice and change it at any time, and see everything we store in your browser.",
+      "Contact Creatives Takeover for product questions, support, and program or investor partnerships. We reply within 1-2 business days.",
     changefreq: "yearly",
-    priority: 0.3,
-    heroHeading: "Cookie settings",
-    heroCopy: "Choose whether we can use analytics. The site works the same either way.",
+    priority: 0.4,
+    heroHeading: "Contact",
+    heroCopy: "Reach out for product questions, partnerships, or support. We'll get back within 1–2 business days.",
   },
   {
     path: "/bizmap-ai",

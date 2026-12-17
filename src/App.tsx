@@ -90,7 +90,6 @@ const DataPrivacy = lazy(() => import("./pages/DataPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const CookieSettings = lazy(() => import("./pages/CookieSettings"));
 const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
-const IPPolicy = lazy(() => import("./pages/IPPolicy"));
 const Signup = lazy(() => import("./pages/Signup"));
 const BizMapJourneyHubPage = lazy(() => import("./pages/BizMapJourneyHubPage"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
@@ -511,7 +510,6 @@ function App() {
                         <Route path="/data-privacy" element={<DataPrivacy />} />
                         <Route path="/terms" element={<Terms />} />
                         <Route path="/cookie-settings" element={<CookieSettings />} />
-                        <Route path="/ip-policy" element={<IPPolicy />} />
                         <Route path="/unsubscribe" element={<Unsubscribe />} />
                         <Route path="/bizmap-ai" element={<BizMapJourneyHubPage />} />
                         <Route path="/pmf-lab" element={<RouteErrorBoundary routeName="PMF Lab"><ToolRouteWithCreditGate><PMFLabPage /></ToolRouteWithCreditGate></RouteErrorBoundary>} />

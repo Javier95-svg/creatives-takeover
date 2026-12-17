@@ -1,8 +1,9 @@
 # Creatives Takeover
 
-> Last updated: 2026-12-13
+> Last updated: 2026-12-17
+> Inventory counts: active, reviewed database records at build time.
 
-> Creatives Takeover is the startup ecosystem workspace. Founders define who they are building for, test demand, plan how to reach their first customers and log what happens, using AI tools that draft the working documents (an ideal customer profile with cited competitor research, a go-to-market plan, a pitch deck review) and pages that record real responses (surveys, waitlists, demo pages and simple published apps). It also has a marketplace of reviewed human startup mentors who can be booked directly. Incubators, accelerators and universities use it to see how every team in a cohort is progressing, and VCs and family offices use it to meet founders who are executing. Founders can start free without applying and keep 100% equity.
+> Creatives Takeover is the startup ecosystem workspace. Founders define who they are building for, test demand, plan how to reach their first customers and log what happens, using AI tools that draft the working documents (an ideal customer profile with cited competitor research, a go-to-market plan, a pitch deck review) and pages that record real responses (surveys, waitlists, demo pages and simple published apps). It also has a marketplace of 54 reviewed human startup mentors who can be booked directly. Incubators, accelerators and universities use it to see how every team in a cohort is progressing, and VCs and family offices use it to meet founders who are executing. Founders can start free without applying and keep 100% equity.
 
 ## Who it is for
 
@@ -52,14 +53,14 @@ Founder plans are self-serve with no equity taken and no application required. I
 ## Fundraising tools
 
 - [Insighta](https://creatives-takeover.com/insighta): Fundraising workspace covering investor research through pitch preparation.
-- [VC Search](https://creatives-takeover.com/vc-search): Searchable database of reviewed institutional and angel investors, filterable by stage and thesis.
+- [VC Search](https://creatives-takeover.com/vc-search): Searchable database of 50 institutional investors and 220 angel investors, filterable by stage and thesis.
 - [Pitch Deck Analyzer](https://creatives-takeover.com/pitch-deck-analyzer): Reviews an uploaded pitch deck slide by slide and flags gaps investors ask about.
-- [Accelerator Hunt](https://creatives-takeover.com/accelerator-hunt): Compares reviewed accelerators and funding opportunities by stage, terms, and equity taken.
+- [Accelerator Hunt](https://creatives-takeover.com/accelerator-hunt): Compares 52 reviewed funding opportunities by stage, terms, and equity taken.
 - [Investor Email Templates](https://creatives-takeover.com/email-templates): Outreach templates for warm and cold investor introductions.
 
 ## Mentorship and community
 
-- [Mentorship Marketplace](https://creatives-takeover.com/mentorship): Reviewed startup mentors with published specialisms and direct booking. Discovery calls are included in paid plans or payable with credits.
+- [Mentorship Marketplace](https://creatives-takeover.com/mentorship): 54 reviewed startup mentors with published specialisms and direct booking. Discovery calls are included in paid plans or payable with credits.
 - [Founder Service Marketplace](https://creatives-takeover.com/marketplace): Curated, active services for early-stage founders.
 - [Co-founder Matching](https://creatives-takeover.com/co-founder): Listings from founders looking for a technical or commercial co-founder.
 - [Investor Directory](https://creatives-takeover.com/investors): Public investor profiles with stage and sector focus.
@@ -224,7 +225,6 @@ Plain-English reference entries on startup terms, metrics and frameworks, plus p
 - [Terms of Service](https://creatives-takeover.com/terms)
 - [Privacy Policy](https://creatives-takeover.com/privacy-policy)
 - [Data Privacy](https://creatives-takeover.com/data-privacy)
-- [IP Policy](https://creatives-takeover.com/ip-policy): Founders retain ownership of everything they generate on the platform.
 - [Sitemap](https://creatives-takeover.com/sitemap.xml)
 - [Robots](https://creatives-takeover.com/robots.txt)
 

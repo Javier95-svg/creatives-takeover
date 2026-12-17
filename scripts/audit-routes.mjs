@@ -26,7 +26,6 @@ const CORE_ROUTES = [
   '/privacy-policy',
   '/data-privacy',
   '/terms',
-  '/ip-policy',
 ];
 
 const args = process.argv.slice(2);

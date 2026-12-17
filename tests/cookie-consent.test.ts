@@ -241,6 +241,8 @@ test('the privacy policy carries the Art. 12/13 signals a scanner looks for', ()
   assert.match(policy, /Creatives Takeover Ltd is the controller/);
   // Withdrawing consent must be reachable from the served HTML, not only from JS.
   assert.match(policy, /<LegalSection id="cookies"[\s\S]*?to="\/cookie-settings"/);
-  assert.match(read('../scripts/generate-prerendered-pages.mjs'), /href: "\/cookie-settings", label: "Cookie settings"/);
-  assert.match(read('../scripts/seo-route-config.mjs'), /path: "\/cookie-settings"/);
+  assert.match(read('../scripts/generate-prerendered-pages.mjs'), /href: "\/privacy-policy#cookies", label: "Cookie settings"/);
+  // The page is a control, kept out of search but reachable by the SPA rewrite.
+  assert.match(read('../src/components/RouteRobots.tsx'), /"\/cookie-settings",/);
+  assert.match(read('../vercel.json'), /\|cookie-settings\|/);
 });

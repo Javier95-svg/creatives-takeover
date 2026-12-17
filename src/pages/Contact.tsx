@@ -17,8 +17,8 @@ const Contact = () => {
   return (
     <>
       <SEO
-        title="Contact Creatives Takeover - Get In Touch"
-        description="Contact Creatives Takeover. We're here to help with product questions, partnerships, and support. Reach out and we'll get back within 1-2 business days."
+        title="Contact | Creatives Takeover"
+        description="Contact Creatives Takeover for product questions, support, and program or investor partnerships. We reply within 1-2 business days."
         keywords="contact Creatives Takeover, support, customer service, partnerships, business inquiries, creative platform support"
         url="/contact"
         canonical="https://creatives-takeover.com/contact"

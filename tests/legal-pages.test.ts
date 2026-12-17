@@ -33,7 +33,7 @@ test('the four legal pages share one sober layout', () => {
   assert.match(layout, /usePageTopOffset\(\)/);
   assert.ok(read('../src/hooks/usePageTopOffset.ts').includes('pt-[calc(var(--banner-height,0px)+7.5rem)]'));
   // Pages linked from the legal pages get the same room under the navbar.
-  for (const page of ['ResearchOptOut', 'IPPolicy', 'Contact']) {
+  for (const page of ['ResearchOptOut', 'Contact']) {
     assert.match(read(`../src/pages/${page}.tsx`), /usePageTopOffset\(\)/, page);
   }
   // Every contents entry points at a section that exists.
@@ -92,6 +92,24 @@ test('the terms cover cancellation, the 14-day right, programs and mentors, with
   assert.match(terms, /Refunds are only provided where required by law/);
   assert.doesNotMatch(terms, /[£$€]\s?\d/);
   assert.doesNotMatch(terms, /Insighta features|BizMap AI<\/strong>/);
+});
+
+test('search engines index the legal documents and Contact, not the utility pages', async () => {
+  const { INDEXABLE_ROUTES } = await import('../scripts/seo-route-config.mjs');
+  const indexable = new Set(INDEXABLE_ROUTES.map((route: { path: string }) => route.path));
+  for (const path of ['/privacy-policy', '/terms', '/data-privacy', '/contact']) {
+    assert.ok(indexable.has(path), `${path} should be indexable`);
+  }
+  const robots = read('../src/components/RouteRobots.tsx');
+  for (const path of ['/cookie-settings', '/research-opt-out', '/unsubscribe']) {
+    assert.ok(!indexable.has(path), `${path} should not be in the sitemap`);
+    assert.ok(robots.includes(`"${path}",`), `${path} should be noindex`);
+  }
+  // The IP policy was an empty placeholder: it redirects to the Terms.
+  const vercel = JSON.parse(read('../vercel.json'));
+  assert.ok(vercel.redirects.some((rule: { source: string; destination: string; permanent: boolean }) =>
+    rule.source === '/ip-policy' && rule.destination === '/terms' && rule.permanent));
+  assert.doesNotMatch(read('../src/App.tsx'), /ip-policy/);
 });
 
 test('no code path can send data to DeepSeek', () => {

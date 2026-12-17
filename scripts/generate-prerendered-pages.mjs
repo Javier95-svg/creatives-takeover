@@ -137,7 +137,9 @@ const FOOTER_GROUPS = [
       { href: "/privacy-policy", label: "Privacy Policy" },
       { href: "/data-privacy", label: "Data Privacy" },
       { href: "/terms", label: "Terms" },
-      { href: "/cookie-settings", label: "Cookie settings" },
+      // /cookie-settings is a noindex control page, so the crawler footer links
+      // to the policy's cookies section, which links on to it.
+      { href: "/privacy-policy#cookies", label: "Cookie settings" },
     ],
   },
 ];
