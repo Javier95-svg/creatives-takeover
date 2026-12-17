@@ -399,18 +399,23 @@ export function useSubscription(options?: { fetchTiers?: boolean; strictStatus?:
     }
   };
 
-  const openCustomerPortal = async () => {
+  /**
+   * Opens Stripe's billing portal (change card, invoices, cancel) in this tab;
+   * it returns to /dashboard/settings. Resolves 'no_customer' when Stripe has
+   * no billing account for this user, so the caller can explain what to do.
+   */
+  const openCustomerPortal = async (): Promise<'opened' | 'no_customer' | 'error'> => {
     if (!user) {
-      toast.error('Please sign in to manage subscription');
-      return;
+      toast.error('Please sign in to manage your subscription');
+      return 'error';
     }
 
     try {
       setActionLoading(true);
       const accessToken = await getAccessTokenSafely();
       if (!accessToken) {
-        toast.error('Unable to open portal: no auth session');
-        return;
+        toast.error('Your session has expired. Please sign in again.');
+        return 'error';
       }
 
       const { data, error } = await supabase.functions.invoke('customer-portal', {
@@ -420,20 +425,25 @@ export function useSubscription(options?: { fetchTiers?: boolean; strictStatus?:
       });
 
       if (error) {
+        const context = (error as { context?: unknown }).context;
+        const body = context instanceof Response ? await context.json().catch(() => null) : null;
+        if (body?.code === 'NO_STRIPE_CUSTOMER') return 'no_customer';
         console.error('customer-portal function error:', error);
-        toast.error('Failed to open subscription management');
-        return;
+        toast.error('We could not open billing right now. Please try again in a minute.');
+        return 'error';
       }
 
       if (data?.url) {
-        window.open(data.url, '_blank');
-      } else {
-        console.error('customer-portal: no URL returned', data);
-        toast.error('Failed to open subscription management');
+        window.location.assign(data.url);
+        return 'opened';
       }
+      console.error('customer-portal: no URL returned', data);
+      toast.error('We could not open billing right now. Please try again in a minute.');
+      return 'error';
     } catch (error) {
       console.error('Error opening customer portal:', error);
-      toast.error('Failed to open subscription management');
+      toast.error('We could not open billing right now. Please try again in a minute.');
+      return 'error';
     } finally {
       setActionLoading(false);
     }

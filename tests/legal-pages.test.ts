@@ -57,7 +57,7 @@ test('both privacy pages ask for the same request subject', () => {
 
 test('the terms cover cancellation, the 14-day right, programs and mentors, with no price', () => {
   assert.match(terms, /Your 14-day right to cancel/);
-  assert.match(terms, /You can cancel at any time by emailing admin@creatives-takeover\.com/);
+  assert.match(terms, /You can cancel at any time from Settings, under Plan &amp; billing \(Manage subscription\), or by emailing admin@creatives-takeover\.com/);
   assert.match(terms, /2\.3\.<\/span> Programs\./);
   assert.match(terms, /Mentor sessions are booked on the platform with credits/);
   assert.match(terms, /at least 30 days&apos; notice of material changes/);

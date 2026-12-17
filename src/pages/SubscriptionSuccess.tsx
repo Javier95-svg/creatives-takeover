@@ -277,11 +277,11 @@ export default function SubscriptionSuccess() {
                       <div className="space-y-2">
                         <h4 className="font-medium">Manage Your Subscription</h4>
                         <p className="text-sm text-muted-foreground">
-                          Update billing, change plans, or cancel anytime through your account
-                          dashboard.
+                          Update your card, download invoices or cancel at any time from Plan &amp;
+                          billing in Settings.
                         </p>
                         <Button size="sm" variant="outline" asChild>
-                          <Link to="/account">Manage</Link>
+                          <Link to="/dashboard/settings">Manage</Link>
                         </Button>
                       </div>
                     </div>

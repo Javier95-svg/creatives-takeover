@@ -3,6 +3,7 @@ import { ArrowRight, Cookie, LockKeyhole, Settings, Trash2, UserRound } from 'lu
 
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { BillingSettingsCard } from '@/components/settings/BillingSettingsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAnalyticsConsent } from '@/hooks/useAnalyticsConsent';
 import { openCookieSettings } from '@/lib/consent';
@@ -20,7 +21,7 @@ const DashboardSettingsPage = () => {
           </div>
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-            <p className="text-muted-foreground">Manage your profile, account security and cookie choice.</p>
+            <p className="text-muted-foreground">Manage your profile, plan and billing, account security and cookie choice.</p>
           </div>
         </div>
       </header>
@@ -43,6 +44,8 @@ const DashboardSettingsPage = () => {
             </Button>
           </CardContent>
         </Card>
+
+        <BillingSettingsCard />
 
         <Card className="border-primary/25 bg-card/80 backdrop-blur-sm">
           <CardHeader>
