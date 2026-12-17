@@ -1,0 +1,37 @@
+/* Legal pages (Privacy Policy, Data Privacy, Terms, Cookie settings).
+   One sober family look, agreed 2026-12-17: no wallpaper, no gradient text. */
+
+.legal-prose {
+  color: hsl(var(--foreground) / 0.9);
+  font-size: 1rem;
+  line-height: 1.75;
+}
+.legal-prose > * + * { margin-top: 1rem; }
+.legal-prose h3 {
+  margin-top: 1.75rem;
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: hsl(var(--foreground));
+}
+.legal-prose h3 + * { margin-top: 0.5rem; }
+.legal-prose ul { padding-left: 1.25rem; list-style: disc; }
+.legal-prose li + li { margin-top: 0.375rem; }
+.legal-prose li::marker { color: hsl(var(--muted-foreground)); }
+.legal-prose strong { font-weight: 600; color: hsl(var(--foreground)); }
+.legal-prose a {
+  color: hsl(var(--primary));
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+.legal-prose a:hover { text-decoration-thickness: 2px; }
+.legal-prose .legal-num {
+  margin-right: 0.375rem;
+  font-weight: 600;
+  color: hsl(var(--muted-foreground));
+  font-variant-numeric: tabular-nums;
+}
+
+.legal-section { scroll-margin-top: calc(var(--banner-height, 0px) + 7rem); }
+.legal-section + .legal-section { margin-top: 3.5rem; }

@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import { Mail, Linkedin, Instagram, Youtube } from "lucide-react";
 import { useWorkspaceFrame } from '@/contexts/WorkspaceFrameContext';
-import { openCookieSettings } from '@/lib/consent';
 
 // Mirrored by FOOTER_PRODUCT_LINKS in scripts/generate-prerendered-pages.mjs.
 const PRODUCT_LINKS = [
@@ -89,9 +88,9 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
-                <button type="button" onClick={openCookieSettings} className="inline-flex items-center min-h-[40px] py-1.5 hover:underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm transition-colors">
+                <Link to="/cookie-settings" className="inline-flex items-center min-h-[40px] py-1.5 hover:underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 rounded-sm transition-colors">
                   Cookie settings
-                </button>
+                </Link>
               </li>
             </ul>
           </nav>

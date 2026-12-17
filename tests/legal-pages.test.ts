@@ -10,10 +10,32 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf
 const privacy = read('../src/pages/PrivacyPolicy.tsx');
 const dataPrivacy = read('../src/pages/DataPrivacy.tsx');
 const terms = read('../src/pages/Terms.tsx');
+const cookieSettings = read('../src/pages/CookieSettings.tsx');
+const legalData = read('../src/data/legal.ts');
+const layout = read('../src/components/legal/LegalLayout.tsx');
 
 test('every legal page shows when it was last updated', () => {
-  for (const source of [privacy, dataPrivacy, terms]) {
-    assert.match(source, /Last updated: [A-Z][a-z]+ \d{1,2}, 20\d\d/);
+  for (const source of [privacy, dataPrivacy, terms, cookieSettings]) {
+    assert.match(source, /lastUpdated="[A-Z][a-z]+ \d{1,2}, 20\d\d"/);
+  }
+  assert.match(layout, /Last updated<\/dt>/);
+});
+
+test('the four legal pages share one sober layout', () => {
+  for (const source of [privacy, dataPrivacy, terms, cookieSettings]) {
+    assert.match(source, /from "@\/components\/legal\/LegalLayout"/);
+    assert.doesNotMatch(source, /HomeWallpaper|gradient-text|glass-card|creatives-font/);
+  }
+  for (const path of ['/privacy-policy', '/data-privacy', '/terms', '/cookie-settings']) {
+    assert.ok(layout.includes(`path: "${path}"`), `${path} missing from the legal page links`);
+  }
+  // The title must clear the fixed visitor navbar.
+  assert.ok(layout.includes('pt-[calc(var(--banner-height,0px)+7.5rem)]'));
+  // Every contents entry points at a section that exists.
+  for (const source of [privacy, dataPrivacy, terms, cookieSettings]) {
+    for (const [, id] of source.matchAll(/\{ id: "([a-z-]+)", label:/g)) {
+      assert.ok(source.includes(`<LegalSection id="${id}"`), `missing section #${id}`);
+    }
   }
 });
 
@@ -26,7 +48,8 @@ test('the privacy policy discloses what the product actually does', () => {
   assert.match(privacy, /id="service-providers"/);
   assert.match(privacy, /SERVICE_PROVIDERS\.map/);
   assert.match(privacy, /BROWSER_STORAGE\.map/);
-  assert.match(privacy, /ct_cookie_consent_v1/);
+  assert.match(legalData, /ct_cookie_consent_v1/);
+  assert.match(cookieSettings, /BROWSER_STORAGE\.map/);
   assert.match(privacy, /to="\/settings\/delete-account"/);
   assert.doesNotMatch(privacy, /deepseek/i);
   // Marketing is unsubscribe-based for account holders, never described as opt-in only.
@@ -34,7 +57,7 @@ test('the privacy policy discloses what the product actually does', () => {
 });
 
 test('data privacy is a summary with controls, and every summary line links to the policy', () => {
-  assert.match(dataPrivacy, /onClick=\{openCookieSettings\}/);
+  assert.match(dataPrivacy, /to="\/cookie-settings"/);
   assert.match(dataPrivacy, /to="\/settings\/delete-account"/);
   assert.match(dataPrivacy, /to="\/research-opt-out"/);
   assert.match(dataPrivacy, /subject=Privacy%20request/);

@@ -203,7 +203,7 @@ test('a decision under an older policy, or over 12 months old, is asked again bu
   assert.equal(getConsentDecision(), null);
 });
 
-test('Cookie settings reopens the choice from the footer and account settings', () => {
+test('Cookie settings is a page linked from the footer and account settings, and the banner can still be reopened', () => {
   let opened = 0;
   const off = onCookieSettingsRequest(() => { opened += 1; });
   openCookieSettings();
@@ -219,8 +219,18 @@ test('Cookie settings reopens the choice from the footer and account settings', 
   assert.equal(buttons[0][1], buttons[1][1]);
   assert.equal(buttons[0][3], buttons[1][3]);
 
-  assert.match(read('../src/components/Footer.tsx'), /onClick=\{openCookieSettings\}[\s\S]*?Cookie settings/);
-  assert.match(read('../src/pages/DashboardSettingsPage.tsx'), /onClick=\{openCookieSettings\}/);
+  assert.match(read('../src/components/Footer.tsx'), /to="\/cookie-settings"[^>]*>\s*Cookie settings/);
+  assert.match(read('../src/pages/DashboardSettingsPage.tsx'), /to="\/cookie-settings"/);
+  assert.match(read('../src/App.tsx'), /<Route path="\/cookie-settings" element=\{<CookieSettings \/>\} \/>/);
+
+  // The page offers both choices with the same weight, as the banner does.
+  const page = read('../src/pages/CookieSettings.tsx');
+  const choices = [...page.matchAll(/<Button\s+variant="(\w+)"\s+onClick=\{\(\) => choose\("(granted|denied)"\)\}\s+className="([^"]+)"/g)];
+  assert.deepEqual(choices.map((match) => match[2]), ['granted', 'denied']);
+  assert.equal(choices[0][1], choices[1][1]);
+  assert.equal(choices[0][3], choices[1][3]);
+  assert.match(page, /setAnalyticsConsent\(status\)/);
+  assert.match(page, /useAnalyticsConsent\(\)/);
 });
 
 test('the privacy policy carries the Art. 12/13 signals a scanner looks for', () => {
@@ -230,6 +240,7 @@ test('the privacy policy carries the Art. 12/13 signals a scanner looks for', ()
   assert.match(policy, /within one month of receiving your request/);
   assert.match(policy, /Creatives Takeover Ltd is the controller/);
   // Withdrawing consent must be reachable from the served HTML, not only from JS.
-  assert.match(policy, /<section id="cookies"[\s\S]*?onClick=\{openCookieSettings\}/);
-  assert.match(read('../scripts/generate-prerendered-pages.mjs'), /href: "\/privacy-policy#cookies", label: "Cookie settings"/);
+  assert.match(policy, /<LegalSection id="cookies"[\s\S]*?to="\/cookie-settings"/);
+  assert.match(read('../scripts/generate-prerendered-pages.mjs'), /href: "\/cookie-settings", label: "Cookie settings"/);
+  assert.match(read('../scripts/seo-route-config.mjs'), /path: "\/cookie-settings"/);
 });

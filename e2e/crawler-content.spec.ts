@@ -32,6 +32,7 @@ export const CRAWLER_CONTENT_ROUTES = [
   '/privacy-policy',
   '/data-privacy',
   '/terms',
+  '/cookie-settings',
   '/bizmap-ai',
   '/startup-guide',
   '/tech-stack',

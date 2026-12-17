@@ -137,10 +137,7 @@ const FOOTER_GROUPS = [
       { href: "/privacy-policy", label: "Privacy Policy" },
       { href: "/data-privacy", label: "Data Privacy" },
       { href: "/terms", label: "Terms" },
-      // The React footer's Cookie settings button is drawn by JS, so the served
-      // HTML showed no way to withdraw consent. This lands on the policy's
-      // cookies section, which has the same button.
-      { href: "/privacy-policy#cookies", label: "Cookie settings" },
+      { href: "/cookie-settings", label: "Cookie settings" },
     ],
   },
 ];

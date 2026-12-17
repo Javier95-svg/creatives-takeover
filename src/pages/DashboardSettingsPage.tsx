@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { BillingSettingsCard } from '@/components/settings/BillingSettingsCard';
 import { useAuth } from '@/contexts/AuthContext';
 import { useAnalyticsConsent } from '@/hooks/useAnalyticsConsent';
-import { openCookieSettings } from '@/lib/consent';
 
 const DashboardSettingsPage = () => {
   const { user } = useAuth();
@@ -79,9 +78,11 @@ const DashboardSettingsPage = () => {
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Button type="button" variant="outline" onClick={openCookieSettings} className="w-full justify-between">
-              Change cookie settings
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            <Button asChild variant="outline" className="w-full justify-between">
+              <Link to="/cookie-settings">
+                Change cookie settings
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
             </Button>
           </CardContent>
         </Card>
