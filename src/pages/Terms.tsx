@@ -1,4 +1,5 @@
 import { Helmet } from "react-helmet-async";
+import { Link } from "react-router-dom";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import HomeWallpaper from "@/components/wallpapers/HomeWallpaper";
@@ -10,7 +11,7 @@ const Terms = () => {
         <title>Terms of Service | Creatives Takeover</title>
         <meta
           name="description"
-          content="Review the Terms of Service governing your use of Creatives Takeover, including AI startup-building tools, subscriptions, credits, community features, messaging, and mentor services."
+          content="The Terms of Service for Creatives Takeover: Pulse Workspace and its AI tools, Founder ID, community, mentors, subscriptions and credits, cancellation, and program use."
         />
         <link rel="canonical" href="/terms" />
       </Helmet>
@@ -22,6 +23,7 @@ const Terms = () => {
             <h1 className="text-4xl md:text-6xl font-bold gradient-text creatives-font leading-tight pb-2 overflow-visible mb-6">
               Terms of Service
             </h1>
+            <p className="text-sm text-muted-foreground">Last updated: December 16, 2026</p>
           </header>
 
           <div className="max-w-4xl mx-auto space-y-8">
@@ -30,25 +32,27 @@ const Terms = () => {
               <div className="text-foreground/90 space-y-4">
                 <p><span className="text-primary font-medium">1.1.</span> By accessing or using the service, you agree to these Terms and our Privacy Policy.</p>
                 <p><span className="text-primary font-medium">1.2.</span> If you do not agree, do not use the service.</p>
-                <p><span className="text-primary font-medium">1.3.</span> If you use the service on behalf of a business or organization, you represent that you have authority to bind that entity.</p>
-                <p><span className="text-primary font-medium">1.4.</span> We may update these Terms from time to time. Continued use after updated Terms become effective means you accept the revised Terms.</p>
+                <p><span className="text-primary font-medium">1.3.</span> These Terms are made between you and Creatives Takeover Ltd, a company registered in England and Wales (Company No. 16741912). If you use the service on behalf of a business or organization, you represent that you have authority to bind that entity.</p>
+                <p><span className="text-primary font-medium">1.4.</span> We may update these Terms from time to time. We will give you at least 30 days&apos; notice of material changes by email or with a notice in the product. If you keep using the service after the changes take effect, the updated Terms apply; if you do not agree, you can stop using the service and cancel your subscription.</p>
               </div>
             </section>
 
             <section className="glass-card hover-lift">
               <h2 className="text-2xl font-semibold gradient-text mb-6">2. Description of the Service</h2>
               <div className="text-foreground/90 space-y-4">
-                <p>Creatives Takeover is a founder support platform built to help users build startups from scratch and move from idea to execution.</p>
-                <p>The platform may include, for example:</p>
+                <p>Creatives Takeover is the place where founders and builders start and test their projects, and where programs follow their founders&apos; progress.</p>
+                <p>The service includes, for example:</p>
                 <ul className="list-disc list-inside space-y-2 pl-4">
-                  <li><strong className="text-primary">BizMap AI</strong> and the Startup Development Cycle workflow.</li>
-                  <li><strong className="text-primary">Founder tools</strong> such as ICP Builder, Demo Studio, PMF Lab, MVP Builder, Tech Stack, GTM Strategist, Directories, Focus Funnel, and Prompt Library.</li>
-                  <li><strong className="text-primary">Insighta features</strong> such as VC Search, Accelerator Hunt, Email Templates, Pitch Deck Analyzer, and Insighta Test.</li>
-                  <li><strong className="text-primary">Community features</strong> including profiles, posts, comments, matching, messaging, and founder networking.</li>
-                  <li><strong className="text-primary">Marketplace and support features</strong> including mentor discovery, booking flows, and founder-to-founder or founder-to-mentor communication.</li>
+                  <li><strong className="text-primary">Pulse Workspace:</strong> AI-assisted tools for each stage of a project, from defining the customer and testing demand to building a first version and planning go-to-market.</li>
+                  <li><strong className="text-primary">Founder ID:</strong> a public profile page for you and your project.</li>
+                  <li><strong className="text-primary">Resources:</strong> Startup Pedia, Newspaper, Podcast, and research tools such as investor and accelerator search.</li>
+                  <li><strong className="text-primary">Community:</strong> profiles, posts, comments, matching and messaging.</li>
+                  <li><strong className="text-primary">Mentor Network and Marketplace:</strong> finding and booking mentors and service providers.</li>
+                  <li><strong className="text-primary">Tools for programs:</strong> features that let accelerators, incubators and universities follow their founders&apos; progress.</li>
                 </ul>
                 <p><span className="text-primary font-medium">2.1.</span> Features may change over time. Some tools may be in beta, may be renamed, or may be added, modified, paused, or removed without permanent availability.</p>
                 <p><span className="text-primary font-medium">2.2.</span> Some parts of the service require a paid subscription, credits, or both.</p>
+                <p><span className="text-primary font-medium">2.3.</span> Programs. Accelerators, incubators, universities and similar organizations use program features under a separate written proposal or agreement with us. Where that agreement and these Terms differ, the agreement applies to that program. Founders who join a program&apos;s cohort decide what they share by accepting the invitation, as described in our Privacy Policy.</p>
               </div>
             </section>
 
@@ -106,11 +110,13 @@ const Terms = () => {
               <h2 className="text-2xl font-semibold gradient-text mb-6">7. Subscriptions, Credits, and Payments</h2>
               <div className="text-foreground/90 space-y-4">
                 <p><span className="text-primary font-medium">7.1.</span> We may offer free and paid plans, credits, usage-based limits, promotional access, and beta access. Current plan and feature details are shown on the platform and may change over time.</p>
-                <p><span className="text-primary font-medium">7.2.</span> Paid subscriptions renew automatically unless canceled before the next billing date, except where stated otherwise at checkout.</p>
+                <p><span className="text-primary font-medium">7.2.</span> Paid plans are billed monthly or yearly, in advance, and renew automatically at the end of each billing period until you cancel.</p>
                 <p><span className="text-primary font-medium">7.3.</span> You authorize us and our payment providers to charge the payment method associated with your account for applicable fees, taxes, and renewals.</p>
                 <p><span className="text-primary font-medium">7.4.</span> Credits, usage allowances, and feature access may vary by plan. Unless expressly stated otherwise, unused credits do not roll over.</p>
                 <p><span className="text-primary font-medium">7.5.</span> We may change pricing, credit allocations, or plan structure in the future. Where required, we will provide notice before changes take effect.</p>
                 <p><span className="text-primary font-medium">7.6.</span> Refunds are only provided where required by law or where we expressly agree otherwise.</p>
+                <p><span className="text-primary font-medium">7.7.</span> Cancelling. You can cancel at any time by emailing admin@creatives-takeover.com. Cancellation stops the next renewal; your paid access continues until the end of the current billing period, and then your account moves to the free plan. Your saved work stays.</p>
+                <p><span className="text-primary font-medium">7.8.</span> Your 14-day right to cancel. If you are a consumer in the UK or the EU, you may cancel a new paid subscription within 14 days of buying it. If you start using paid features during those 14 days, you ask us to begin the service straight away, and any refund will be reduced in proportion to what you have used. Contact admin@creatives-takeover.com to cancel.</p>
               </div>
             </section>
 
@@ -119,15 +125,17 @@ const Terms = () => {
               <div className="text-foreground/90 space-y-4">
                 <p><span className="text-primary font-medium">8.1.</span> Community and messaging features exist to help founders connect, learn, collaborate, and get support. You are responsible for what you post and send.</p>
                 <p><span className="text-primary font-medium">8.2.</span> We may moderate, remove, restrict, or review content that violates these Terms, harms the platform, or creates legal or safety risk.</p>
-                <p><span className="text-primary font-medium">8.3.</span> Mentors, founders, angel contacts, and other third parties available through the platform may be independent parties and not our employees or agents.</p>
-                <p><span className="text-primary font-medium">8.4.</span> We facilitate introductions, discovery, and platform communication, but we are not responsible for independent advice, arrangements, conduct, or outcomes arising from those relationships.</p>
+                <p><span className="text-primary font-medium">8.3.</span> Mentors, Marketplace providers, investors and other people you meet through the platform are independent. They are not our employees or agents, and we do not supervise their advice or services.</p>
+                <p><span className="text-primary font-medium">8.4.</span> Mentor sessions are booked on the platform with credits. Any payment, contract or other arrangement you make with a mentor, provider or investor outside the platform is between you and them.</p>
+                <p><span className="text-primary font-medium">8.5.</span> If you offer your time or services as a mentor or provider, you must describe yourself and your services accurately, honour the bookings you accept, and keep confidential what founders share with you. We may review, edit or remove listings that break these Terms.</p>
+                <p><span className="text-primary font-medium">8.6.</span> We facilitate introductions, discovery, and platform communication, but we are not responsible for independent advice, arrangements, conduct, or outcomes arising from those relationships.</p>
               </div>
             </section>
 
             <section className="glass-card hover-lift">
               <h2 className="text-2xl font-semibold gradient-text mb-6">9. Privacy</h2>
               <div className="text-foreground/90 space-y-4">
-                <p><span className="text-primary font-medium">9.1.</span> Your use of the service is also governed by our Privacy Policy, which explains how we collect, use, and protect personal information.</p>
+                <p><span className="text-primary font-medium">9.1.</span> Your use of the service is also governed by our <Link to="/privacy-policy" className="text-primary hover:underline">Privacy Policy</Link>, which explains how we collect, use, and protect personal information.</p>
                 <p><span className="text-primary font-medium">9.2.</span> By using the service, you acknowledge that some features require us to process content you provide in order to deliver the service.</p>
               </div>
             </section>
@@ -176,7 +184,7 @@ const Terms = () => {
             <section className="glass-card hover-lift">
               <h2 className="text-2xl font-semibold gradient-text mb-6">15. Suspension and Termination</h2>
               <div className="text-foreground/90 space-y-4">
-                <p><span className="text-primary font-medium">15.1.</span> You may stop using the service at any time and may cancel your subscription in accordance with your billing settings.</p>
+                <p><span className="text-primary font-medium">15.1.</span> You may stop using the service at any time. You can cancel your subscription as described in section 7, or delete your account in Settings, which also cancels any paid subscription.</p>
                 <p><span className="text-primary font-medium">15.2.</span> We may suspend or terminate access if you violate these Terms, create legal or security risk, misuse the platform, fail to pay applicable fees, or if we discontinue the service.</p>
                 <p><span className="text-primary font-medium">15.3.</span> On termination, your right to use the service ends immediately, but provisions that should reasonably survive termination will continue to apply.</p>
               </div>
@@ -193,7 +201,7 @@ const Terms = () => {
             <section className="glass-card hover-lift">
               <h2 className="text-2xl font-semibold gradient-text mb-6">17. General Terms</h2>
               <div className="text-foreground/90 space-y-4">
-                <p><span className="text-primary font-medium">17.1.</span> These Terms and the Privacy Policy form the entire agreement between you and us regarding the service.</p>
+                <p><span className="text-primary font-medium">17.1.</span> These Terms and the Privacy Policy, together with any written program agreement under section 2.3, form the entire agreement between you and us regarding the service.</p>
                 <p><span className="text-primary font-medium">17.2.</span> If any provision is found unenforceable, the remaining provisions will remain in effect.</p>
                 <p><span className="text-primary font-medium">17.3.</span> Our failure to enforce a provision is not a waiver of that provision.</p>
                 <p><span className="text-primary font-medium">17.4.</span> You may not assign these Terms without our prior written consent. We may assign them as part of a merger, reorganization, or transfer of the business.</p>
@@ -207,12 +215,12 @@ const Terms = () => {
                 <div className="grid md:grid-cols-2 gap-6 mt-4">
                   <div className="space-y-3">
                     <h3 className="text-lg font-medium text-primary">Founder & CEO</h3>
-                    <p><strong>Email:</strong> javier@creatives-takeover.com</p>
+                    <p><strong>Email:</strong> <a href="mailto:javier@creatives-takeover.com" className="text-primary hover:underline">javier@creatives-takeover.com</a></p>
                   </div>
                   <div className="space-y-3">
                     <h3 className="text-lg font-medium text-primary">General Support</h3>
-                    <p><strong>Email:</strong> admin@creatives-takeover.com</p>
-                    <p><strong>Website:</strong> https://creatives-takeover.com/contact</p>
+                    <p><strong>Email:</strong> <a href="mailto:admin@creatives-takeover.com" className="text-primary hover:underline">admin@creatives-takeover.com</a></p>
+                    <p><strong>Contact form:</strong> <Link to="/contact" className="text-primary hover:underline">creatives-takeover.com/contact</Link></p>
                   </div>
                 </div>
                 <div className="mt-6 space-y-3">

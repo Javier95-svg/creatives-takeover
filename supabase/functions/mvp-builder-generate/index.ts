@@ -21,7 +21,6 @@ const MODEL_PRICING_PER_MTOK: Record<string, { input: number; output: number }> 
   "gemini-3.5-flash": { input: 0.3, output: 2.5 },
   "gemini-3.1-flash-lite": { input: 0.1, output: 0.4 },
   "gemini-3.6-flash": { input: 0.75, output: 3.75 },
-  "deepseek-v4-flash": { input: 0.14, output: 0.28 },
 };
 // Lowest revenue-per-credit we sell (Starter annual: $79/12/100). Margin is
 // measured against this floor so the alert reflects the worst-case plan.
@@ -37,16 +36,14 @@ const corsHeaders = {
 const ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages";
 const ANTHROPIC_VERSION = "2023-06-01";
 const GEMINI_OPENAI_API_URL = "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";
-const DEEPSEEK_OPENAI_API_URL = "https://api.deepseek.com/chat/completions";
 const FREE_DEFAULT_MODEL = "gemini-3.5-flash";
 const GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
 // Third Gemini backup, used only when both above fail. Gemini is the one
-// provider with working credit (Anthropic and DeepSeek ran dry in Oct 2026),
+// provider with working credit (Anthropic ran dry in Oct 2026),
 // and its free tier has busy spells where one model 503s while another works.
 const GEMINI_EXTRA_FALLBACK_MODEL = "gemini-3.6-flash";
 const PREMIUM_DEFAULT_MODEL = "claude-sonnet-4-6";
 const DEFAULT_MODEL = FREE_DEFAULT_MODEL;
-const DEEPSEEK_FALLBACK_MODEL = "deepseek-v4-flash";
 const MAX_COMBO_MODELS = 3;
 const MODEL_TIMEOUT_MS = 120000;
 // How long to wait for a streaming model to start answering before moving to
@@ -65,16 +62,15 @@ const SUPPORTED_MODELS = [
   "gemini-3.5-flash",
   "gemini-3.1-flash-lite",
   "gemini-3.6-flash",
-  "deepseek-v4-flash",
 ] as const;
 
 const SUPPORTED_MODEL_SET = new Set<string>(SUPPORTED_MODELS);
 const HTML_CAPABLE_MODEL_SET = new Set<string>(SUPPORTED_MODELS);
 const SELECTABLE_MODEL_SET = new Set<string>(
-  SUPPORTED_MODELS.filter((model) => model !== DEEPSEEK_FALLBACK_MODEL && model !== GEMINI_EXTRA_FALLBACK_MODEL),
+  SUPPORTED_MODELS.filter((model) => model !== GEMINI_EXTRA_FALLBACK_MODEL),
 );
 
-// Provider routing: Claude -> Anthropic, Gemini -> Google, DeepSeek -> DeepSeek.
+// Provider routing: Claude -> Anthropic, Gemini -> Google.
 function isClaudeModel(model: string): boolean {
   return model.startsWith("claude-");
 }
@@ -83,15 +79,11 @@ function isGeminiModel(model: string): boolean {
   return model.startsWith("gemini-");
 }
 
-function isDeepSeekModel(model: string): boolean {
-  return model.startsWith("deepseek-");
-}
-
 function isOpenAICompatibleModel(model: string): boolean {
-  return isGeminiModel(model) || isDeepSeekModel(model);
+  return isGeminiModel(model);
 }
 
-type ModelProvider = "anthropic" | "google" | "deepseek";
+type ModelProvider = "anthropic" | "google";
 type ModelAttemptFailure = {
   model: string;
   provider: ModelProvider;
@@ -102,7 +94,6 @@ type ModelAttemptFailure = {
 
 function getModelProvider(model: string): ModelProvider {
   if (isGeminiModel(model)) return "google";
-  if (isDeepSeekModel(model)) return "deepseek";
   return "anthropic";
 }
 
@@ -555,8 +546,8 @@ function normalizeSelectedModels(raw: unknown, plan: Plan): string[] {
 function getFallbackCandidates(primaryModel: string, plan: Plan): string[] {
   const geminiBackups = [FREE_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL, GEMINI_EXTRA_FALLBACK_MODEL].filter((model) => model !== primaryModel);
   const candidates = isGeminiModel(primaryModel)
-    ? [primaryModel, ...geminiBackups, DEEPSEEK_FALLBACK_MODEL, getPlanDefaultModel(plan)]
-    : [primaryModel, DEEPSEEK_FALLBACK_MODEL, getPlanDefaultModel(plan), ...geminiBackups];
+    ? [primaryModel, ...geminiBackups, getPlanDefaultModel(plan)]
+    : [primaryModel, getPlanDefaultModel(plan), ...geminiBackups];
 
   return Array.from(
     new Set(candidates)
@@ -566,7 +557,6 @@ function getFallbackCandidates(primaryModel: string, plan: Plan): string[] {
 function getRepairCandidates(selectedModel: string, plan: Plan): string[] {
   return Array.from(
     new Set([
-      DEEPSEEK_FALLBACK_MODEL,
       selectedModel,
       getPlanDefaultModel(plan),
       FREE_DEFAULT_MODEL,
@@ -1411,11 +1401,9 @@ async function requestModelStream(
   const timeoutId = setTimeout(() => controller.abort(), STREAM_FIRST_BYTE_TIMEOUT_MS);
   try {
     if (isOpenAICompatibleModel(model)) {
-      const apiKey = isGeminiModel(model)
-        ? Deno.env.get("GEMINI_API_KEY")
-        : Deno.env.get("DEEPSEEK_API_KEY");
+      const apiKey = Deno.env.get("GEMINI_API_KEY");
       if (!apiKey) {
-        throw new Error(`${isGeminiModel(model) ? "GEMINI_API_KEY" : "DEEPSEEK_API_KEY"} not configured`);
+        throw new Error("GEMINI_API_KEY not configured");
       }
       const body: Record<string, unknown> = {
         model,
@@ -1424,13 +1412,8 @@ async function requestModelStream(
         max_tokens: config.maxTokens,
         stream: true,
       };
-      if (isGeminiModel(model)) {
-        body.reasoning_effort = "low";
-      }
-      if (isDeepSeekModel(model)) {
-        body.thinking = { type: "disabled" };
-      }
-      return await fetch(isGeminiModel(model) ? GEMINI_OPENAI_API_URL : DEEPSEEK_OPENAI_API_URL, {
+      body.reasoning_effort = "low";
+      return await fetch(GEMINI_OPENAI_API_URL, {
         method: "POST",
         signal: controller.signal,
         headers: {
@@ -1476,11 +1459,9 @@ async function requestModelJson(
   const timeoutId = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
   try {
     if (isOpenAICompatibleModel(model)) {
-      const apiKey = isGeminiModel(model)
-        ? Deno.env.get("GEMINI_API_KEY")
-        : Deno.env.get("DEEPSEEK_API_KEY");
+      const apiKey = Deno.env.get("GEMINI_API_KEY");
       if (!apiKey) {
-        throw new Error(`${isGeminiModel(model) ? "GEMINI_API_KEY" : "DEEPSEEK_API_KEY"} not configured`);
+        throw new Error("GEMINI_API_KEY not configured");
       }
       const body: Record<string, unknown> = {
         model,
@@ -1489,13 +1470,8 @@ async function requestModelJson(
         max_tokens: config.maxTokens,
         stream: false,
       };
-      if (isGeminiModel(model)) {
-        body.reasoning_effort = "low";
-      }
-      if (isDeepSeekModel(model)) {
-        body.thinking = { type: "disabled" };
-      }
-      const response = await fetch(isGeminiModel(model) ? GEMINI_OPENAI_API_URL : DEEPSEEK_OPENAI_API_URL, {
+      body.reasoning_effort = "low";
+      const response = await fetch(GEMINI_OPENAI_API_URL, {
         method: "POST",
         signal: controller.signal,
         headers: {
@@ -2012,7 +1988,7 @@ serve(async (req: Request) => {
           if (!line.startsWith("data: ")) continue;
           const raw = line.slice(6).trim();
           if (!raw) continue;
-          // OpenAI-compatible stream terminator (Gemini and DeepSeek)
+          // OpenAI-compatible stream terminator (Gemini)
           if (raw === "[DONE]") {
             sawStop = true;
             break;

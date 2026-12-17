@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  MVP_DEEPSEEK_FALLBACK_MODEL,
   MVP_FREE_DEFAULT_MODEL,
   MVP_PREMIUM_DEFAULT_MODEL,
   getMVPDefaultModelForPlan,
@@ -54,23 +53,21 @@ test('Rising and Pro can select Claude models', () => {
   );
 });
 
-test('DeepSeek is supported as fallback-only and hidden from selectable models', () => {
-  assert.equal(isMVPModelAllowedForPlan(MVP_DEEPSEEK_FALLBACK_MODEL, 'rookie'), false);
-  assert.equal(
-    getSelectableMVPModelOptions('rookie').some((model) => model.id === MVP_DEEPSEEK_FALLBACK_MODEL),
-    false
-  );
+test('DeepSeek is gone: no model, provider route or API key (removed 2026-12-16)', () => {
+  assert.equal(isMVPModelAllowedForPlan('deepseek-v4-flash', 'rookie'), false);
+  assert.doesNotMatch(edgeFunctionSource, /deepseek/i);
+  assert.doesNotMatch(readFileSync(new URL('../src/data/mvpModels.ts', import.meta.url), 'utf8'), /deepseek/i);
 });
 
 test('MVP Builder tries the lighter Gemini backup before leaving Google', () => {
   assert.match(edgeFunctionSource, /const GEMINI_FALLBACK_MODEL = "gemini-3\.1-flash-lite"/);
   assert.match(
     edgeFunctionSource,
-    /const candidates = isGeminiModel\(primaryModel\)[\s\S]*\? \[primaryModel, \.\.\.geminiBackups, DEEPSEEK_FALLBACK_MODEL/
+    /const candidates = isGeminiModel\(primaryModel\)[\s\S]*\? \[primaryModel, \.\.\.geminiBackups, getPlanDefaultModel\(plan\)\]/
   );
   assert.match(
     edgeFunctionSource,
-    /if \(isGeminiModel\(model\)\) \{[\s\S]*body\.reasoning_effort = "low";[\s\S]*\}/
+    /body\.reasoning_effort = "low";/
   );
   assert.match(edgeFunctionSource, /providerErrors: ModelAttemptFailure\[\]/);
   assert.match(edgeFunctionSource, /All MVP Builder model attempts failed/);
@@ -79,7 +76,7 @@ test('MVP Builder tries the lighter Gemini backup before leaving Google', () => 
 test('MVP Builder repair validates each repair candidate before accepting it', () => {
   assert.match(
     edgeFunctionSource,
-    /function getRepairCandidates[\s\S]*DEEPSEEK_FALLBACK_MODEL[\s\S]*selectedModel/
+    /function getRepairCandidates[\s\S]*selectedModel,[\s\S]*GEMINI_EXTRA_FALLBACK_MODEL/
   );
   assert.match(edgeFunctionSource, /async function repairModelOutputWithFallback/);
   assert.match(

@@ -221,18 +221,6 @@ const CHECKS: ProviderCheck[] = [
     },
   },
   {
-    provider: "deepseek",
-    affects: "MVP Builder fallback model",
-    run: async () => {
-      const response = await withTimeout("https://api.deepseek.com/chat/completions", {
-        method: "POST",
-        headers: { Authorization: `Bearer ${env("DEEPSEEK_API_KEY")}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ model: "deepseek-chat", max_tokens: 1, messages: [{ role: "user", content: "ok" }] }),
-      });
-      if (!response.ok) throw new Error(await describeFailure(response));
-    },
-  },
-  {
     provider: "groq",
     affects: "Free text fallback (added 2026-11-12, not wired into tools yet)",
     // Groq retires model ids often, so ask which chat models this key has
@@ -331,7 +319,6 @@ const KEY_FOR: Record<string, string> = {
   tavily: "TAVILY_API_KEY",
   openai: "OPENAI_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
-  deepseek: "DEEPSEEK_API_KEY",
   groq: "GROQ_API_KEY",
   youtube: "YOUTUBE_API_KEY",
   lovable_gateway: "LOVABLE_API_KEY",

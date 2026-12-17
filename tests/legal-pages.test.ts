@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+
+// The legal pages were audited and rewritten on 2026-12-16. These checks keep
+// them dated, consistent with each other and with what the product does.
+
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+const privacy = read('../src/pages/PrivacyPolicy.tsx');
+const dataPrivacy = read('../src/pages/DataPrivacy.tsx');
+const terms = read('../src/pages/Terms.tsx');
+
+test('every legal page shows when it was last updated', () => {
+  for (const source of [privacy, dataPrivacy, terms]) {
+    assert.match(source, /Last updated: [A-Z][a-z]+ \d{1,2}, 20\d\d/);
+  }
+});
+
+test('the privacy policy discloses what the product actually does', () => {
+  assert.match(privacy, /id="programs"/);
+  assert.match(privacy, /your weekly check-ins/);
+  assert.match(privacy, /Not shared:<\/strong> your files and saved work/);
+  assert.match(privacy, /Show my Founder ID in search engines/);
+  assert.match(privacy, /unsubscribe link/);
+  assert.match(privacy, /id="service-providers"/);
+  assert.match(privacy, /SERVICE_PROVIDERS\.map/);
+  assert.match(privacy, /BROWSER_STORAGE\.map/);
+  assert.match(privacy, /ct_cookie_consent_v1/);
+  assert.match(privacy, /to="\/settings\/delete-account"/);
+  assert.doesNotMatch(privacy, /deepseek/i);
+  // Marketing is unsubscribe-based for account holders, never described as opt-in only.
+  assert.doesNotMatch(privacy, /where you opt in to marketing/);
+});
+
+test('data privacy is a summary with controls, and every summary line links to the policy', () => {
+  assert.match(dataPrivacy, /onClick=\{openCookieSettings\}/);
+  assert.match(dataPrivacy, /to="\/settings\/delete-account"/);
+  assert.match(dataPrivacy, /to="\/research-opt-out"/);
+  assert.match(dataPrivacy, /subject=Privacy%20request/);
+  assert.match(dataPrivacy, /\$\{POLICY\}#\$\{item\.anchor\}/);
+  const anchors = [...dataPrivacy.matchAll(/anchor: "([a-z-]+)"/g)].map((match) => match[1]);
+  assert.ok(anchors.length >= 6);
+  for (const anchor of [...anchors, 'ai-and-workspace', 'emails']) {
+    assert.match(privacy, new RegExp(`id="${anchor}"`), `missing #${anchor} in the Privacy Policy`);
+  }
+  // The drifted wording of the old page must not come back.
+  assert.doesNotMatch(dataPrivacy, /Data privacy request/);
+  assert.doesNotMatch(dataPrivacy, /when you have not opted out/);
+  assert.doesNotMatch(dataPrivacy, /BizMap|Insighta/);
+});
+
+test('both privacy pages ask for the same request subject', () => {
+  assert.match(privacy, /&ldquo;Privacy request&rdquo;/);
+  assert.match(dataPrivacy, /Privacy request/);
+});
+
+test('the terms cover cancellation, the 14-day right, programs and mentors, with no price', () => {
+  assert.match(terms, /Your 14-day right to cancel/);
+  assert.match(terms, /You can cancel at any time by emailing admin@creatives-takeover\.com/);
+  assert.match(terms, /2\.3\.<\/span> Programs\./);
+  assert.match(terms, /Mentor sessions are booked on the platform with credits/);
+  assert.match(terms, /at least 30 days&apos; notice of material changes/);
+  assert.match(terms, /Refunds are only provided where required by law/);
+  assert.doesNotMatch(terms, /[£$€]\s?\d/);
+  assert.doesNotMatch(terms, /Insighta features|BizMap AI<\/strong>/);
+});
+
+test('no code path can send data to DeepSeek', () => {
+  const offenders: string[] = [];
+  const walk = (dir: string) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) walk(path);
+      else if (/\.(ts|tsx)$/.test(name) && /api\.deepseek\.com|DEEPSEEK_API_KEY/.test(readFileSync(path, 'utf8'))) offenders.push(path);
+    }
+  };
+  walk(new URL('../src', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  walk(new URL('../supabase/functions', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
+  assert.deepEqual(offenders, []);
+});

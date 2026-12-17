@@ -704,28 +704,28 @@ export const INDEXABLE_ROUTES = [
     path: "/privacy-policy",
     title: "Privacy Policy | Creatives Takeover",
     description:
-      "Review how Creatives Takeover collects, uses, stores, and protects personal data across its founder tools and platform features.",
+      "How Creatives Takeover Ltd collects, uses, shares, stores and protects personal data, which providers help us, which cookies we use and how to exercise your rights.",
     changefreq: "yearly",
     priority: 0.3,
     heroHeading: "Privacy Policy",
-    heroCopy: "Read how we handle personal data and platform information.",
+    heroCopy: "How we handle personal data, which providers help us, and your rights.",
   },
   {
     path: "/data-privacy",
-    title: "Data Privacy Policy | Creatives Takeover",
+    title: "Data Privacy | Creatives Takeover",
     description:
-      "Learn how Creatives Takeover collects, uses, protects, and shares founder data across BizMap AI, Insighta, community features, and startup tools.",
+      "Your data at a glance: what Creatives Takeover collects and why, and the controls you have to change cookies, hide your Founder ID, unsubscribe, delete your account or make a privacy request.",
     changefreq: "yearly",
     priority: 0.3,
-    heroHeading: "Data Privacy Policy",
+    heroHeading: "Data Privacy",
     heroCopy:
-      "A plain-language guide to what data we collect, why we use it, how we protect it, and how you stay in control.",
+      "Your data at a glance, and the controls you have over it.",
   },
   {
     path: "/terms",
     title: "Terms of Service | Creatives Takeover",
     description:
-      "Review the Terms of Service for Creatives Takeover, including subscriptions, credits, founder tools, and community features.",
+      "The Terms of Service for Creatives Takeover: Pulse Workspace and its AI tools, Founder ID, community, mentors, subscriptions and credits, cancellation, and program use.",
     changefreq: "yearly",
     priority: 0.3,
     heroHeading: "Terms of Service",

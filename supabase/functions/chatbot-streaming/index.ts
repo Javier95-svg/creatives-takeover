@@ -2643,19 +2643,7 @@ function selectOptimalModel(complexity: 'simple' | 'moderate' | 'complex', chatM
   }
 
   // Complex queries → optimized for comprehensive but efficient responses
-  // Option to use DeepSeek Reasoner for complex reasoning tasks
   if (complexity === 'complex') {
-    // Check if DeepSeek API key is available for testing
-    const DEEPSEEK_API_KEY = Deno.env.get('DEEPSEEK_API_KEY');
-    if (DEEPSEEK_API_KEY) {
-      // Use DeepSeek Reasoner for complex queries when available
-      return {
-        model: 'deepseek-reasoner',
-        strategy: 'quality',
-        maxTokens: 1500, // Increased for comprehensive complex responses (400-600 words)
-        temperature: 0.5
-      };
-    }
     return {
       model: 'google/gemini-2.5-flash',
       strategy: 'quality',
@@ -2819,85 +2807,11 @@ function determineTemperature(message: string, complexity: 'simple' | 'moderate'
   return 0.45; // Default optimized for Gemini 2.5 Flash
 }
 
-// 💬 Call DeepSeek API directly with streaming support
-async function callDeepSeekAPI(
-  messages: ChatMessage[],
-  model: string,
-  temperature: number,
-  maxTokens: number,
-  requestId: string
-): Promise<Response> {
-  const DEEPSEEK_API_KEY = Deno.env.get('DEEPSEEK_API_KEY');
-  if (!DEEPSEEK_API_KEY) {
-    throw new Error('DEEPSEEK_API_KEY not configured');
-  }
-
-  logInfo('Calling DeepSeek API', {
-    requestId,
-    model,
-    temperature,
-    maxTokens,
-    messageCount: messages.length
-  });
-
-  try {
-    const response = await fetchWithRetry(
-      'https://api.deepseek.com/v1/chat/completions',
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${DEEPSEEK_API_KEY}`,
-          'Content-Type': 'application/json',
-          'X-Request-ID': requestId
-        },
-        body: JSON.stringify({
-          model: model,
-          messages: messages,
-          stream: true,
-          temperature: temperature,
-          max_tokens: maxTokens
-        }),
-        timeout: 30000,
-        retryOptions: {
-          maxAttempts: 3,
-          initialDelay: 1000,
-          maxDelay: 4000,
-          backoffMultiplier: 2,
-          retryableStatuses: [429, 500, 502, 503, 504],
-        }
-      }
-    );
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      logError('DeepSeek API error', {
-        requestId,
-        status: response.status,
-        error: errorText,
-        model
-      });
-      throw new Error(`DeepSeek API error: ${response.status} - ${errorText}`);
-    }
-
-    return response;
-  } catch (error: any) {
-    logError('DeepSeek API request failed', {
-      requestId,
-      error: error.message,
-      status: error.status,
-      timeout: error.timeout,
-      model
-    });
-    throw error;
-  }
-}
-
 // 💬 Create Lovable AI stream response with intelligent routing
 async function createAIStream(messages: ChatMessage[], userMessage: string, conversation: any, businessContext: BusinessContext, conversationHistory: ChatMessage[], chatMode: string, supabase: any, cacheKey?: string, originalMessage?: string): Promise<Response> {
   const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
   if (!LOVABLE_API_KEY) throw new Error('LOVABLE_API_KEY not configured');
-  
-  const DEEPSEEK_API_KEY = Deno.env.get('DEEPSEEK_API_KEY');
+
 
   const startTime = Date.now();
   const requestId = `req_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -2932,18 +2846,12 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
   // 🚀 OPTIMIZATION: Use retry logic with exponential backoff and timeout
   let aiResponse: Response | null = null;
   
-  // Check if DeepSeek model is selected
-  const isDeepSeekModel = selectedModel.startsWith('deepseek-');
-  
   // #region agent log
-  fetch('http://127.0.0.1:7247/ingest/7f5d4e2e-0919-470e-91bc-f49c54e31856',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'chatbot-streaming/index.ts:2487',message:'Before API call',data:{model:selectedModel,hasApiKey:!!LOVABLE_API_KEY,isDeepSeek:isDeepSeekModel},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
+  fetch('http://127.0.0.1:7247/ingest/7f5d4e2e-0919-470e-91bc-f49c54e31856',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'chatbot-streaming/index.ts:2487',message:'Before API call',data:{model:selectedModel,hasApiKey:!!LOVABLE_API_KEY},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
   // #endregion
   
   try {
-    // Use DeepSeek API directly if DeepSeek model is selected
-    if (isDeepSeekModel) {
-      aiResponse = await callDeepSeekAPI(messages, selectedModel, finalTemperature, maxTokens, requestId);
-    } else {
+    {
       // Use Lovable gateway for other models (Gemini, GPT-5, Claude)
       aiResponse = await fetchWithRetry(
         'https://ai.gateway.lovable.dev/v1/chat/completions',
@@ -2990,8 +2898,6 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
 
     // Note: Refund will happen after fallback attempts fail (see end of catch block)
     // Try fallback if primary model failed
-    const isDeepSeek = selectedModel.startsWith('deepseek-');
-    const isGemini = selectedModel.includes('gemini');
     const shouldTryPulseFallback = selectedModel === PULSE_PRIMARY_MODEL;
     let recoveredFromApiException = false;
 
@@ -3030,42 +2936,6 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
       }
     }
     
-    // If DeepSeek fails, try Gemini as fallback
-    if (isDeepSeek && !isGemini) {
-      logWarn('🔍 DEBUG: DeepSeek failed, trying Gemini fallback', { requestId, model: selectedModel });
-      try {
-        const fallbackModel = 'google/gemini-2.5-flash';
-        const fallbackResponse = await fetchWithRetry(
-          'https://ai.gateway.lovable.dev/v1/chat/completions',
-          {
-            method: 'POST',
-            headers: { 'Authorization': `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-              model: fallbackModel, 
-              messages, 
-              stream: true, 
-              temperature: finalTemperature,
-              max_tokens: Math.min(maxTokens, 500)
-            }),
-            timeout: 30000,
-            retryOptions: {
-              maxAttempts: 2,
-              initialDelay: 1000,
-              maxDelay: 2000,
-            }
-          }
-        ).catch(() => null);
-        
-        if (fallbackResponse?.ok) {
-          logInfo('🔍 DEBUG: Gemini fallback succeeded after DeepSeek failure', { requestId });
-          aiResponse = fallbackResponse;
-          recoveredFromApiException = true;
-        }
-      } catch (fallbackError: any) {
-        logError('🔍 DEBUG: Gemini fallback also failed', { requestId, error: fallbackError?.message });
-      }
-    }
-
     // Refund credits if all AI API attempts failed (including fallbacks) and credits were charged
     // This runs only if we reach here (fallbacks failed or didn't apply)
     if (!recoveredFromApiException) {
@@ -3139,21 +3009,20 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
       fullError: err
     });
     
-    // 🚀 OPTIMIZATION: Fallback chain - Gemini → DeepSeek → GPT-5 → Claude
+    // 🚀 OPTIMIZATION: Fallback chain - Gemini → GPT-5 → Claude
     // #region agent log
     fetch('http://127.0.0.1:7247/ingest/7f5d4e2e-0919-470e-91bc-f49c54e31856',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'chatbot-streaming/index.ts:2565',message:'API error detected',data:{selectedModel,status,isModelNotFound:status===400||status===404,errorPreview:err.substring(0,200)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
     // #endregion
     
     const isGPT5 = selectedModel === 'openai/gpt-5-2025-08-07' || selectedModel.includes('gpt-5');
-    const isDeepSeek = selectedModel.startsWith('deepseek-');
     const isGemini = selectedModel.includes('gemini');
     const shouldTryPulseFallback = selectedModel === PULSE_PRIMARY_MODEL;
     const isModelNotFound = status === 400 || status === 404;
     
     // For model not found errors, skip error return and go straight to fallback
-    if (isModelNotFound && (isGPT5 || isDeepSeek || shouldTryPulseFallback)) {
+    if (isModelNotFound && (isGPT5 || shouldTryPulseFallback)) {
       logWarn('🔍 DEBUG: Model not found, falling back', { requestId, model: selectedModel, status, error: err.substring(0, 300) });
-    } else if ([400, 401, 403, 404, 402].includes(status) && !isGPT5 && !isDeepSeek && !shouldTryPulseFallback) {
+    } else if ([400, 401, 403, 404, 402].includes(status) && !isGPT5 && !shouldTryPulseFallback) {
       // Refund credits before returning error
       const shouldRefund = conversation.user_id && chatMode !== 'tour-guide' && chatMode !== 'pulse';
       if (shouldRefund) {
@@ -3172,7 +3041,7 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
         }
       }
 
-      // Only return error immediately for non-GPT-5/DeepSeek models
+      // Only return error immediately for non-GPT-5 models
       return new Response(
         JSON.stringify({ error: userMessage, requestId }),
         { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
@@ -3183,10 +3052,10 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
     logWarn('🔍 DEBUG: Model failed, trying fallback', { requestId, model: selectedModel, status, error: err.substring(0, 300) });
     
     // #region agent log
-    fetch('http://127.0.0.1:7247/ingest/7f5d4e2e-0919-470e-91bc-f49c54e31856',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'chatbot-streaming/index.ts:2574',message:'Attempting fallback',data:{selectedModel,status,isGPT5,isDeepSeek,isGemini},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
+    fetch('http://127.0.0.1:7247/ingest/7f5d4e2e-0919-470e-91bc-f49c54e31856',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'chatbot-streaming/index.ts:2574',message:'Attempting fallback',data:{selectedModel,status,isGPT5,isGemini},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
     // #endregion
     
-    // Fallback chain: Gemini → DeepSeek → GPT-5 → Claude
+    // Fallback chain: Gemini → GPT-5 → Claude
     let fallbackModel: string | null = null;
     let fallbackResponse: Response | null = null;
 
@@ -3229,20 +3098,7 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
       }
     }
     
-    // If Gemini fails, try DeepSeek
-    if (!fallbackResponse?.ok && isGemini && DEEPSEEK_API_KEY) {
-      fallbackModel = 'deepseek-chat';
-      logInfo('🔍 DEBUG: Falling back to DeepSeek', { requestId, originalModel: selectedModel, fallbackModel, reason: 'Gemini failed' });
-      
-      try {
-        fallbackResponse = await callDeepSeekAPI(messages, fallbackModel, finalTemperature, Math.min(maxTokens, 500), requestId);
-      } catch (deepSeekError: any) {
-        logError('🔍 DEBUG: DeepSeek fallback failed', { requestId, error: deepSeekError?.message });
-        fallbackResponse = null;
-      }
-    }
-    
-    // If DeepSeek fails or wasn't available, try GPT-5
+    // If the Pulse fallback failed or didn't apply, try GPT-5
     if (!fallbackResponse?.ok && !isGPT5) {
       fallbackModel = 'openai/gpt-5-2025-08-07';
       logInfo('🔍 DEBUG: Falling back to GPT-5', { requestId, originalModel: selectedModel, fallbackModel });
@@ -3400,18 +3256,6 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
           issues: quality.issues,
           model: selectedModel
         });
-        
-        // Track DeepSeek performance for comparison
-        if (selectedModel.startsWith('deepseek-')) {
-          logInfo('DeepSeek performance metrics', {
-            requestId,
-            model: selectedModel,
-            latency,
-            messageLength: fullMessage.length,
-            qualityScore: quality.score,
-            timeToFirstToken: timeToFirstToken
-          });
-        }
         
         // If quality is low, try to improve it
         if (quality.score < 0.6 && quality.issues.length > 0) {

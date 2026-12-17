@@ -6,7 +6,7 @@ export interface MVPModelOption {
   description: string;
   bestFor: string;
   supportsHtml: boolean;
-  provider: 'anthropic' | 'google' | 'deepseek';
+  provider: 'anthropic' | 'google';
   minimumPlan?: MVPModelPlan;
   freeTier?: boolean;
   fallbackOnly?: boolean;
@@ -14,7 +14,6 @@ export interface MVPModelOption {
 
 export const MVP_FREE_DEFAULT_MODEL = 'gemini-3.5-flash';
 export const MVP_PREMIUM_DEFAULT_MODEL = 'claude-sonnet-4-6';
-export const MVP_DEEPSEEK_FALLBACK_MODEL = 'deepseek-v4-flash';
 export const MVP_DEFAULT_MODEL = MVP_FREE_DEFAULT_MODEL;
 
 const MAX_MODELS_PER_REQUEST = 3;
@@ -81,18 +80,6 @@ export const MVP_MODEL_CATALOG: MVPModelOption[] = [
     supportsHtml: true,
     provider: 'anthropic',
     minimumPlan: 'rising',
-  },
-  {
-    id: MVP_DEEPSEEK_FALLBACK_MODEL,
-    label: 'DeepSeek V4 Flash fallback',
-    description:
-      'Automatic backend fallback used when the primary model is unavailable or returns unusable output.',
-    bestFor:
-      'Invisible safety net for continuity. It is not shown as a primary model choice.',
-    supportsHtml: true,
-    provider: 'deepseek',
-    freeTier: true,
-    fallbackOnly: true,
   },
 ];
 
