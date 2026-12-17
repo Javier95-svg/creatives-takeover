@@ -457,6 +457,14 @@ export const customerEntries: PediaEntry[] = [
         question: "Should positioning come before the landing page?",
         answer: "Yes. The landing page expresses your positioning. If the positioning is unclear, the page will feel generic however well it is designed.",
       },
+      {
+        question: "Should positioning describe the outcome or the features?",
+        answer: "Lead with the outcome the customer gets, in their words, and use features only as proof of how you deliver it. \"Fills open shifts from your own staff in minutes\" is easier to understand than \"AI-powered scheduling with smart notifications\", because the reader can picture the result.",
+      },
+      {
+        question: "Is a positioning line for a specific customer clearer than one for everyone?",
+        answer: "Usually, yes. Naming one customer and one problem lets the reader recognise themselves straight away, while a broad line such as \"for modern teams\" leaves them guessing whether it is for them. You can widen the audience once the first segment is won.",
+      },
     ],
     sources: [
       { title: "Positioning resources", publisher: "April Dunford", url: "https://www.aprildunford.com/" },
@@ -469,7 +477,7 @@ export const customerEntries: PediaEntry[] = [
       description: "Positioning is only as sharp as the customer behind it. ICP Builder helps you define them. Included in the free plan.",
     },
     publishedAt: "2026-05-17",
-    modifiedAt: "2026-10-25",
+    modifiedAt: "2026-12-17",
     legacySlugs: ["startup-positioning-examples"],
   },
 ];

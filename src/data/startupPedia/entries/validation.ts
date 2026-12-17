@@ -287,6 +287,11 @@ export const validationEntries: PediaEntry[] = [
         heading: "Example",
         body: "Weak: \"Would you use an app that reminds you to send invoices?\" (Answer: \"Sure, probably.\")\n\nStrong: \"Tell me about the last invoice that was paid late.\" (Answer: \"A client paid 47 days late in March. I sent four emails and had to delay paying my own contractor.\") The second answer tells you the pain, its cost and the current workaround, which is manual chasing by email.",
       },
+      {
+        id: "willingness-to-pay",
+        heading: "Willingness to pay without hypotheticals",
+        body: "Y Combinator's Startup School gives the same warning. Eric Migicovsky names asking \"If we built this feature, would you be interested in using it or would you be interested in paying for it?\" as a common mistake, and advises talking about specifics that have already happened in the person's life instead.\n\nSo find willingness to pay in two steps:\n\n1. **In the interview, measure what the problem costs today.** Ask what they already spend on it: tools, contractors, hours, or money lost when it goes wrong. Ask what they have tried and what they dislike about it. Existing spend is the strongest price signal an interview can give.\n2. **After the interview, make a real offer.** A paid pilot, a pre-order or a deposit turns \"I'd pay for that\" into a decision. See [pre-sales and letters of intent](/startup-pedia/pre-sales-and-letters-of-intent) for how to ask, and [how to find willingness to pay before you build anything](/newspaper/how-to-find-willingness-to-pay-before-you-build-anything) for a worked walk-through.",
+      },
     ],
     roleNotes: {
       founder: "Interview before you build and again after launch. The questions change but the habit of asking about the past does not.",
@@ -310,6 +315,14 @@ export const validationEntries: PediaEntry[] = [
         question: "How do I find people to interview?",
         answer: "Start where your target customers already gather: professional communities, forums, LinkedIn, events and your own network's introductions. Ask each interviewee who else you should talk to.",
       },
+      {
+        question: "Should I ask about willingness to pay in a customer interview?",
+        answer: "Not as a hypothetical. Asking whether someone would pay for a product that doesn't exist yet gets polite guesses. Ask what the problem costs them today and what they already pay to deal with it, then test price with a real offer such as a paid pilot or pre-order.",
+      },
+      {
+        question: "What does Y Combinator say about customer interviews?",
+        answer: "In Startup School, Eric Migicovsky advises asking about specifics that have already happened, such as \"Tell me about the last time that you encountered this problem\", and calls hypothetical questions about using or paying for a future feature a common mistake.",
+      },
     ],
     sources: [
       { title: "The Mom Test", publisher: "Rob Fitzpatrick", url: "https://www.momtestbook.com/" },
@@ -327,7 +340,7 @@ export const validationEntries: PediaEntry[] = [
       description: "Turn interview notes into a structured validation plan with the evidence in one place.",
     },
     publishedAt: "2026-06-06",
-    modifiedAt: "2026-10-25",
+    modifiedAt: "2026-12-17",
     legacySlugs: ["customer-interview-questions"],
   },
   {
