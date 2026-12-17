@@ -65,7 +65,7 @@
 }
 .ws-logo__img { position: relative; z-index: 1; will-change: transform; animation: ws-logo-breathe 5s cubic-bezier(.4, 0, .2, 1) infinite; }
 .ws-logo__img:hover { animation-play-state: paused; }
-@keyframes ws-logo-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+@keyframes ws-logo-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
 @keyframes ws-logo-halo { 0%, 100% { transform: scale(.9); opacity: .3; } 50% { transform: scale(1.15); opacity: .85; } }
 @media (prefers-reduced-motion: reduce) {
   .ws-logo::before, .ws-logo__img { animation: none; }

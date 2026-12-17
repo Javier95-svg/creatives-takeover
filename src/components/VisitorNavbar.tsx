@@ -223,15 +223,17 @@ const LegacyVisitorNavbar = () => {
               aria-label="Creatives Takeover home"
               onClick={() => trackNavClick("Logo")}
             >
-              <img
-                src={ctLogoNav44}
-                srcSet={`${ctLogoNav44} 1x, ${ctLogoNav88} 2x, ${ctLogoNav132} 3x`}
-                alt="Creatives Takeover"
-                className="site-nav-logo animate-logo-breathing nav-logo-hover h-11 w-11 shrink-0"
-                width={44}
-                height={44}
-                decoding="async"
-              />
+              <span className="brand-mark shrink-0">
+                <img
+                  src={ctLogoNav44}
+                  srcSet={`${ctLogoNav44} 1x, ${ctLogoNav88} 2x, ${ctLogoNav132} 3x`}
+                  alt="Creatives Takeover"
+                  className="site-nav-logo animate-logo-breathing nav-logo-hover h-11 w-11"
+                  width={44}
+                  height={44}
+                  decoding="async"
+                />
+              </span>
               <span className="hidden shrink-0 flex-col whitespace-nowrap leading-tight xl:flex">
                 <span className="font-space-grotesk text-[13px] font-semibold text-foreground">
                   Creatives Takeover

@@ -110,11 +110,22 @@ test('podcast keeps YouTube work off the page load path and outside cross-origin
 // the breathing logo alone kept /pricing busy 2.4s of every 5s idle (0.4s
 // still), and the Find Your Angel wallpaper held /investors at 25fps idle and
 // 19fps scrolling (60 and about 49 still).
-test('the navbar logo and the busiest wallpapers stay still', () => {
+// The logo always breathes (Javier, 2026-12-17), but only on the compositor:
+// the keyframes may move transform and opacity, never filter or shadows, which
+// would make the frosted navbar repaint its backdrop blur on every frame.
+test('the navbar logo breathes on the compositor only; the busiest wallpapers stay still', () => {
   const css = read('../src/index.css');
   const logoRule = css.match(/\.animate-logo-breathing \{[^}]*\}/)?.[0] ?? '';
   assert.ok(logoRule, 'logo rule exists');
-  assert.doesNotMatch(logoRule, /animation:/);
+  assert.match(logoRule, /animation: brand-logo-breathe 5s/);
+  assert.doesNotMatch(logoRule, /filter:/);
+  for (const name of ['brand-logo-breathe', 'brand-logo-halo']) {
+    const frames = css.match(new RegExp(`@keyframes ${name} \\{[\\s\\S]*?\\n\\}`))?.[0] ?? '';
+    assert.ok(frames, `${name} keyframes exist`);
+    assert.doesNotMatch(frames, /filter|shadow|width|height|top|left|margin/);
+  }
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*\.animate-logo-breathing,\s*\.brand-mark::before \{ animation: none; \}/);
+  assert.match(read('../src/components/VisitorNavbar.tsx'), /<span className="brand-mark shrink-0">/);
 
   const angels = read('../src/components/wallpapers/CommunityAngelsWallpaper.tsx');
   assert.doesNotMatch(angels, /infinite|animate-(spin|ping|pulse)|animation:/);

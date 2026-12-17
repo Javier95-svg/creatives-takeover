@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Github, Mail, X, Zap } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import ctLogoMark from '@/assets/ct-logo-polished-borders.webp';
+import ctLogoMark from '@/assets/ct-logo-small-132.webp';
 import { startSocialOAuth } from '@/lib/socialAuth';
 import { supabase } from '@/integrations/supabase/client';
 

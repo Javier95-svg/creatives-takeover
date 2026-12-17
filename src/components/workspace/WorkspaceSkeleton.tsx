@@ -1,4 +1,4 @@
-import ctLogo from '@/assets/ct-logo-polished-borders.webp';
+import ctLogo from '@/assets/ct-logo-small-88.webp';
 import { useWorkspaceFrame } from '@/contexts/WorkspaceFrameContext';
 
 /**

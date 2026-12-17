@@ -13,7 +13,9 @@ import {
   Telescope,
   Users,
 } from "lucide-react";
-import ctLogo from "@/assets/ct-logo-polished-borders.webp";
+import ctLogo44 from "@/assets/ct-logo-small-44.webp";
+import ctLogo88 from "@/assets/ct-logo-small-88.webp";
+import ctLogo132 from "@/assets/ct-logo-small-132.webp";
 import { cn } from "@/lib/utils";
 import { enterWorkspaceRoute, WORKSPACE_ROUTES } from "@/lib/workspaceNavigation";
 import { navSectionsForType, navToolsForType } from "@/lib/workspaceNavForType";
@@ -57,7 +59,7 @@ function Brand({ collapsed, navigateTo }: { collapsed: boolean; navigateTo: (pat
         navigateTo('/');
       }
     }} className="flex min-w-0 items-center gap-3 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <span className="ws-logo shrink-0"><img className="ws-logo__img animate-logo-breathing nav-logo-hover h-10 w-10 object-contain" src={ctLogo} alt="Creatives Takeover" /></span>
+      <span className="ws-logo shrink-0"><img className="ws-logo__img h-10 w-10 object-contain" src={ctLogo44} srcSet={`${ctLogo44} 1x, ${ctLogo88} 2x, ${ctLogo132} 3x`} width={40} height={40} alt="Creatives Takeover" /></span>
       {!collapsed && <div className="min-w-0">
         <p className="truncate font-space-grotesk text-sm font-semibold text-foreground">Creatives Takeover</p>
         <p className="text-xs text-foreground">Think. Test. Ship.</p>
