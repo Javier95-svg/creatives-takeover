@@ -223,7 +223,9 @@ const Hero = ({
         ) : null}
 
         <h1 className="ct-hero__title">
-          <span className="ct-hero__title-row-1">{titleLine1}</span>
+          <span className="ct-hero__title-row-1">{titleLine1}</span>{' '}
+          {/* The space keeps the heading's text "The Founders' Compass" for
+              crawlers and screen readers; the rows are blocks, so it is not drawn. */}
           <span className="ct-hero__title-row-2">
             {titleLine2}
             <img className="ct-hero__compass-glyph" src={heroCompass} alt="" aria-hidden="true" />

@@ -15,6 +15,16 @@ interface FounderJourneyVideoProps {
 // inside a rectangle it did not match.
 const FRAME_ASPECT_RATIO = 256 / 135;
 
+// The clips are stored as MP4 since Dec 2026: the same seven clips were 147 MB
+// as GIFs and are about 3.6 MB as H.264. Older rows may still point at a GIF.
+const isVideoUrl = (url: string) => /\.(mp4|webm)(\?|#|$)/i.test(url);
+const ACCEPTED_TYPES = ['video/mp4', 'video/webm', 'image/gif'];
+
+const prefersReducedMotion = () =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 const FounderJourneyVideo = ({ className = '', position = 0 }: FounderJourneyVideoProps) => {
   const { user } = useAuth();
   const [gifUrl, setGifUrl] = useState<string | null>(null);
@@ -22,6 +32,7 @@ const FounderJourneyVideo = ({ className = '', position = 0 }: FounderJourneyVid
   const [uploading, setUploading] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [shouldLoadMedia, setShouldLoadMedia] = useState(false);
+  const [reducedMotion] = useState(prefersReducedMotion);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const mediaHostRef = useRef<HTMLDivElement>(null);
 
@@ -106,16 +117,15 @@ const FounderJourneyVideo = ({ className = '', position = 0 }: FounderJourneyVid
 
   const handleGifUpload = async (file: File) => {
     // Validate file type
-    const allowedTypes = ['image/gif'];
-    if (!allowedTypes.includes(file.type)) {
-      toast.error('Invalid file type. Please upload a GIF file.');
+    if (!ACCEPTED_TYPES.includes(file.type)) {
+      toast.error('Invalid file type. Please upload an MP4 or WebM video (or a GIF).');
       return;
     }
 
     // Validate file size (50MB = 52428800 bytes)
     const maxSize = 52428800;
     if (file.size > maxSize) {
-      toast.error('File size exceeds 50MB limit. Please upload a smaller GIF.');
+      toast.error('File size exceeds 50MB limit. Please upload a smaller file.');
       return;
     }
 
@@ -151,7 +161,7 @@ const FounderJourneyVideo = ({ className = '', position = 0 }: FounderJourneyVid
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('founder-journey-gifs')
         .upload(fileName, file, {
-          cacheControl: '3600',
+          cacheControl: '31536000',
           upsert: false,
           contentType: file.type
         });
@@ -277,14 +287,41 @@ const FounderJourneyVideo = ({ className = '', position = 0 }: FounderJourneyVid
                 IntersectionObserver above already decides when this <img>
                 mounts, so those only added a second and third deferral on top
                 of it, which is why the lower rows lagged worst. */}
-            <img
-              src={gifUrl}
-              alt="Founder journey GIF"
-              className="founder-journey-gif__image w-full h-full object-cover"
-              width={1152}
-              height={648}
-              decoding="async"
-            />
+            {isVideoUrl(gifUrl) ? (
+              // Muted, looping and inline so it behaves like the GIF it
+              // replaced. With reduced motion it does not autoplay: the
+              // #t fragment makes browsers (iOS Safari included) paint the
+              // first frame as a still image.
+              <video
+                src={reducedMotion ? `${gifUrl}#t=0.001` : gifUrl}
+                className="founder-journey-gif__image w-full h-full object-cover"
+                width={1152}
+                height={648}
+                autoPlay={!reducedMotion}
+                loop
+                muted
+                playsInline
+                preload={reducedMotion ? 'metadata' : 'auto'}
+                disablePictureInPicture
+                ref={(el) => {
+                  // React sets muted as a property, not the attribute some
+                  // Safari versions check before allowing autoplay.
+                  if (!el || reducedMotion) return;
+                  el.muted = true;
+                  void el.play().catch(() => undefined);
+                }}
+                aria-hidden="true"
+              />
+            ) : (
+              <img
+                src={gifUrl}
+                alt="Founder journey GIF"
+                className="founder-journey-gif__image w-full h-full object-cover"
+                width={1152}
+                height={648}
+                decoding="async"
+              />
+            )}
             {/* Admin overlay on hover */}
             {isAdmin && (
               <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
@@ -317,7 +354,7 @@ const FounderJourneyVideo = ({ className = '', position = 0 }: FounderJourneyVid
           <input
             ref={fileInputRef}
             type="file"
-            accept="image/gif"
+            accept="video/mp4,video/webm,image/gif"
             onChange={handleFileChange}
             className="hidden"
             disabled={uploading}

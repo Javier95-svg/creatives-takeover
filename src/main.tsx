@@ -11,6 +11,7 @@ import { reloadForStaleChunk } from './lib/staleChunkReload'
 import { bootstrapPosthog, captureUtmSuperProperties, isLikelyBot } from './lib/analytics'
 import { captureFirstTouch } from './lib/attribution'
 import { hasAnalyticsConsent, onConsentChange } from './lib/consent'
+import { watchHeadTags } from './lib/dedupeHeadTags'
 
 function AnalyticsBootstrap() {
   useEffect(() => {
@@ -104,6 +105,10 @@ window.addEventListener('error', (event) => {
   );
 });
 
+// Helmet adds its own SEO head tags next to the prerendered ones; drop the
+// static copies so the rendered page has one canonical and one of each meta.
+watchHeadTags()
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AnalyticsBootstrap />
@@ -114,3 +119,8 @@ createRoot(document.getElementById("root")!).render(
     </ThemeProvider>
   </StrictMode>
 );
+
+// #seo-fallback is the crawler copy of the page for clients without JavaScript.
+// It is hidden once JS runs, but left in the DOM it gave the rendered page a
+// second H1 and a second copy of every heading, so remove it after first paint.
+requestAnimationFrame(() => document.getElementById("seo-fallback")?.remove())
