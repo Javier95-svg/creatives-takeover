@@ -3,6 +3,8 @@ import { AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { reportAppError, createErrorId } from '@/lib/errorReporting';
+import { CrashFallbackContent } from '@/components/CrashFallbackContent';
+import { seoFallbackHtmlFor } from '@/lib/seoFallback';
 import { clearStaleChunkGuard, isStaleChunkError, reloadForStaleChunk, staleChunkReloadInFlight } from '@/lib/staleChunkReload';
 
 interface Props {
@@ -71,8 +73,15 @@ export class ErrorBoundary extends Component<Props, State> {
         return this.props.fallback;
       }
 
+      // A crash on first load: show the page's own prerendered text with a
+      // reload notice, so neither visitors nor crawlers see only an error card.
+      if (typeof window !== 'undefined' && seoFallbackHtmlFor(window.location.pathname)) {
+        return <CrashFallbackContent onReload={this.handleReload} />;
+      }
+
+      // data-nosnippet: a crawler that renders this card must never use it as the description.
       return (
-        <div className="min-h-screen flex items-center justify-center p-4 bg-background">
+        <div data-nosnippet className="min-h-screen flex items-center justify-center p-4 bg-background">
           <Card className="max-w-md w-full">
             <CardHeader>
               <div className="flex items-center gap-2 text-destructive">

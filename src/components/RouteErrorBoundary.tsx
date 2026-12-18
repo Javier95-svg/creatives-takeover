@@ -1,5 +1,7 @@
 import { Component, ReactNode } from 'react';
 import { reloadForStaleChunk } from '@/lib/staleChunkReload';
+import { seoFallbackHtmlFor } from '@/lib/seoFallback';
+import { CrashFallbackContent } from '@/components/CrashFallbackContent';
 
 interface Props {
   children: ReactNode;
@@ -37,8 +39,14 @@ export class RouteErrorBoundary extends Component<Props, State> {
 
   render() {
     if (this.state.hasError) {
+      // A crash on first load: show the page's own prerendered text instead (see lib/seoFallback.ts).
+      if (seoFallbackHtmlFor(window.location.pathname)) {
+        return <CrashFallbackContent onReload={() => window.location.reload()} />;
+      }
+      // data-nosnippet: a crawler that renders this message must never use it as the description.
       return (
         <div
+          data-nosnippet
           style={{
             display: 'flex',
             flexDirection: 'column',

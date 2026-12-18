@@ -43,3 +43,23 @@ test("keys are case-insensitive and ignore tags we do not manage", () => {
   assert.equal(headTagKey(make("link", { rel: "stylesheet" }, noop)), null);
   assert.equal(headTagKey(make("meta", { charset: "utf-8" }, noop)), null);
 });
+
+test("a removed static tag comes back once Helmet drops its twin", async () => {
+  const { restoreStaticHeadTags } = await import("../src/lib/dedupeHeadTags.ts");
+  const removed: string[] = [];
+  const staticDescription = make("META", { name: "description", content: "static" }, removed);
+  const staticCanonical = make("LINK", { rel: "canonical", href: "https://creatives-takeover.com/" }, removed);
+  const helmetDescription = make("META", { name: "description", content: "helmet", "data-rh": "true" }, removed);
+  const helmetCanonical = make("LINK", { rel: "canonical", href: "https://creatives-takeover.com/", "data-rh": "true" }, removed);
+  const stash = new Map<string, HeadTagLike>();
+
+  assert.equal(dedupeStaticHeadTags([staticDescription, staticCanonical, helmetDescription, helmetCanonical], stash), 2);
+  assert.equal(stash.size, 2);
+
+  // Helmet still owns both: nothing to restore.
+  assert.deepEqual(restoreStaticHeadTags([helmetDescription, helmetCanonical], stash), []);
+
+  // The app crashed and Helmet removed its description: only that one comes back.
+  assert.deepEqual(restoreStaticHeadTags([helmetCanonical], stash), [staticDescription]);
+  assert.equal(stash.size, 1);
+});

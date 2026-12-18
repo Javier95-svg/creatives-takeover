@@ -12,6 +12,7 @@ import { bootstrapPosthog, captureUtmSuperProperties, isLikelyBot } from './lib/
 import { captureFirstTouch } from './lib/attribution'
 import { hasAnalyticsConsent, onConsentChange } from './lib/consent'
 import { watchHeadTags } from './lib/dedupeHeadTags'
+import { captureSeoFallback, removeSeoFallback } from './lib/seoFallback'
 
 function AnalyticsBootstrap() {
   useEffect(() => {
@@ -109,6 +110,9 @@ window.addEventListener('error', (event) => {
 // static copies so the rendered page has one canonical and one of each meta.
 watchHeadTags()
 
+// Keep the crawler copy of this page for the error screens (see lib/seoFallback.ts).
+captureSeoFallback()
+
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <AnalyticsBootstrap />
@@ -123,4 +127,4 @@ createRoot(document.getElementById("root")!).render(
 // #seo-fallback is the crawler copy of the page for clients without JavaScript.
 // It is hidden once JS runs, but left in the DOM it gave the rendered page a
 // second H1 and a second copy of every heading, so remove it after first paint.
-requestAnimationFrame(() => document.getElementById("seo-fallback")?.remove())
+requestAnimationFrame(() => removeSeoFallback())

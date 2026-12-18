@@ -4,7 +4,10 @@
 // static ones in place, so the rendered page carried two canonicals and two of
 // every meta tag. This removes each static tag as soon as Helmet supplies a
 // tag with the same key. Pages whose components set no Helmet tag keep the
-// static ones. Pure DOM, no "@/" imports, so it can be unit-tested with fakes.
+// static ones. If Helmet later drops a tag (the app crashed and unmounted, so
+// nothing sets it any more), the static copy is put back, so a crashed page
+// still has its description and canonical. Pure DOM, no "@/" imports, so it
+// can be unit-tested with fakes.
 
 export interface HeadTagLike {
   tagName: string;
@@ -27,8 +30,11 @@ export function headTagKey(el: HeadTagLike): string | null {
   return null;
 }
 
-/** Removes static head tags that have a Helmet-managed (data-rh) twin. Returns how many were removed. */
-export function dedupeStaticHeadTags(tags: Iterable<HeadTagLike>): number {
+/**
+ * Removes static head tags that have a Helmet-managed (data-rh) twin. Returns how many were removed.
+ * With a stash, each removed tag is kept there by key, for restoreStaticHeadTags.
+ */
+export function dedupeStaticHeadTags<T extends HeadTagLike>(tags: Iterable<T>, stash?: Map<string, T>): number {
   const list = Array.from(tags);
   const managed = new Set<string>();
   for (const el of list) {
@@ -41,6 +47,7 @@ export function dedupeStaticHeadTags(tags: Iterable<HeadTagLike>): number {
     if (el.hasAttribute("data-rh")) continue;
     const key = headTagKey(el);
     if (key && managed.has(key)) {
+      if (stash && !stash.has(key)) stash.set(key, el);
       el.remove();
       removed += 1;
     }
@@ -48,9 +55,37 @@ export function dedupeStaticHeadTags(tags: Iterable<HeadTagLike>): number {
   return removed;
 }
 
+/**
+ * Puts back each stashed static tag whose key no tag in <head> carries any more.
+ * Returns the restored tags; the caller appends them.
+ */
+export function restoreStaticHeadTags<T extends HeadTagLike>(tags: Iterable<HeadTagLike>, stash: Map<string, T>): T[] {
+  const present = new Set<string>();
+  for (const el of tags) {
+    const key = headTagKey(el);
+    if (key) present.add(key);
+  }
+  const restored: T[] = [];
+  for (const [key, el] of stash) {
+    if (present.has(key)) continue;
+    stash.delete(key);
+    restored.push(el);
+  }
+  return restored;
+}
+
 /** Keeps <head> free of static duplicates for the life of the page. */
 export function watchHeadTags(head: HTMLHeadElement = document.head): () => void {
-  const run = () => dedupeStaticHeadTags(head.querySelectorAll("meta, link[rel='canonical']"));
+  // The static tags describe the page the HTML was served for; after
+  // client-side navigation to another page they must not come back.
+  const initialPath = typeof location === "undefined" ? null : location.pathname;
+  const stash = new Map<string, Element>();
+  const run = () => {
+    const query = () => head.querySelectorAll("meta, link[rel='canonical']");
+    dedupeStaticHeadTags(query(), stash);
+    if (initialPath === null || location.pathname !== initialPath) return;
+    for (const el of restoreStaticHeadTags(query(), stash)) head.appendChild(el);
+  };
   run();
   if (typeof MutationObserver === "undefined") return () => undefined;
   const observer = new MutationObserver(run);
