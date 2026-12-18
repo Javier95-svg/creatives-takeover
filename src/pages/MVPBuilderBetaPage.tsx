@@ -132,7 +132,7 @@ export default function MVPBuilderBetaPage() {
         <Navigation />
         <main className="flex-1 flex items-center justify-center">
           <div className="text-center space-y-4 px-6">
-            <h2 className="text-2xl font-bold">Sign in to access MVP Builder</h2>
+            <h1 className="text-2xl font-bold">Sign in to access MVP Builder</h1>
             <p className="text-muted-foreground">Create an account to scope and save your MVP.</p>
             <Button asChild><Link to="/signup?source=mvp-scope&return=/mvp-scope">Get Started</Link></Button>
           </div>

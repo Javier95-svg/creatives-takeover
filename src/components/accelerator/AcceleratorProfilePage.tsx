@@ -5,7 +5,7 @@ import { FundingOpportunity } from "@/types/funding";
 import PartnerBadge from "@/components/partners/PartnerBadge";
 import { useAcceleratorViewTracking } from "@/hooks/useAcceleratorViewTracking";
 import { useSubscription } from "@/hooks/useSubscription";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -238,7 +238,7 @@ const AcceleratorProfilePage = () => {
             <div className="flex items-start justify-between gap-4">
               <div>
                 <div className="flex items-center gap-3 mb-2">
-                  <CardTitle className="text-3xl">{accelerator.title}</CardTitle>
+                  <h1 className="text-3xl font-semibold leading-none tracking-tight">{accelerator.title}</h1>
                   {accelerator.is_featured && (
                     <Badge className="bg-warning/10 text-warning border-warning/30 hover:bg-warning/20">
                       <Star className="h-3 w-3 mr-1 fill-warning" />
@@ -478,7 +478,7 @@ const AcceleratorProfilePage = () => {
     <Card className="mb-6 overflow-hidden border border-border/60 bg-background/95 shadow-sm">
       <CardHeader className="space-y-4">
         <div className="flex flex-wrap items-center gap-3">
-          <CardTitle className="text-3xl">{accelerator.title}</CardTitle>
+          <h1 className="text-3xl font-semibold leading-none tracking-tight">{accelerator.title}</h1>
           {accelerator.is_partner && <PartnerBadge />}
         </div>
         <p className="text-sm leading-6 text-muted-foreground">
