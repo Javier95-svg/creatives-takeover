@@ -15,6 +15,14 @@ export class PulseDatabase {
     subscribers: [], user_credits: [], cohort_members: [], launch_cohorts: [],
     gtm_research_runs: [], gtm_prospect_companies: [],
   };
+  // User-scoped RPC results by function name (e.g. get_dashboard_snapshot_v4).
+  // A name that is not here fails like a missing function would.
+  rpcs: Record<string, unknown> = {};
+  async rpc(name: string, _args?: Record<string, unknown>) {
+    this.reads.push(`rpc:${name}`);
+    if (this.failures.has(`rpc:${name}`) || !(name in this.rpcs)) return { data: null, error: { message: `Synthetic unavailable rpc ${name}` } };
+    return { data: structuredClone(this.rpcs[name]), error: null };
+  }
   from(table: string) {
     assert.ok(table in this.tables, `Unexpected table/action: ${table}`);
     this.reads.push(table);

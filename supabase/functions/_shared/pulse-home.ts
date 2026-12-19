@@ -506,6 +506,14 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
         console.error('pulse_home_operation', { operation: 'stream', outcome: 'failure', stage: failedStage,
           error: error instanceof Error ? error.message.slice(0, 300) : String(error).slice(0, 300),
           attempts: error instanceof PulseLlmError ? error.attempts : attempts, duration_ms: Date.now() - started });
+        // Mark the founder's own message so failed turns are countable in SQL
+        // (logs expire; rows don't). Best effort: never hides the error below.
+        const failedAttempts = (error instanceof PulseLlmError ? error.attempts : attempts)
+          .map(attempt => ({ provider: attempt.provider, model: attempt.model, status: attempt.status }));
+        await db.from('chatbot_messages').update({ metadata: { homeTurnId: turnId,
+          failure: { stage: failedStage, at: new Date().toISOString(), durationMs: Date.now() - started, attempts: failedAttempts } } })
+          .eq('conversation_id', conversation.id).eq('role', 'user').eq('metadata->>homeTurnId', turnId)
+          .then(() => {}, () => {});
         emit({ type: 'error', error: failedStage === 'answer'
           ? 'Pulse\'s AI providers are not answering right now. Your message is saved: retry in a minute.'
           : failedStage === 'stream'

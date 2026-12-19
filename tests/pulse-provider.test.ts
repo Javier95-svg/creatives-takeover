@@ -161,7 +161,15 @@ test('Pulse Home logs the failing stage and every attempt, and tells the founder
     const text = await (await handlePulseHome(db as never, 'owner', turn)).text();
     assert.match(text, /AI providers are not answering right now/);
     assert.equal(db.tables.chatbot_messages.filter(row => row.role === 'assistant').length, 0);
-    assert.equal(db.tables.chatbot_messages.filter(row => row.role === 'user').length, 1, 'the message is kept for retry');
+    const userRows = db.tables.chatbot_messages.filter(row => row.role === 'user');
+    assert.equal(userRows.length, 1, 'the message is kept for retry');
+    // The failed turn is countable in SQL, and the turn id survives for a retry.
+    const marker = userRows[0].metadata as { homeTurnId: string; failure: { stage: string; at: string; attempts: { provider: string; status: number }[] } };
+    assert.equal(marker.homeTurnId, turn.turnId);
+    assert.equal(marker.failure.stage, 'answer');
+    assert.ok(!Number.isNaN(Date.parse(marker.failure.at)));
+    assert.ok(marker.failure.attempts.length >= 3 && marker.failure.attempts.every(attempt => attempt.status === 429));
+    assert.doesNotMatch(JSON.stringify(marker), /quota/, 'no provider response bodies on the row');
   });
   const failure = errors.find(([label, details]) => label === 'pulse_home_operation' && (details as { outcome: string }).outcome === 'failure');
   assert.ok(failure);
