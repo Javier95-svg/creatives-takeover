@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
 import { asksForStrategy, pulseDepth, PULSE_FAST_MODEL, PULSE_STRATEGY_DAILY_CAP, PULSE_STRATEGY_MODEL } from '../supabase/functions/_shared/pulse-routing.ts';
-import { resolvePulseProvider } from '../supabase/functions/_shared/pulse-provider.ts';
 import { PulseDatabase } from './helpers/pulseDatabase.ts';
 import { handlePulseInsights } from '../supabase/functions/_shared/pulse-insights.ts';
 import { worthRemembering } from '../supabase/functions/_shared/pulse-memory.ts';
@@ -11,9 +10,9 @@ import { parsePulseInsights } from '../src/lib/pulseInsights.ts';
 
 const input = { sessionId: '11111111-1111-4111-8111-111111111111', turnId: '33333333-3333-4333-8333-333333333333', message: 'Should I raise a seed round now or keep validating?', businessContext: {} };
 const today = `${new Date().toISOString().slice(0, 10)}T09:00:00Z`;
-// The env stub answers every key, so the provider resolves to Gemini: request
-// bodies carry its spelling, while stored metadata keeps the canonical names.
-const asRequest = resolvePulseProvider(() => 'test-only-key')!.model;
+// The env stub answers every key, so Gemini is tried first and request bodies
+// carry the same model ids that stored metadata records.
+const asRequest = (model: string) => model;
 
 // Captures every model call; streams a short answer unless told to fail.
 function mockGateway(plan: Record<string, unknown> = {}, failModel?: string) {
@@ -55,7 +54,7 @@ test('strategy turns use the stronger model with the co-founder stance; quick tu
     assert.match(answer.system, /measurable check/);
     assert.equal(saved.metadata.model, PULSE_STRATEGY_MODEL);
     assert.equal(saved.metadata.depth, 'strategy');
-    assert.match(text, /"type":"complete","model":"google\/gemini-2.5-pro","depth":"strategy"/);
+    assert.ok(text.includes(`"type":"complete","model":"${PULSE_STRATEGY_MODEL}","depth":"strategy"`));
 
     const quickCalls = mockGateway({ depth: 'quick' });
     const quick = await run(new PulseDatabase(), { ...input, message: 'Where do I find my tasks?' });

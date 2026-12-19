@@ -17,6 +17,7 @@ import { escapeHtml } from "../_shared/email-voice.ts";
 import { adminRecipients } from "../_shared/admin-recipients.ts";
 import { callGemini, GEMINI_SEARCH_MODELS, GEMINI_TEXT_MODELS } from "../_shared/gemini.ts";
 import { FAST_JSON_MODELS } from "../_shared/json-generation.ts";
+import { PULSE_GEMINI_MODELS } from "../_shared/pulse-routing.ts";
 
 /** Gemini models mvp-builder-generate calls (FREE_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL there). */
 const MVP_BUILDER_GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.1-flash-lite"];
@@ -100,6 +101,8 @@ const REQUIRED_GEMINI_MODELS = Array.from(new Set([
   ...GEMINI_SEARCH_MODELS.map((spec) => spec.model),
   ...FAST_JSON_MODELS.map((spec) => spec.model),
   ...MVP_BUILDER_GEMINI_MODELS,
+  // Pulse was left off this list and failed unnoticed for six weeks (2026-12-19).
+  ...PULSE_GEMINI_MODELS,
 ]));
 
 const CHECKS: ProviderCheck[] = [

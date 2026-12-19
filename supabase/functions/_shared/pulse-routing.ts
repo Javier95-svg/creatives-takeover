@@ -24,8 +24,23 @@ export function asksForStrategy(message: string) {
 }
 
 export type PulseDepth = 'quick' | 'strategy';
-export const PULSE_FAST_MODEL = 'google/gemini-2.5-flash';
-export const PULSE_STRATEGY_MODEL = 'google/gemini-2.5-pro';
+
+/**
+ * Pulse's Gemini models, all on the list ai-provider-health checks daily.
+ * 2026-12-19: Pulse was pinned to gemini-2.5-flash/pro on one provider. Google
+ * has refused 2.5 calls on this key (404 on 2026-11-11, see web-research.ts)
+ * and no Pulse turn has succeeded since 2026-11-05.
+ * `reasoning` is the thinking level sent as reasoning_effort. Thinking counts
+ * against max_tokens, so the limits in pulse-llm.ts leave room for it.
+ */
+export interface PulseModelSpec { model: string; reasoning?: string }
+export const PULSE_PLANNER_SPEC: PulseModelSpec = { model: 'gemini-3.5-flash-lite' };
+export const PULSE_QUICK_SPEC: PulseModelSpec = { model: 'gemini-3.6-flash', reasoning: 'low' };
+export const PULSE_STRATEGY_SPEC: PulseModelSpec = { model: 'gemini-3.8-flash', reasoning: 'medium' };
+/** Every Gemini model Pulse names, for the daily health check. */
+export const PULSE_GEMINI_MODELS = [PULSE_PLANNER_SPEC.model, PULSE_QUICK_SPEC.model, PULSE_STRATEGY_SPEC.model];
+export const PULSE_FAST_MODEL = PULSE_QUICK_SPEC.model;
+export const PULSE_STRATEGY_MODEL = PULSE_STRATEGY_SPEC.model;
 /** Strategy turns per user per UTC day before answers fall back to the fast model. */
 export const PULSE_STRATEGY_DAILY_CAP = 20;
 

@@ -91,8 +91,8 @@ const FALLBACK_RESERVE_MS = 15_000;
 
 const BREAKER_MS = 10 * 60_000;
 const skipUntil = new Map<ProviderName, number>();
-const isOpen = (provider: ProviderName) => (skipUntil.get(provider) ?? 0) > Date.now();
-function trip(provider: ProviderName, label: string) {
+export const isOpen = (provider: ProviderName) => (skipUntil.get(provider) ?? 0) > Date.now();
+export function trip(provider: ProviderName, label: string) {
   skipUntil.set(provider, Date.now() + BREAKER_MS);
   console.error(`${label}: ${provider} key has no access or no credit; skipping it for ${BREAKER_MS / 60_000} minutes`);
 }
@@ -136,7 +136,8 @@ const monthlyBudgetUsd = () => Number(Deno.env.get("AI_MONTHLY_BUDGET_USD") ?? "
 function restTarget() {
   const url = Deno.env.get("SUPABASE_URL")?.trim();
   const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")?.trim();
-  return url && key ? { url, key } : null;
+  // Only a real URL is a ledger: test stubs answer every env name with a token.
+  return url && key && /^https?:\/\//.test(url) ? { url, key } : null;
 }
 
 export function estimateCostUsd(provider: ProviderName, inputTokens = 0, outputTokens = 0) {
@@ -167,7 +168,7 @@ export async function aiSpendThisMonth(): Promise<number | null> {
 }
 
 /** True when this month's AI spend has reached AI_MONTHLY_BUDGET_USD. Unknown spend never pauses anything. */
-async function paidProvidersPaused(): Promise<boolean> {
+export async function paidProvidersPaused(): Promise<boolean> {
   const spent = await aiSpendThisMonth();
   return spent !== null && spent >= monthlyBudgetUsd();
 }
@@ -175,7 +176,11 @@ async function paidProvidersPaused(): Promise<boolean> {
 /** Fire and forget: the ledger never delays or fails an answer. */
 function recordSpend(request: TextGenerationRequest, result: JsonGenerationResult) {
   if (request.feature === false) return;
-  const feature = request.feature || request.label;
+  recordLlmSpend(request.feature || request.label, result);
+}
+
+/** Fire and forget, for callers outside this chain (Pulse streams its own answers). */
+export function recordLlmSpend(feature: string, result: Pick<JsonGenerationResult, "provider" | "inputTokens" | "outputTokens">) {
   const target = restTarget();
   if (!target) return;
   const cost = estimateCostUsd(result.provider, result.inputTokens, result.outputTokens);
