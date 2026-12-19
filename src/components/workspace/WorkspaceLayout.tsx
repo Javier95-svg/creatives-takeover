@@ -10,6 +10,7 @@ import type { UserType } from '@/lib/accountTypes';
 import { enterWorkspaceRoute } from '@/lib/workspaceNavigation';
 import { isFullScreenToolPath } from '@/lib/workspacePolicy';
 import '@/components/workspace-route-frame.css';
+import { createScrollbarWidthTracker } from '@/lib/scrollbarWidthTracker';
 
 export interface WorkspaceLayoutProps {
   children: ReactNode;
@@ -62,10 +63,20 @@ export default function WorkspaceLayout({ children, account, avatar, profileHref
     frameObserver.current = null;
     const scroller = frame?.firstElementChild as HTMLElement | null;
     if (!frame || !scroller || typeof ResizeObserver === 'undefined') return;
-    const measure = () => frame.style.setProperty('--workspace-scrollbar', `${Math.max(0, scroller.offsetWidth - scroller.clientWidth)}px`);
-    frameObserver.current = new ResizeObserver(measure);
+    // Setting the width resizes the frame around the scroller, so this is a
+    // feedback loop: the tracker ignores 1px rounding flips and freezes a value
+    // that keeps changing (it shook the whole page at 125% display scaling), and
+    // the write waits a frame so it never runs inside the observer's own pass.
+    const track = createScrollbarWidthTracker();
+    let pending = 0;
+    const apply = () => {
+      pending = 0;
+      const width = track(scroller.offsetWidth - scroller.clientWidth);
+      if (width !== null) frame.style.setProperty('--workspace-scrollbar', `${width}px`);
+    };
+    frameObserver.current = new ResizeObserver(() => { if (!pending) pending = requestAnimationFrame(apply); });
     frameObserver.current.observe(scroller);
-    measure();
+    apply();
   }, []);
   // MVP Builder is the one exception: it is a full-screen workspace with its
   // own header (projects, credits, save), so the shell's top bar is dropped
