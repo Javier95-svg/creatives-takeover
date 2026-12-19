@@ -3,7 +3,7 @@ import { Bookmark, Check, Pencil, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { trackPulseMemorySaved } from '@/lib/analytics';
-import { MEMORY_KIND_LABEL, type MemorySuggestion } from '@/lib/pulseMemory';
+import { BUSINESS_DESCRIPTION_TOPIC, MEMORY_KIND_LABEL, type MemorySuggestion } from '@/lib/pulseMemory';
 
 type ChipState = { status: 'idle' | 'editing' | 'saving' | 'saved' | 'dismissed' | 'error'; text: string; edited: boolean };
 
@@ -24,6 +24,19 @@ export function PulseMemoryChips({ suggestions, projectId, turnId, surface }: {
     const text = chips[index].text.trim();
     if (text.length < 3) return;
     patch(index, { status: 'saving' });
+    // A description of the business fills the project's idea summary when it is
+    // still empty, so tools and the Dashboard see it too. Never overwritten:
+    // the filter only matches an empty summary, and RLS limits it to own projects.
+    // The project trigger then records the "Idea" memory, so it is not inserted twice.
+    if (projectId && suggestion.topic === BUSINESS_DESCRIPTION_TOPIC) {
+      const { data: filled } = await (supabase as any).from('projects').update({ idea_summary: text.slice(0, 280) })
+        .eq('id', projectId).or('idea_summary.is.null,idea_summary.eq.').select('id');
+      if (Array.isArray(filled) && filled.length) {
+        patch(index, { status: 'saved' });
+        trackPulseMemorySaved({ surface, kind: suggestion.kind, edited: chips[index].edited });
+        return;
+      }
+    }
     const { error } = await (supabase as any).from('pulse_memories').insert({
       user_id: user.id, project_id: projectId, kind: suggestion.kind, text: text.slice(0, 280),
       due_on: suggestion.kind === 'commitment' ? suggestion.dueOn : null, source_turn_id: turnId,

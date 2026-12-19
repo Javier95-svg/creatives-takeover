@@ -343,6 +343,8 @@ serve(async (req) => {
       projectId,
       pagePath,
       toolState,
+      timezone,
+      dashboardActionKey,
       sessionId,
       conversationHistory = [], 
       businessContext = {},
@@ -403,7 +405,7 @@ serve(async (req) => {
         global: { headers: { Authorization: req.headers.get('Authorization')! } },
         auth: { persistSession: false, autoRefreshToken: false },
       }) : undefined;
-      return handlePulseHome(homeDb, resolvedUserId, { message, sessionId, turnId, projectId, surface, pagePath, toolState }, callerDb);
+      return handlePulseHome(homeDb, resolvedUserId, { message, sessionId, turnId, projectId, surface, pagePath, toolState, timezone, dashboardActionKey }, callerDb);
     }
 
     if (!message || !sessionId) {

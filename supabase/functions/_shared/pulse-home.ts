@@ -23,11 +23,12 @@ import { PulseLlmError, pulseConfigured, pulseJson, pulseStream, type PulseAttem
 import { loadPulseActivity, pulseActivityAction } from './pulse-activity.ts';
 import { PULSE_RESOURCE_KINDS, pulseResourceActions, requestedPulseResources, searchPulseResources, type PulseResourceKind } from './pulse-resources.ts';
 import {
-  commitmentFollowUpRule, MEMORY_EXTRACTION_PROMPT, MEMORY_RULE, parseMemorySuggestions, parseTaskSuggestions, worthRemembering,
+  COLD_START_RULE, commitmentFollowUpRule, MEMORY_EXTRACTION_PROMPT, MEMORY_RULE, parseMemorySuggestions, parseTaskSuggestions, worthRemembering,
   type MemorySuggestion, type TaskSuggestion,
 } from './pulse-memory.ts';
 import { validatePulseToolState } from '../../../src/lib/pulseToolState.ts';
 import { buildPulsePlatformFacts, describeUserPlan } from '../../../src/lib/pulsePlatformFacts.ts';
+import { loadPulseNextStep, pulseEvidenceGaps, pulseTimezone } from './pulse-next.ts';
 import { asksHowTo, findPulseGuide, guideEvidence, pulseGuideForCapability, refersToOpenPage } from '../../../src/lib/pulseGuides.ts';
 import { withPilotPlan, type Plan } from '../../../src/config/planPermissions.ts';
 
@@ -74,8 +75,10 @@ async function resolveUserPlan(db: SupabaseClient, userId: string): Promise<Plan
       .filter(row => ['active', 'paused'].includes(field(row, 'status'))).map(row => field(row, 'cohort_id')).filter(Boolean).slice(0, 5);
     const today = new Date().toISOString().slice(0, 10);
     let pilot: Plan | null = null;
-    for (const cohortId of cohortIds) {
-      const cohort = await read(() => db.from('launch_cohorts').select('pilot_plan, status, start_date, end_date').eq('id', cohortId).maybeSingle());
+    if (!cohortIds.length) return null;
+    // One query for every cohort, not one round trip each.
+    const cohorts = await read(() => db.from('launch_cohorts').select('id, pilot_plan, status, start_date, end_date').in('id', cohortIds));
+    for (const cohort of Array.isArray(cohorts) ? cohorts : []) {
       const plan = field(cohort, 'pilot_plan');
       if (!plan || !['upcoming', 'active'].includes(field(cohort, 'status'))) continue;
       if (field(cohort, 'start_date') > today || field(cohort, 'end_date') < today) continue;
@@ -110,6 +113,10 @@ function failure(status: number, error: string) {
 // owns its durable history. Nothing from client/model data grants authority.
 export async function handlePulseHome(db: SupabaseClient, userId: string | null, input: {
   message: unknown; sessionId: unknown; turnId: unknown; projectId?: unknown; businessContext?: unknown; surface?: string; pagePath?: unknown; toolState?: unknown;
+  /** The browser's IANA timezone, for the Dashboard's "today". */
+  timezone?: unknown;
+  /** The key of the Dashboard action Pulse Home shows; selects among server-read candidates only. */
+  dashboardActionKey?: unknown;
 }, callerDb?: SupabaseClient): Promise<Response> {
   const started = Date.now();
   if (!userId) return failure(401, 'Sign in to use Pulse Home.');
@@ -129,6 +136,10 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
   const channel = input.surface === 'pulse_widget' ? 'widget' : 'home';
   if ((conversation.business_context?.pulseScope?.channel ?? 'home') !== channel) return failure(409, 'This conversation belongs to a different Pulse surface.');
   if (!savedScope || savedScope.projectId !== projectId) return failure(409, 'This conversation belongs to a different context. Refresh Pulse to continue.');
+  // Started now, alongside the context build: none of them depends on it, and
+  // none throws (each reports failure as missing or unavailable).
+  const userPlanReady = resolveUserPlan(db, userId).catch(() => null);
+  const nextStepReady = loadPulseNextStep(callerDb, pulseTimezone(input.timezone), input.dashboardActionKey);
   let contextData;
   try {
     // Never use businessContext from the request as profile, quiz or project evidence.
@@ -140,8 +151,9 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
       error instanceof PulseContextError ? error.message : 'Saved context is unavailable. Please retry.');
   }
   if (!samePulseScope(savedScope, contextData.scope)) return failure(409, 'Your account context changed. Refresh Pulse to start the correct conversation.');
-  await loadPulseActivity(contextData, userId, callerDb);
-  const userPlan = await resolveUserPlan(db, userId);
+  const [, userPlan, nextStep] = await Promise.all([loadPulseActivity(contextData, userId, callerDb), userPlanReady, nextStepReady]);
+  const founderToolsAllowed = contextData.account.userType === 'founder' || contextData.account.userType === 'builder';
+  const evidenceGaps = pulseEvidenceGaps(contextData);
   const sources = Object.entries(contextData.outcomes).map(([stage, source]) => ({ stage, table: source.table, state: source.state, id: source.id, updatedAt: source.updatedAt, basis: source.basis }));
 
   const { data: savedTurn, error: turnError } = await db.from('chatbot_messages').select('role, content, metadata')
@@ -198,12 +210,12 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
   const reported = input.surface === 'pulse_widget' ? validatePulseToolState(input.toolState) : null;
   const toolState = reported && pageTool && reported.tool === pageTool.id ? reported : null;
   const context = JSON.stringify({ ...contextData, asOf: new Date().toISOString(),
+    ...(founderToolsAllowed ? { nextStep, evidenceGaps } : {}),
     navigation: pageTool ? { name: pageTool.name, purpose: pageTool.purpose, state: toolState ? { ...toolState.summary, asOf: toolState.asOf } : null } : null });
   const contextReady = Date.now();
   let firstTokenMs: number | null = null;
   let plannerMode = 'model';
   const roleGuidance = pulseRoleGuidance(contextData);
-  const founderToolsAllowed = contextData.account.userType === 'founder' || contextData.account.userType === 'builder';
   const allowedTools = workspaceCapabilitiesForType(contextData.account.userType);
   // Thinking tokens count against max_tokens on Gemini, so JSON calls get far
   // more than their ~150-token answers need: at 300 the planner fell back in
@@ -408,6 +420,11 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
         }
         // At most one due commitment is followed up per turn, and each at most once a day.
         const followUp = !clarify ? contextData.memory?.dueCommitments[0] ?? null : null;
+        // A founder Pulse knows nothing about yet: no idea summary, no ICP, no
+        // saved description or customer. It still answers first, then asks once.
+        const coldStart = founderToolsAllowed && !clarify && !followUp && !contextData.activeProject?.ideaSummary?.trim()
+          && contextData.outcomes.icp?.state !== 'available'
+          && !(contextData.memory?.items ?? []).some(item => /^(idea|target_customer)\b/.test(item.topic ?? ''));
         const answerMessages: ChatMessage[] = [{ role: 'system', content:
           `You are Pulse, Creatives Takeover's in-platform assistant. ${roleGuidance} Be concise, helpful and conversational. ` +
           `Answer the latest user message using their verified account, quiz and project outputs when relevant. ` +
@@ -416,6 +433,7 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
           `Only these validated cards will be displayed: ${JSON.stringify(actions)}. Explain why they help; do not output URLs or additional action links. ` +
           `Only offer tools in the validated cards. Never navigate, send, book, or connect automatically. ` +
           `Catalog evidence labelled article_passages includes selected passages, not the full article; cite the matching card title when using those facts. Other catalog evidence is metadata only. No podcast transcripts are supplied: never invent quotations, timestamps or episode details. An unavailable search is a failure, not an empty catalog. A no_match result means no match for this query. ` +
+          `When asked what to do next or where to start, begin from nextStep.primaryAction when it is available: name it as the Dashboard's recommendation and say why it fits. If the evidence points elsewhere, recommend that instead and say plainly that it differs from the Dashboard and why. When evidenceGaps.first is set and the question is about the project, name that tool as the way to produce the missing evidence rather than a generic playbook. ` +
           `For next-step advice, identify the strongest relevant evidence, one practical next action and a measurable success check. Prefer an unfinished relevant task over duplicating it; completed tasks are not proof of validated demand. Tasks are account-wide, never assume they belong to this project. If no task has a clear project link, say so. ` +
           `Use fresh context over earlier chat claims when records changed, and explain the change. Account activity is authorized inbox/match information, not access to another person's private project. ` +
           `For mentors, distinguish proposed times from scheduled bookings and use response deadlines; never invent a founder's goals or session notes. For providers, contact events show who reached out and when, not what they wrote: ask for the message before drafting a specific scope. For investors, explain supplied sector and declared funding-stage fit; score is overlap, not diligence or investment merit. Do not claim geography, check-size fit, revenue or private traction from a match. ` +
@@ -429,6 +447,7 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
         }, { role: 'system', content: founderToolsAllowed ? COFOUNDER_STANCE : '' },
            { role: 'system', content: contextData.memory ? MEMORY_RULE : '' },
            { role: 'system', content: followUp ? commitmentFollowUpRule(followUp) : '' },
+           { role: 'system', content: coldStart ? COLD_START_RULE : '' },
            { role: 'system', content: PROJECT_SCOPE_RULE },
            { role: 'system', content: PLATFORM_FACTS },
            { role: 'system', content: describeUserPlan(userPlan) },

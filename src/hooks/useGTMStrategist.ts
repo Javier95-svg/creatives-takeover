@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { getInboundHandoff, readHandoffPrefill } from '@/lib/journeyHandoffInbox';
 import { useAuth } from '@/contexts/AuthContext';
@@ -10,7 +10,7 @@ import { showDashboardReturnToast } from '@/components/dashboard/dashboardReturn
 import { ensureMentorDemandNotification } from '@/lib/mentorDemandNotifications';
 import { trackActivity } from '@/lib/activity';
 import { markFirstArtifactCreated, trackCurrentActivationJourneyEvent } from '@/lib/retentionSystem';
-import { scopeToCurrentProjectRow } from '@/lib/activeProject';
+import { loadActiveProjectId, scopeToCurrentProjectRow } from '@/lib/activeProject';
 import {
   trackGTMIntakeCompleted,
   trackGTMPlanGenerated,
@@ -286,6 +286,7 @@ export function useGTMStrategist(projectId: string | null = null) {
   const requestedMvpProjectId = mvpParam ?? inboundMvpProjectId;
   const validationContextId = new URLSearchParams(window.location.search).get('context');
   const [originatingHandoffId, setOriginatingHandoffId] = useState<string | null>(null);
+  const planLoadSeq = useRef(0);
 
   // On mount: restore explicitly saved GTM work and load available MVP import sources.
   useEffect(() => {
@@ -305,9 +306,17 @@ export function useGTMStrategist(projectId: string | null = null) {
 
   const loadExistingPlan = useCallback(async () => {
     if (!user) return;
+    // Only the latest load may restore a plan: a slower load for the previous
+    // project must not land after a switch (its id would receive later edits).
+    const load = ++planLoadSeq.current;
     try {
       const inbound = requestedMvpProjectId ? await findJourneyHandoff('gtm_strategist', requestedMvpProjectId) : null;
       if (requestedMvpProjectId && !inbound?.consumed_artifact_id) return;
+      // Never "the newest plan of any project": that restored (and then edited)
+      // plans of archived projects. Without a project from the page yet, use the
+      // same stored choice every tool uses; with none at all, only unfiled plans.
+      const scopeProjectId = projectId ?? await loadActiveProjectId(user.id);
+      if (load !== planLoadSeq.current) return;
       let savedQuery = supabase
         .from(GTM_TABLE)
         .select('id, plan_title, plan_content, status, schema_version')
@@ -317,14 +326,17 @@ export function useGTMStrategist(projectId: string | null = null) {
         // after a reload until the founder clicked Save.
         .in('status', ['draft', 'saved', 'exported'])
         .eq('schema_version', 2);
-      if (inbound?.consumed_artifact_id) savedQuery = savedQuery.eq('id', inbound.consumed_artifact_id);
-      else if (projectId) savedQuery = savedQuery.eq('project_id', projectId).is('superseded_at', null);
+      if (inbound?.consumed_artifact_id) {
+        savedQuery = savedQuery.eq('id', inbound.consumed_artifact_id);
+        if (scopeProjectId) savedQuery = savedQuery.eq('project_id', scopeProjectId);
+      } else if (scopeProjectId) savedQuery = savedQuery.eq('project_id', scopeProjectId).is('superseded_at', null);
+      else savedQuery = savedQuery.is('project_id', null).is('superseded_at', null);
       const { data } = await savedQuery
         .order('updated_at', { ascending: false })
         .limit(1)
         .maybeSingle();
 
-      if (!data) return;
+      if (!data || load !== planLoadSeq.current) return;
 
       const content = (data as any).plan_content;
       if (isGTMPlanV2(content)) {
@@ -370,7 +382,7 @@ export function useGTMStrategist(projectId: string | null = null) {
     } catch (err) {
       console.warn('Failed to load existing GTM plan:', err);
     } finally {
-      setIsRestoringPlan(false);
+      if (load === planLoadSeq.current) setIsRestoringPlan(false);
     }
   }, [projectId, requestedMvpProjectId, user]);
 

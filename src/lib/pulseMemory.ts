@@ -8,7 +8,12 @@ export type MemoryKind = 'decision' | 'hypothesis' | 'commitment' | 'fact';
  * call, be held for the founder to choose (pulse_memories reconcile trigger).
  * Pulse may tag a suggestion with one of these; tools record the rest.
  */
-export const PULSE_MEMORY_TOPICS = ['target_customer', 'problem', 'positioning', 'offer', 'product_scope', 'channel', 'pricing', 'goal'] as const;
+export const PULSE_MEMORY_TOPICS = ['idea', 'target_customer', 'problem', 'positioning', 'offer', 'product_scope', 'channel', 'pricing', 'goal'] as const;
+/**
+ * The topic of a one-sentence description of the business. Saving one also
+ * fills the project's idea summary when it is still empty (never overwritten).
+ */
+export const BUSINESS_DESCRIPTION_TOPIC: PulseMemoryTopic = 'idea';
 export type PulseMemoryTopic = typeof PULSE_MEMORY_TOPICS[number];
 export interface MemorySuggestion { kind: MemoryKind; text: string; dueOn: string | null; topic?: PulseMemoryTopic | null }
 

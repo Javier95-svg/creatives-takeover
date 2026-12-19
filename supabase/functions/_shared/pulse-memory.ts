@@ -12,7 +12,9 @@ export { parseTaskSuggestions, type TaskSuggestion } from '../../../src/lib/puls
 export function worthRemembering(message: string): boolean {
   if (message.trim().length < 12) return false;
   // First-person statements and deadlines, not questions about a topic.
-  return /\b(i|we)(?:'ll|'ve| will| have| decided| chose| are going to| plan to| think| believe| assume| expect| want to| launched| signed| raised| hired| found| learned)\b|\b(by|before|until|next) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month|quarter|\d)/i.test(message);
+  return /\b(i|we)(?:'ll|'ve| will| have| decided| chose| are going to| plan to| think| believe| assume| expect| want to| launched| signed| raised| hired| found| learned)\b|\b(by|before|until|next) (?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|week|month|quarter|\d)/i.test(message)
+    // Statements of what the business is: how Pulse learns it when no tool has.
+    || /\b(?:i'?m|i am|we'?re|we are) (?:building|making|creating|developing|working on|launching|starting)\b|\bour (?:customers?|users?|clients?|buyers?|audience|market|product|app|platform|service|startup|company|business) (?:are|is|will be)\b|\bmy (?:startup|idea|business|company|product|app|project) (?:is|does|helps|lets)\b|\bwe (?:sell|help|serve|offer|charge|make|build)\b/i.test(message);
 }
 
 export const MEMORY_EXTRACTION_PROMPT =
@@ -21,10 +23,16 @@ export const MEMORY_EXTRACTION_PROMPT =
   'kind: "decision" (a choice made), "hypothesis" (a belief not yet proven), "commitment" (something they will do), "fact" (a stable fact about the business). ' +
   'text: one short sentence from the founder\'s point of view, max 200 characters, no quotes, e.g. "Target independent dental clinics first". ' +
   'dueOn: only for commitments with a stated deadline, as YYYY-MM-DD resolved against asOf; otherwise null. ' +
-  'topic: what a decision, hypothesis or fact is about, one of "target_customer", "problem", "positioning", "offer", "product_scope", "channel", "pricing", "goal", or null when none fits; always null for commitments. ' +
+  'When the user describes what their business or product is and who it serves, and saved memory has no such description, suggest it as a "fact" with topic "idea", written as one plain sentence, e.g. "A booking app for independent dental clinics". ' +
+  'topic: what a decision, hypothesis or fact is about, one of "idea" (what the business is and for whom), "target_customer", "problem", "positioning", "offer", "product_scope", "channel", "pricing", "goal", or null when none fits; always null for commitments. ' +
   'Separately, list at most 2 tasks: concrete next actions that Pulse proposed in its latest answer, or that the user said they will do, as short imperative sentences (max 120 characters) a founder could put on a task list, e.g. "Interview five dental clinic owners". ' +
   'A task needs a clear, doable action; never vague advice ("think about pricing"), questions, or anything already done. dueOn as YYYY-MM-DD when a deadline was stated, else null. ' +
   'Return JSON only: {"memories":[{"kind":"decision","text":"...","dueOn":null,"topic":"target_customer"}],"tasks":[{"title":"...","dueOn":null}]}. Return empty arrays when nothing qualifies, which is the usual case for memories.';
+
+/** For a founder whose business Pulse does not know yet (no idea summary, ICP or saved description). */
+export const COLD_START_RULE =
+  'Nothing saved yet says what this founder is building or for whom. Answer their message fully first, without inventing details about their business. ' +
+  'Then, only when knowing the business would change the advice, end with one short question about what they are building and who it is for. Ask at most one question; never a questionnaire, and never instead of answering.';
 
 export const MEMORY_RULE =
   'Saved memory (memory.items) is the project\'s decision history: decisions, hypotheses, commitments and facts. Each item has a source: "pulse", "onboarding" or "founder" items are the founder\'s own words; ' +

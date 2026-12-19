@@ -150,6 +150,7 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
       setMessages(previous => [...previous.filter(message => message.id !== assistantId), ...(!previous.some(message => message.id === `${turn.turnId}:user`) ? [{ id: `${turn.turnId}:user`, role: 'user' as const, content: turn.text }] : []), { id: assistantId, role: 'assistant', content: '' }]);
       controller.current = new AbortController();
       await streamPulseHome({ sessionId: id, turnId: turn.turnId, message: turn.text, signal: controller.current.signal, projectId: scope.projectId,
+        dashboardActionKey: dashboard.primaryAction?.key ?? null,
         onContext: unavailable => { if (alive.current) setContextNotice(unavailable.length ? 'Some saved context is unavailable. Pulse will identify gaps rather than guess.' : ''); },
         onSources: sources => { if (alive.current) { setContextNotice(pulseSourceNotice(sources)); setMessages(previous => previous.map(message => message.id === assistantId ? { ...message, sources } : message)); } },
         onRetrievedSources: retrievedSources => { if (alive.current) setMessages(previous => previous.map(message => message.id === assistantId ? { ...message, retrievedSources } : message)); },

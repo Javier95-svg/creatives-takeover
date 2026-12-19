@@ -88,7 +88,9 @@ test('every tool reads and pre-fills from the active project', () => {
   assert.match(gtmPage, /useGTMStrategist\(projectContext\.projectId\)/);
   assert.match(gtmPage, /icpArtifactToGtmIntake\(/);
   assert.match(gtmPage, /<ToolProjectContext context=\{projectContext\} \/>/);
-  assert.match(read('src/hooks/useGTMStrategist.ts'), /savedQuery\.eq\('project_id', projectId\)\.is\('superseded_at', null\)/);
+  // The active project, or the stored choice while the page's project loads; never the newest plan of any project.
+  assert.match(read('src/hooks/useGTMStrategist.ts'), /savedQuery\.eq\('project_id', scopeProjectId\)\.is\('superseded_at', null\)/);
+  assert.match(read('src/hooks/useGTMStrategist.ts'), /projectId \?\? await loadActiveProjectId\(user\.id\)/);
 
   const demo = read('src/pages/demo-studio/ProjectsDashboardPage.tsx');
   assert.match(demo, /workspaceProjectId: projectContext\.projectId/);
