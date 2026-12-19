@@ -18,6 +18,8 @@ import { TractionExperimentCard, type TractionExperimentDraft } from '@/componen
 import { TractionRetentionCard } from '@/components/traction/TractionRetentionCard';
 import { showDashboardReturnToast } from '@/components/dashboard/dashboardReturnToast';
 import { useAuth } from '@/contexts/AuthContext';
+import { publishPulseToolState } from '@/lib/pulseToolState';
+import { tractionEnginePulseState } from '@/lib/pulseToolStates';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
 import {
@@ -221,6 +223,18 @@ function TractionEngineWorkflow({ userId }: { userId?: string }) {
     }),
     [currentWeekStart, experiments, previousLogs, scoredRetention],
   );
+
+  // Pulse's view of the engine: active sprints and whether this week is logged.
+  const latestLog = useMemo(() => [...recentLogs].sort((a, b) => b.week_start_date.localeCompare(a.week_start_date))[0] ?? null, [recentLogs]);
+  const sprintChannels = activeSprints.filter((sprint) => sprint.status === 'active').map((sprint) => sprint.channel).join('|');
+  useEffect(() => {
+    publishPulseToolState(tractionEnginePulseState({
+      activeSprintChannels: sprintChannels ? sprintChannels.split('|') : [], experimentsDrafted: experiments.length,
+      weeksLogged: recentLogs.length, loggedThisWeek: recentLogs.some((log) => log.week_start_date === currentWeekStart),
+      consecutiveWeeks: consecutiveWeekCount, lastScore: latestLog ? Number(latestLog.combined_score) : null,
+    }));
+  }, [sprintChannels, experiments.length, recentLogs, currentWeekStart, consecutiveWeekCount, latestLog]);
+  useEffect(() => () => publishPulseToolState(null), []);
 
   // One decision source: sample, threshold and evidence trust.
   const readinessFor = (experiment: TractionExperimentDraft) => {

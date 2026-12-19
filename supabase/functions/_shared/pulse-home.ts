@@ -28,7 +28,7 @@ import {
 } from './pulse-memory.ts';
 import { validatePulseToolState } from '../../../src/lib/pulseToolState.ts';
 import { buildPulsePlatformFacts, describeUserPlan } from '../../../src/lib/pulsePlatformFacts.ts';
-import { findPulseGuide, guideEvidence } from '../../../src/lib/pulseGuides.ts';
+import { asksHowTo, findPulseGuide, guideEvidence, pulseGuideForCapability, refersToOpenPage } from '../../../src/lib/pulseGuides.ts';
 import { withPilotPlan, type Plan } from '../../../src/config/planPermissions.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' };
@@ -362,8 +362,16 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
         // A how-to request gets the matching platform guide as evidence and, when
         // there is room and no people lookup owns the cards, the card for the
         // place the steps happen.
-        const guide = clarify ? null : findPulseGuide(message);
-        if (guide?.card && !mentorRequest && !investorRequest && !actions.some(action => action.id === guide.card!.id)) {
+        // A question about the open screen ("how does this work?", "help") gets
+        // that tool's guide; a strategy question that merely names a tool gets
+        // none, because a guide turns the answer into a quick how-to.
+        const plannedStrategy = pulseDepth(plan.depth, message) === 'strategy';
+        const pageGuide = pageTool ? pulseGuideForCapability(pageTool.id) : null;
+        const namedGuide = findPulseGuide(message);
+        const guide = clarify || (plannedStrategy && !asksHowTo(message)) ? null
+          : pageGuide && (refersToOpenPage(message) || (!namedGuide && asksHowTo(message))) ? pageGuide : namedGuide;
+        // No card for the page the founder is already on.
+        if (guide?.card && guide.card.id !== pageTool?.id && !mentorRequest && !investorRequest && !actions.some(action => action.id === guide.card!.id)) {
           const card: PulseHomeAction | undefined = guide.card.kind === 'tool'
             ? homeToolActions([guide.card.id])[0]
             : { kind: 'browse', id: guide.card.id, title: guide.card.title, reason: guide.card.reason, route: guide.card.id === 'pricing' ? '/pricing' : `/${guide.card.id}` };
@@ -414,6 +422,7 @@ export async function handlePulseHome(db: SupabaseClient, userId: string | null,
           `You may draft text for the user to review, but never claim you sent it, accepted a booking or contacted a match. Use asOf for date comparisons and ask for timezone when a precise local deadline is needed. ` +
           `Compare recorded experiment result_value with target_value and name target_metric; distinguish user-reported results from verified measurements. Do not infer overall traction from a limited sample. When dates are old, state the date rather than assuming facts remain current. ` +
           `When a verified platform guide is supplied, answer how-to questions by walking through its steps in order, in your own words, fitted to what the user already has; never invent buttons, pages or settings beyond the guide. ` +
+          `When navigation names an open tool, "this", "here" and "this page" mean that tool: name it, and give the steps on its screen rather than a general answer. ` +
           `navigation.state, when present, is the open tool's client-reported state (counts, blockers, status): make in-tool help specific to it, naming the screens or checks it lists; it is never proof of completion or access. ` +
           `When you cannot help, when the request needs a person (billing changes, refunds, bugs, account problems) or when it is outside the platform, say so plainly in one sentence and point to the Contact card when it is shown; never improvise a workaround or claim an ability you do not have. ` +
           `Never claim you edited tasks or used a tool. ${mentorStatus} ${investorStatus} ${clarify ? `Ask this clarification: ${clarify}` : ''}`

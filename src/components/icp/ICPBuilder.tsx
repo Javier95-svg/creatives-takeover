@@ -88,6 +88,8 @@ import {
   upsertJourneyOutcome,
 } from "@/lib/journeyOutcomes";
 import { evaluateIcpArtifact } from "@/lib/icpOutcome";
+import { publishPulseToolState } from "@/lib/pulseToolState";
+import { icpBuilderPulseState } from "@/lib/pulseToolStates";
 import { ensurePrebuildContext } from "@/lib/prebuildContext";
 import { claimHeroGuestArtifact, loadHeroGuestArtifact, persistHeroGuestArtifact, type HeroDecisionBrief } from "@/lib/heroIcpGeneration";
 
@@ -555,6 +557,12 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
     }
     persistIcpBuilderSession(session);
   }, [session]);
+
+  // Pulse's view of the builder: the screen, and whether a draft is ready or saved.
+  useEffect(() => {
+    publishPulseToolState(icpBuilderPulseState(session));
+  }, [session.currentScreen, session.mode, session.draftPreview, session.savedAnalysisId, session.unlockRequired]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => publishPulseToolState(null), []);
 
   useEffect(() => {
     currentStepRef.current = session.currentScreen;

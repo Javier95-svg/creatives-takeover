@@ -8,6 +8,8 @@ import { streamChat } from '@/hooks/useStreamingChat';
 import { getPulseRouteContext } from '@/config/pulseRoutes';
 import { pulseScope } from '@/lib/pulseScope';
 import { describePulseToolState, readPulseToolState } from '@/lib/pulseToolState';
+import { pulsePageGreeting, pulsePageQuickReplies } from '@/lib/pulsePageHelp';
+import { workspaceCapabilityForPath } from '@/lib/workspaceCapabilities';
 import type { PulseHomeMessage } from '@/lib/pulseHome';
 import { trackPulseGuestOpened, trackPulseGuestQuestionAsked } from '@/lib/analytics';
 import {
@@ -88,7 +90,7 @@ export const usePulseWidget = () => {
   const [toolGreeting, setToolGreeting] = useState<string | null>(null);
   const proactiveMessage = !isAuthenticated
     ? "Hi, I'm Pulse. Ask me anything about Creatives Takeover."
-    : founder && route ? (toolGreeting ?? `I can help with ${route.toolName}. What are you working through?`) : 'Welcome back. What would you like help with today?';
+    : founder && route ? (toolGreeting ?? pulsePageGreeting(route.toolName)) : 'Welcome back. What would you like help with today?';
   useEffect(() => {
     if (!loaded || sessionStorage.getItem('pulse_proactive_dismissed') === 'true') return;
     const timer = setTimeout(() => { setToolGreeting(founder ? describePulseToolState(readPulseToolState()) : null); setProactiveVisible(true); }, 3000);
@@ -148,8 +150,10 @@ export const usePulseWidget = () => {
     if (account.userType === 'mentor') return ['Help me clarify my expertise', 'Improve my mentoring offer', 'Recommend an article'];
     if (account.userType === 'marketplace') return ['Sharpen my service offering', 'Clarify my ideal customer', 'Recommend an article'];
     if (account.userType === 'investor') return ['Review my investment focus', 'Recommend relevant content', 'Help me define screening criteria'];
-    return ['What should I focus on?', 'Use my project context', 'Suggest next step'];
-  }, [isAuthenticated, account.userType, account.hasCategoryAccess, guestMessages]);
+    // On a tool page: how this screen works, the founder's own project, a next step.
+    return pulsePageQuickReplies(workspaceCapabilityForPath(location.pathname)?.id)
+      ?? ['What should I focus on?', 'Use my project context', 'Suggest next step'];
+  }, [isAuthenticated, account.userType, account.hasCategoryAccess, guestMessages, location.pathname]);
   // Signed-in answers carry the conversation's session id so they can be rated.
   const messages: PulseMessage[] = isAuthenticated
     ? conversation.messages.map(message => ({ ...message, feedbackSessionId: conversation.sessionId ?? undefined,

@@ -20,6 +20,8 @@ import GTMAnalysisLoader from '@/components/gtm/GTMAnalysisLoader';
 import GTMRouteWallpaper, { GTMRouteChart } from '@/components/wallpapers/GTMRouteWallpaper';
 import { BizMapShareDialog } from '@/components/bizmap/BizMapShareDialog';
 import { useGTMStrategist } from '@/hooks/useGTMStrategist';
+import { publishPulseToolState } from '@/lib/pulseToolState';
+import { gtmStrategistPulseState } from '@/lib/pulseToolStates';
 import { useBizMapSharing } from '@/hooks/useBizMapSharing';
 import { useLeanStartupStore } from '@/store/leanStartupStore';
 import { useAuth } from '@/contexts/AuthContext';
@@ -91,6 +93,15 @@ export default function GTMStrategistPage() {
     trackGTMOpened();
     trackToolOpened('gtm_strategist');
   }, [markToolUsed]);
+
+  // Pulse's view of the strategist: which screen is open and how far the plan has got.
+  const playSummary = (v2Analysis?.plays ?? []).map(play => `${play.channelName}:${play.status}`).join('|');
+  useEffect(() => {
+    publishPulseToolState(gtmStrategistPulseState({ phase, planSaved: Boolean(planId),
+      workspace: isFindCustomersWorkspace ? 'find_customers' : isFirstCustomerProofWorkspace ? 'first_customer_proof' : 'plan',
+      plays: (v2Analysis?.plays ?? []).map(play => ({ channelName: play.channelName, status: play.status })) }));
+  }, [phase, planId, isFindCustomersWorkspace, isFirstCustomerProofWorkspace, playSummary]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => publishPulseToolState(null), []);
 
   const getSharePayload = useCallback(() => {
     if (!analysis) throw new Error('Generate a GTM plan before sharing it.');

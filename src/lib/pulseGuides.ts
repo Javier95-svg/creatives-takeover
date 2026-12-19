@@ -68,14 +68,15 @@ export const PULSE_GUIDES: readonly PulseGuide[] = [
       'Open a mentor\'s profile and book a discovery call. Discovery calls are free.',
       'Pick your timezone and propose three times, choose the support type and coaching format, and describe your project so the mentor can prepare.',
       'The mentor confirms one of the times by email; the booking then gets a private Google Meet link.',
-      'Follow your requests under My Bookings. Messaging a mentor directly is also free.',
+      'Follow your requests under My Bookings. Your first direct message to a mentor is free; each later message costs 3 credits.',
     ],
     card: { kind: 'browse', id: 'mentorship', title: 'Browse mentors', reason: 'Find a mentor and book a discovery call.' },
   },
   {
     id: 'marketplace-contact',
     title: 'Get help from a Marketplace service provider',
-    aliases: ['marketplace', 'service provider', 'hire a designer', 'hire a developer', 'hire an agency', 'contact a provider', 'provider email', 'find a freelancer'],
+    // Not a bare "marketplace": "I'm building a marketplace" is a business, not the CT Marketplace.
+    aliases: ['the marketplace', 'ct marketplace', 'marketplace provider', 'marketplace providers', 'service provider', 'hire a designer', 'hire a developer', 'hire an agency', 'contact a provider', 'provider email', 'find a freelancer'],
     steps: [
       'Open the Marketplace and browse by category, search, or sort by Featured, Alphabetical or Newest.',
       'Open a provider\'s profile to see their services, portfolio and pricing.',
@@ -244,9 +245,229 @@ export const PULSE_GUIDES: readonly PulseGuide[] = [
       'Cookie settings reopens the consent choice; it is also in the site footer.',
     ],
   },
+  // ---- Dashboard ------------------------------------------------------------
+  {
+    id: 'dashboard-overview',
+    title: 'Use your Dashboard overview',
+    aliases: ['dashboard', 'overview', 'dashboard home', 'my workspace', 'startup info', 'edit focus', 'sharpen my recommendations', 'progress tracker', 'founder journey'],
+    steps: [
+      'The Dashboard overview opens with today: tasks due today, your routine, and one recommended next step worked out from your saved progress.',
+      'The founder journey panel shows your current business outcome and a "Recommended next" action; Continue opens the tool that produces the missing evidence.',
+      '"Edit focus" (Sharpen your recommendations) updates what you are building and for whom, your 30-day outcome, main blocker, weekly hours and runway. Recommendations, routine and missions follow these answers.',
+      '"Your startup info" holds the startup profile (name, sector, stage, country, positioning, links); use Edit profile to change it. Adding a sector and country improves the founder suggestions under "Connect, Share & Grow".',
+    ],
+    card: { kind: 'tool', id: 'overview', title: 'Overview', reason: 'See today and your recommended next step.' },
+  },
+  {
+    id: 'tasks',
+    title: 'Plan and complete your tasks',
+    aliases: ['tasks', 'task list', 'todo', 'to do', 'add a task', 'reschedule a task', 'overdue tasks', 'backlog', 'today s plan', 'daily tasks'],
+    steps: [
+      'Tasks has four views: Today, Upcoming, Backlog and History.',
+      '"Today\'s plan" holds up to three recommended actions ordered by impact and urgency. Each shows "Why now" and can be marked complete or opened in its workspace; its menu can Snooze until tomorrow, Replace task or mark it Not relevant.',
+      '"Your tasks" are the ones you create: "Add task" asks for a title, optional details, a date, a priority (Low, Medium, High) and minutes. Edit, Reschedule, Move up or down, or Delete from the task\'s menu.',
+      'Overdue work waits under "Needs a decision": complete, edit or reschedule it. It never uses up today\'s recommendations.',
+      'When today\'s essential work is done you can stop, or choose "Keep going" for one more useful action.',
+    ],
+    card: { kind: 'tool', id: 'tasks', title: 'Tasks', reason: 'Plan and finish today\'s work.' },
+  },
+  {
+    id: 'routine',
+    title: 'Set up a daily or monthly routine',
+    aliases: ['routine', 'daily routine', 'habit', 'habits', 'monthly priorities', 'routine reminder', 'recurring task', 'weekly mission'],
+    steps: [
+      'Open Routine in the Dashboard and choose Daily (repeats every day) or Monthly (priorities for this month).',
+      'Type what you want to keep doing in "What do you want to keep doing?" and add it. Start with one small action you can do every day.',
+      'Each routine\'s menu lets you Edit its name and frequency, Move it up or down, Pause it or Delete it.',
+      'The bell button opens "Routine reminder": turn on "Remind me" and pick a time. It uses your existing notification channels and can be turned off at any time.',
+    ],
+    card: { kind: 'tool', id: 'routine', title: 'Routine', reason: 'Set the few things you repeat.' },
+  },
+  {
+    id: 'my-files',
+    title: 'Upload and preview documents in My Files',
+    aliases: ['my files', 'files', 'upload a document', 'upload a file', 'documents', 'file storage', 'storage limit', 'icp draft file'],
+    steps: [
+      'Open My Files in the Dashboard. Use "Upload files" or drag in PDF, Word, TXT or Markdown documents, up to 10MB each.',
+      'Your ICP Draft appears there automatically once ICP Builder creates it.',
+      'Click a file to preview it; its menu lets you Rename or Delete it.',
+      '"Storage used" shows how much of your plan\'s storage is left; an upload that would go over it is refused.',
+    ],
+    card: { kind: 'tool', id: 'files', title: 'My Files', reason: 'Keep your founder documents in one place.' },
+  },
+  {
+    id: 'referrals',
+    title: 'Invite founders with your referral link',
+    aliases: ['referral', 'referrals', 'referral link', 'refer a friend', 'invite friends', 'invite a founder', 'referral rewards', 'referral program'],
+    steps: [
+      'Open Referrals in the Dashboard. "Your referral link" is generated for you; copy it or use Share.',
+      'Every 3 new accounts created through your link unlock a reward: extra credits or a plan upgrade.',
+      'Rewards apply automatically, with nothing to claim. "Rewards earned" logs each one and "Attributed accounts" lists the people who signed up through your link.',
+    ],
+    card: { kind: 'tool', id: 'referrals', title: 'Referrals', reason: 'Share your link and track rewards.' },
+  },
+  {
+    id: 'messages',
+    title: 'Send and manage direct messages',
+    aliases: ['messages', 'inbox', 'direct message', 'dm', 'message requests', 'send a message', 'block a user', 'report a message'],
+    steps: [
+      'Messages holds your direct conversations, in Chats and Archived, with search.',
+      'A first message to someone new arrives as a request: they Accept to reply or Refuse to hide it. Until they accept you can send one introduction.',
+      'Your first message to a mentor is free; each later message to a mentor costs 3 credits.',
+      'In a conversation you can pin, mute, archive or hide it, block the user or report a message. Sent messages can be edited for 15 minutes, and you can attach files and voice notes.',
+    ],
+    card: { kind: 'tool', id: 'messages', title: 'Messages', reason: 'Open your conversations.' },
+  },
+  // ---- BizMap and Network -----------------------------------------------------
+  {
+    id: 'directories',
+    title: 'Find launch directories to submit your startup to',
+    aliases: ['directories', 'directory', 'directory visits', 'launch directories', 'submit my startup', 'list my startup', 'where to launch', 'launch platforms', 'product hunt alternatives', 'startup directories'],
+    steps: [
+      'Open Directories in BizMap: a curated list of 30+ launch platforms, communities, aggregators and review sites.',
+      'Search by platform, category or use case, filter the list, or use "Show recommendations" to see the ones that fit your GTM play.',
+      '"Visit" opens a platform. Visits are counted monthly: 3 on the free plan, 10 on Starter, 15 on Rising, unlimited on Pro.',
+      'Mark each platform Visited, Submitted, Live or Skipped; the progress is saved to your GTM workspace.',
+    ],
+    card: { kind: 'tool', id: 'directories', title: 'Directories', reason: 'Pick where to submit your launch.' },
+  },
+  {
+    id: 'find-cofounder',
+    title: 'Find a co-founder',
+    aliases: ['co founder', 'cofounder', 'find a cofounder', 'find a co founder', 'technical cofounder', 'business partner', 'co founder post', 'find a partner'],
+    steps: [
+      'Open Find a Co-Founder in Network. Browse founder posts, search by project, role, industry or location, or filter by role (Technical, Business, Marketing, Design, Finance).',
+      'Open "Full post" to read about the project and who they need, then Connect (a connection request) or message the founder directly.',
+      'To be found yourself, click "Post Here" and fill in Project Name, Project Description, Industry, Location / Remote, Current Stage and the roles you are looking for. Time commitment and equity range are optional.',
+      'Publishing a co-founder post is free on every plan. Edit or delete your post from its card.',
+    ],
+    card: { kind: 'tool', id: 'find_a_co_founder', title: 'Find a Co-Founder', reason: 'Browse posts or publish your own.' },
+  },
+  {
+    id: 'find-your-angel',
+    title: 'Browse angel investors in Find your Angel',
+    aliases: ['find your angel', 'angel investors', 'angel investor', 'angels', 'business angels', 'find angels'],
+    steps: [
+      'Find your Angel in Network lists angel investor profiles: the sectors and investment stages they declare, their firm, and contact links (email, LinkedIn, website).',
+      'Full access is part of the Pro plan: search by name or keyword, filters by investment stage and sector, sorting, and every profile. On other plans the page shows a locked preview with an upgrade prompt.',
+      'Open "Visit profile" to read an angel\'s focus, then reach out through the links on the profile.',
+    ],
+    card: { kind: 'tool', id: 'find_your_angel', title: 'Find your Angel', reason: 'Browse angel investors by sector and stage.' },
+  },
+  // ---- Insighta ---------------------------------------------------------------
+  {
+    id: 'vc-search',
+    title: 'Build a VC target list in VC Search',
+    aliases: ['vc search', 'vcs', 'vc firms', 'venture capital', 'venture capitalists', 'find vcs', 'vc list', 'vc database'],
+    steps: [
+      'Open VC Search in Insighta. Browsing the list is free on every plan.',
+      'Search by name, firm or thesis, and use "Show Filters" for Investment Stage, Industry, Geographic Focus and Ticket Size.',
+      'Each card shows stage, sector, ticket and geography. "View Profile" opens the full profile with contact details and how to apply.',
+      'Full profile views are counted monthly: none on the free plan, 5 on Starter, 10 on Rising, unlimited on Pro.',
+    ],
+    card: { kind: 'tool', id: 'vc_search', title: 'VC Search', reason: 'Filter VCs by stage, sector and ticket.' },
+  },
+  {
+    id: 'pitch-deck-analyzer',
+    title: 'Get your pitch deck scored in Pitch Deck Analyzer',
+    aliases: ['pitch deck', 'pitch deck analyzer', 'deck review', 'deck feedback', 'score my deck', 'review my deck', 'investor deck'],
+    steps: [
+      'Open Pitch Deck Analyzer in Insighta and upload the deck as a PDF, up to 20MB. Export it from Keynote, PowerPoint or Google Slides first.',
+      'Optionally review "Saved founder evidence": claims from your PMF, MVP, GTM and traction outcomes, used only to flag missing or conflicting claims. Edit or remove any before the analysis.',
+      'The analysis scores six dimensions (story, market, traction, model, team, readiness), reads the actual slides including charts and layout, and returns per-slide findings with a prioritised fix list.',
+      'Your first analysis is free; later analyses cost 10 credits each. Results are saved to your account.',
+    ],
+    card: { kind: 'tool', id: 'pitch_deck_analyzer', title: 'Pitch Deck Analyzer', reason: 'Score the deck and get per-slide fixes.' },
+  },
+  {
+    id: 'insighta-test',
+    title: 'Check your fundraising readiness with Insighta Test',
+    aliases: ['insighta test', 'fundraising readiness', 'investor readiness', 'readiness score', 'readiness assessment', 'ready to raise'],
+    steps: [
+      'Open Insighta Test in Insighta. Choose your startup stage and founder experience, then Continue.',
+      'Add business context (industry, business model, primary market, funding needed and a one-sentence pitch), then "Start assessment".',
+      'Answer the questions and click "Get My Readiness Score". It is free.',
+      'You get a score calibrated to your stage, your strongest signals, the highest-impact gaps with prioritised actions, and a routed next action such as "Find My Investors".',
+    ],
+    card: { kind: 'tool', id: 'insighta_test', title: 'Insighta Test', reason: 'See what to fix before you raise.' },
+  },
+  // ---- Community, Content and Bonus ------------------------------------------
+  {
+    id: 'rooms',
+    title: 'Ask for feedback and share progress in Rooms',
+    aliases: ['rooms', 'community rooms', 'community', 'forum', 'ask the community', 'post a question', 'community feedback', 'follow rooms'],
+    steps: [
+      'Rooms, in Community, are conversations between founders by stage and skill: ask for feedback, share wins and test ideas.',
+      '"Browse rooms" and follow the ones that fit your stage and the skill you need. Following shows new posts from rooms you follow, All rooms shows everything, and saved posts stay private to you.',
+      '"Start a post": choose what kind of post it is and the room, optionally link a project, then add a title and enough detail that someone outside your head can help. Posts are visible to signed-in members and on your public profile.',
+      'Better replies come from one specific question, the link, screenshot or numbers people need, and replying to every answer.',
+    ],
+    card: { kind: 'tool', id: 'rooms', title: 'Rooms', reason: 'Ask founders who are a step ahead.' },
+  },
+  {
+    id: 'newspaper-podcast',
+    title: 'Read the Newspaper and watch the Podcast',
+    aliases: ['newspaper', 'articles', 'stories', 'founder stories', 'podcast', 'founders unleashed', 'episodes', 'watch an episode'],
+    steps: [
+      'The Newspaper has articles and founder stories. Search by keyword, topic or hashtag, or pick a topic such as Startup Lessons, Startup Life or Growth Hacking.',
+      'The Podcast, Founders Unleashed, has conversations with founders. Filter episodes by topic or search, and tap an episode to watch it on the page; "Watch on YouTube" opens it there.',
+      'Articles and episodes are published by the Creatives Takeover team; founders read and watch them.',
+    ],
+    card: { kind: 'browse', id: 'newspaper', title: 'Read the Newspaper', reason: 'Founder stories and startup lessons.' },
+  },
+  {
+    id: 'accelerator-hunt',
+    title: 'Find accelerators to apply to in Accelerator Hunt',
+    aliases: ['accelerator hunt', 'accelerator', 'accelerators', 'incubator', 'incubators', 'accelerator programs', 'apply to an accelerator'],
+    steps: [
+      'Open Accelerator Hunt. Browsing accelerators is free on every plan.',
+      'Search, and filter by Stage, Sector, Geography, Format and Equity.',
+      'Open an accelerator\'s profile for its details and how to apply. Full profile views are counted monthly: none on the free plan, 5 on Starter, 10 on Rising, unlimited on Pro.',
+    ],
+    card: { kind: 'tool', id: 'accelerator_hunt', title: 'Accelerator Hunt', reason: 'Shortlist accelerators that fit your stage.' },
+  },
+  {
+    id: 'tech-stack',
+    title: 'Plan your tools and monthly budget in Tech Stack Builder',
+    aliases: ['tech stack', 'tech stack builder', 'technology stack', 'software budget', 'tools budget', 'which tools should i use', 'stack cost'],
+    steps: [
+      'Open Tech Stack Builder. Pick one product per category and set your monthly budget.',
+      'Generate the plan. The first build is free; later builds cost 4 credits, and you confirm before any credits are taken.',
+      'The report shows estimated monthly and annual fixed costs, variable-price tools to watch, lower-entry options worth comparing, a strategy plan with recommendations, and an integration guide for connecting the tools.',
+      '"Save this report" to reopen it later from Saved Reports without rebuilding.',
+    ],
+    card: { kind: 'tool', id: 'tech_stack', title: 'Tech Stack Builder', reason: 'Choose tools and see what they cost.' },
+  },
+  {
+    id: 'startup-pedia',
+    title: 'Look up startup terms in Startup Pedia',
+    aliases: ['startup pedia', 'startup glossary', 'startup dictionary', 'founder glossary', 'startup terms'],
+    steps: [
+      'Startup Pedia is the plain-language reference: the terms and short guides founders need (CAC, MVP, PMF and more).',
+      'Search terms and guides, or filter by topic and by who the entry is for.',
+      '"Startup Shortcuts" lists 30 terms every founder should know, a good place to start.',
+      'You can also ask Pulse what a term means; it answers from the Startup Pedia entry.',
+    ],
+    card: { kind: 'tool', id: 'startup_pedia', title: 'Startup Pedia', reason: 'Clear answers to startup terms.' },
+  },
 ];
 
-const STOP = new Set(['how', 'do', 'does', 'can', 'i', 'to', 'the', 'a', 'an', 'my', 'me', 'our', 'your', 'in', 'on', 'for', 'with', 'what', 'where', 'is', 'are', 'it', 'this', 'that', 'use', 'using', 'get', 'and', 'or', 'of', 'please', 'help', 'want', 'need']);
+/**
+ * Sidebar areas that intentionally have no guide of their own, with the reason.
+ * The coverage test fails when a sidebar tool has neither a guide card nor an
+ * entry here, so a new tool cannot ship without Pulse knowing how it works.
+ */
+export const PULSE_GUIDE_EXCLUSIONS: Readonly<Record<string, string>> = {
+  find_a_mentor: 'covered by the book-mentor guide (browse card: mentorship)',
+  marketplace: 'covered by the marketplace-contact guide (browse card: marketplace)',
+  podcast: 'covered by the newspaper-podcast guide',
+  my_bookings: 'mentor accounts; covered by the become-mentor-provider guide',
+  enquiries: 'provider accounts; covered by the become-mentor-provider guide',
+  matches: 'investor accounts; not a founder workspace tool',
+  analytics: 'account analytics page; navigation only',
+};
+
+const STOP = new Set(['how', 'do', 'does', 'can', 'i', 'to', 'the', 'a', 'an', 'my', 'me', 'our', 'your', 'in', 'on', 'for', 'with', 'what', 'where', 'is', 'are', 'it', 'this', 'that', 'use', 'using', 'get', 'and', 'or', 'of', 'please', 'help', 'want', 'need', 'page', 'here']);
 const normalize = (value: string) => value.toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
 const tokens = (value: string) => [...new Set(normalize(value).split(/\s+/).filter(token => token.length > 1 && !STOP.has(token)))];
 const includesPhrase = (haystack: string, phrase: string) => haystack === phrase || haystack.includes(` ${phrase} `) || haystack.startsWith(`${phrase} `) || haystack.endsWith(` ${phrase}`);
@@ -282,12 +503,39 @@ function scoreGuide(guide: PulseGuide, query: string): number {
  * questions that happen to name a tool are not answered with a tutorial.
  */
 export function findPulseGuide(message: string): PulseGuide | null {
+  if (!asksHowTo(message) && DRAFTING.test(message)) return null;
   const ranked = PULSE_GUIDES.map(guide => ({ guide, score: scoreGuide(guide, message) }))
     .sort((a, b) => b.score - a.score || a.guide.id.localeCompare(b.guide.id));
   const best = ranked[0];
   if (!best || best.score <= 0) return null;
   const threshold = asksHowTo(message) ? 40 : 100;
   return best.score >= threshold ? best.guide : null;
+}
+
+/** Work the founder wants done (a slide, an email, a summary), not a how-to. */
+const DRAFTING = /^\s*(?:please\s+)?(?:write|draft|rewrite|edit|improve|summari[sz]e|translate|create|generate|give me)\b/i;
+
+// The guide for an open tool whose card id is not the capability id.
+const PAGE_GUIDE_IDS: Readonly<Record<string, string>> = { find_a_mentor: 'book-mentor', marketplace: 'marketplace-contact', podcast: 'newspaper-podcast' };
+
+/** The guide for the tool open in the widget (a workspace capability id), or null. */
+export function pulseGuideForCapability(capabilityId: string): PulseGuide | null {
+  const explicit = PAGE_GUIDE_IDS[capabilityId];
+  if (explicit) return PULSE_GUIDES.find(guide => guide.id === explicit) ?? null;
+  // A tool with several guides (GTM Strategist, Demo Studio) prefers the one named after it.
+  const own = PULSE_GUIDES.find(guide => guide.id === capabilityId.replace(/_/g, '-') && guide.card?.id === capabilityId);
+  return own ?? PULSE_GUIDES.find(guide => guide.card?.id === capabilityId) ?? null;
+}
+
+/**
+ * A question about the open screen rather than a named task: "how does this
+ * work?", "what do I do here?", "help", "what's left before I can publish?".
+ */
+export function refersToOpenPage(message: string): boolean {
+  const text = message.trim();
+  if (!text) return false;
+  if (text.split(/\s+/).length <= 3 && !/\b(?:raise|pivot|price|pricing|hire)\b/i.test(text)) return true;
+  return /\b(?:this|here|page|screen)\b|what'?s left|left to do|before i can|where do i (?:start|begin)|what (?:do|should|can) i do\b/i.test(text);
 }
 
 /** The guide as evidence for the answer prompt: title and steps, nothing else. */

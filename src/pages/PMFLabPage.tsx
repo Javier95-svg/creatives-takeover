@@ -46,6 +46,8 @@ import { findJourneyHandoff, trackPrebuildLineageEvent } from '@/lib/journeyOutc
 import { isPMFPathwayEnvironmentEnabled, PMF_PATHWAY_FEATURE_FLAG } from '@/lib/pmfPathwayRollout';
 import { countPmfSignals, formatPmfDecision, getPmfDecision, PMF_SIGNAL_THRESHOLDS } from '@/lib/pmfConfidence';
 import { FIRST_READ_INTERVIEWS, getPmfNextStep, getPmfStepStatuses, type PmfStepId } from '@/lib/pmfNextStep';
+import { publishPulseToolState } from '@/lib/pulseToolState';
+import { pmfLabPulseState } from '@/lib/pulseToolStates';
 
 const structuredData = [
   {
@@ -356,6 +358,13 @@ export default function PMFLabPage() {
     });
     hubViewedRef.current = true;
   }, [customerDiscoverySignals, hasAccess, interviewCount, mode, nextStep.step, phase, survey, surveyAggregate.total, user]);
+
+  // Pulse's view of the lab: the open step and the evidence counts the stepper shows.
+  useEffect(() => {
+    publishPulseToolState(pmfLabPulseState({ openStep: shownStep, nextStepTitle: nextStep.title, interviewsLogged: interviewCount,
+      interviewsForFirstRead: FIRST_READ_INTERVIEWS, surveyCreated: Boolean(survey), surveyResponses, hasVerdict: hasResult, lastScore }));
+  }, [shownStep, nextStep.title, interviewCount, survey, surveyResponses, hasResult, lastScore]);
+  useEffect(() => () => publishPulseToolState(null), []);
 
   // Keep the per-case Sean Ellis evidence in sync with real survey responses, so the
   // 40% metric, the signal count and the score all reflect verified data.
