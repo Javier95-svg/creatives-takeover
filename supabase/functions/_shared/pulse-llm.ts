@@ -15,7 +15,7 @@
  */
 
 import {
-  chatFallbacks, isDeadKeyError, isOpen, paidProvidersPaused, ProviderError, recordLlmSpend, trip, type ProviderName,
+  chatFallbacks, chatModel, isDeadKeyError, isOpen, paidProvidersPaused, ProviderError, recordLlmSpend, trip, type ProviderName,
 } from './json-generation.ts';
 import { readPulseChunk, type PulseModelSpec } from './pulse-routing.ts';
 
@@ -64,6 +64,8 @@ function logAttempt(label: string, attempt: PulseAttempt) {
 
 /** Sends one request. A model that rejects reasoning_effort is retried once without it. */
 async function post(candidate: PulseCandidate, body: Record<string, unknown>, timeoutMs: number): Promise<Response> {
+  // Groq's model is picked from the key's live list (json-generation.ts chatModel).
+  candidate.model = await chatModel(candidate);
   const send = async (withReasoning: boolean) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);

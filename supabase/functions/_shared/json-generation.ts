@@ -100,6 +100,7 @@ export function trip(provider: ProviderName, label: string) {
 export function resetProviderBreakers() {
   skipUntil.clear();
   budgetCache = null;
+  groqModel = null;
 }
 
 export class ProviderError extends Error {
@@ -275,6 +276,45 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
 
 export interface ChatProvider { name: Exclude<ProviderName, "gemini">; url: string; key: string; model: string }
 
+// Groq retires model ids often: llama-3.3-70b-versatile was hard-coded here and
+// was gone by 2026-12-20 (404 model_not_found), so the last free fallback of
+// every tool and of Pulse had silently stopped working. The model is now picked
+// from the key's live list, once per instance, only when Groq is actually tried
+// (the same approach as the ai-provider-health check).
+const GROQ_DEFAULT_MODEL = "llama-3.1-8b-instant";
+let groqModel: Promise<string> | null = null;
+
+/** The strongest general chat model in a Groq model list, or null. */
+export function pickGroqModel(ids: string[]): string | null {
+  const usable = ids.filter((id) => id && !/whisper|tts|guard|playai|orpheus|distil|compound|prompt|safeguard/i.test(id));
+  for (const preferred of [/llama-3\.3-70b/, /llama-4-maverick/, /llama-4-scout/, /gpt-oss-120b/, /70b/, /llama/, /gpt-oss/]) {
+    const hit = usable.find((id) => preferred.test(id));
+    if (hit) return hit;
+  }
+  return usable[0] ?? null;
+}
+
+/** The model to send for a provider; for Groq, one that the key can use today. */
+export function chatModel(provider: { name: string; key: string; model: string }): Promise<string> {
+  if (provider.name !== "groq") return Promise.resolve(provider.model);
+  groqModel ??= (async () => {
+    try {
+      const response = await fetch("https://api.groq.com/openai/v1/models", {
+        headers: { Authorization: `Bearer ${provider.key}` }, signal: AbortSignal.timeout(4000),
+      });
+      if (!response.ok) throw new Error(`Groq models ${response.status}`);
+      const ids = (((await response.json())?.data ?? []) as Array<{ id?: string; active?: boolean }>)
+        .filter((model) => model?.active !== false).map((model) => String(model?.id ?? ""));
+      return pickGroqModel(ids) ?? provider.model;
+    } catch (error) {
+      console.error("groq model list unavailable, using the default:", error instanceof Error ? error.message : error);
+      groqModel = null; // retried on the next call
+      return provider.model;
+    }
+  })();
+  return groqModel;
+}
+
 /**
  * The OpenAI-compatible providers that have a key and are not being skipped, in
  * fallback order: the two free ones first, OpenAI last.
@@ -283,12 +323,13 @@ export function chatFallbacks(openaiModel: string, options: { skipPaid?: boolean
   const key = (name: string) => Deno.env.get(name)?.trim() ?? "";
   const providers: ChatProvider[] = [];
   if (key("LOVABLE_API_KEY")) providers.push({ name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: key("LOVABLE_API_KEY"), model: "google/gemini-2.5-flash" });
-  if (key("GROQ_API_KEY")) providers.push({ name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: key("GROQ_API_KEY"), model: "llama-3.3-70b-versatile" });
+  if (key("GROQ_API_KEY")) providers.push({ name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: key("GROQ_API_KEY"), model: GROQ_DEFAULT_MODEL });
   if (key("OPENAI_API_KEY") && !options.skipPaid) providers.push({ name: "openai", url: "https://api.openai.com/v1/chat/completions", key: key("OPENAI_API_KEY"), model: openaiModel });
   return providers.filter((provider) => !isOpen(provider.name));
 }
 
 async function callChatCompletions(provider: ChatProvider, request: TextGenerationRequest, timeoutMs: number, json: boolean): Promise<JsonGenerationResult> {
+  provider.model = await chatModel(provider);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -354,6 +395,7 @@ export async function streamChatWithFallbacks(request: StreamChatRequest): Promi
   const paused = await paidProvidersPaused();
   let lastError: unknown = null;
   for (const provider of chatFallbacks(request.openaiModel, { skipPaid: paused })) {
+    provider.model = await chatModel(provider);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), request.connectTimeoutMs ?? 30_000);
     try {

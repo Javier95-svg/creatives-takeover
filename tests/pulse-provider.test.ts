@@ -17,6 +17,7 @@ async function withGateway(answer: (call: Call) => Response | Promise<Response>,
   (globalThis as any).Deno = { env: { get: (name: string) => (!keys || keys.includes(name) ? 'test-only-key' : undefined) } };
   resetProviderBreakers();
   globalThis.fetch = async (url, options) => {
+    if (String(url) === 'https://api.groq.com/openai/v1/models') return Response.json({ data: [{ id: 'llama-3.1-8b-instant' }, { id: 'llama-3.3-70b-versatile' }] });
     const body = JSON.parse(String(options?.body));
     const call = { url: String(url), model: body.model, stream: Boolean(body.stream), reasoning: body.reasoning_effort };
     calls.push(call);
@@ -38,7 +39,7 @@ test('Gemini models come first, in order, then Lovable and Groq; OpenAI is never
   await withGateway(() => new Response('unused'), async () => {
     const candidates = await pulseCandidates([PULSE_STRATEGY_SPEC, PULSE_QUICK_SPEC]);
     assert.deepEqual(candidates.map(candidate => `${candidate.provider}:${candidate.model}`), [
-      `gemini:${PULSE_STRATEGY_SPEC.model}`, `gemini:${PULSE_QUICK_SPEC.model}`, 'lovable:google/gemini-2.5-flash', 'groq:llama-3.3-70b-versatile',
+      `gemini:${PULSE_STRATEGY_SPEC.model}`, `gemini:${PULSE_QUICK_SPEC.model}`, 'lovable:google/gemini-2.5-flash', 'groq:llama-3.1-8b-instant', // Groq's live model is picked when it is tried
     ]);
     assert.equal(candidates[0].url, GEMINI_OPENAI_URL);
   });

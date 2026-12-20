@@ -12,6 +12,7 @@ async function withProviders(keys: Record<string, string>, reply: Reply, body: (
   const bodies: any[] = [];
   globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input instanceof Request ? input.url : input);
+    if (url === 'https://api.groq.com/openai/v1/models') return Response.json({ data: [{ id: 'whisper-large-v3' }, { id: 'llama-3.1-8b-instant' }, { id: 'llama-3.3-70b-versatile' }] });
     const name = url.includes('generativelanguage') ? 'gemini'
       : url.includes('api.openai.com') ? 'openai'
       : url.includes('ai.gateway.lovable.dev') ? 'lovable'
@@ -170,4 +171,11 @@ test('no edge function calls OpenAI chat completions directly any more', () => {
     })
     .map((entry) => entry.name);
   assert.deepEqual(offenders, []);
+});
+
+test('Groq\'s model comes from the key\'s live list, never a retired hard-coded id', async () => {
+  const { pickGroqModel } = await import('../supabase/functions/_shared/json-generation.ts');
+  assert.equal(pickGroqModel(['whisper-large-v3', 'llama-3.1-8b-instant', 'meta-llama/llama-4-scout-17b-16e-instruct']), 'meta-llama/llama-4-scout-17b-16e-instruct');
+  assert.equal(pickGroqModel(['llama-guard-4-12b', 'openai/gpt-oss-120b', 'qwen/qwen3-32b']), 'openai/gpt-oss-120b');
+  assert.equal(pickGroqModel(['whisper-large-v3', 'playai-tts']), null);
 });
