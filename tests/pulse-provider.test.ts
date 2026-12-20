@@ -149,7 +149,9 @@ test('Pulse Home answers through the fallback when Gemini refuses, and records t
     assert.ok(saved, text);
     assert.equal(saved.metadata.provider, 'lovable');
     assert.equal(saved.metadata.model, 'lovable/google/gemini-2.5-flash');
-    assert.equal(saved.metadata.performance.plannerMode, 'model');
+    // "Where do I find my tasks?" is answered by the Tasks guide, so no planner
+    // call is made (Phase D); the answer still goes through the fallback.
+    assert.equal(saved.metadata.performance.plannerMode, 'guide');
     assert.ok(saved.metadata.performance.failedAttempts.some((attempt: { status: number }) => attempt.status === 404));
     assert.match(text, /"type":"complete"/);
   });

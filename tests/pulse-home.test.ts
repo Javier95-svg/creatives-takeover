@@ -39,7 +39,7 @@ test('fundraising cards require active, explicit expertise evidence, not popular
   assert.deepEqual(homeMentorActions([mentor('a', ['Strategy'])], { track: 'fundraising' }), []);
 });
 
-const input = { sessionId: '11111111-1111-4111-8111-111111111111', turnId: '22222222-2222-4222-8222-222222222222', message: 'How do I define my customer persona?', businessContext: {} };
+const input = { sessionId: '11111111-1111-4111-8111-111111111111', turnId: '22222222-2222-4222-8222-222222222222', message: 'I need to get clearer on my customer persona', businessContext: {} };
 const invoke = (db: Database, owner: string | null = 'owner', turn = input) => handlePulseHome(db as never, owner, turn);
 test('server enforces authentication, ownership and home purpose before reading history or calling AI', async () => {
   const db = new Database();
@@ -69,7 +69,7 @@ test('stream saves text/cards, supports idempotent retry, clarification and hone
     await (await invoke(db)).text();
     assert.equal(calls, 2, 'completed retries replay the stored answer without a new AI call');
     assert.equal(db.tables.chatbot_messages.length, 2);
-    assert.equal((await invoke(db, 'owner', { ...input, message: 'Changed text' })).status, 409);
+    assert.match(await (await invoke(db, 'owner', { ...input, message: 'Changed text' })).text(), /"type":"error","status":409/);
 
     plan = { toolKeys: ['icp_builder'], clarify: 'What are you trying to achieve?' };
     const ambiguous = new Database();

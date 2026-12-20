@@ -148,7 +148,11 @@ test('Home rejects project switches, unscoped legacy history and account changes
   const input = { sessionId: conversation.session_id, turnId: b, message: 'Continue', projectId: b };
   assert.equal((await handlePulseHome(db as never, 'owner', input)).status, 409);
   db.tables.profiles[0].user_type = 'builder';
-  assert.equal((await handlePulseHome(db as never, 'owner', { ...input, projectId: a })).status, 409);
+  // Detected after the stream opens (stream-first), so it arrives as an error
+  // event that keeps the 409; the old answer is never replayed.
+  const changed = await (await handlePulseHome(db as never, 'owner', { ...input, projectId: a })).text();
+  assert.match(changed, /"type":"error","status":409/);
+  assert.doesNotMatch(changed, /OLD PROJECT SECRET/);
   conversation.business_context = {};
   assert.equal((await handlePulseHome(db as never, 'owner', { ...input, projectId: a })).status, 409);
   assert.ok(!db.reads.includes('chatbot_messages'));

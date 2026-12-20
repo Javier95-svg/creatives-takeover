@@ -89,6 +89,7 @@ export const PulseMessageBubble = ({ message, isStreaming }: PulseMessageBubbleP
             <div className="w-1.5 h-1.5 bg-muted-foreground/60 rounded-full animate-bounce" style={{ animationDelay: '0ms', animationDuration: '1.4s' }} />
             <div className="w-1.5 h-1.5 bg-muted-foreground/60 rounded-full animate-bounce" style={{ animationDelay: '200ms', animationDuration: '1.4s' }} />
             <div className="w-1.5 h-1.5 bg-muted-foreground/60 rounded-full animate-bounce" style={{ animationDelay: '400ms', animationDuration: '1.4s' }} />
+            {message.status && <span className="ml-1.5 text-xs text-muted-foreground" aria-live="polite">{message.status}</span>}
           </div>
         )}
         {!isUser && <>

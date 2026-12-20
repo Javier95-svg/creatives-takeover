@@ -28,6 +28,8 @@ export interface PulseHomeMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
+  /** What Pulse is doing before the first words arrive ("Reading your project…"). */
+  status?: string;
   actions?: PulseHomeAction[];
   sources?: PulseSourceReference[];
   retrievedSources?: PulseRetrievalReference[];

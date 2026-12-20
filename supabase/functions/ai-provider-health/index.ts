@@ -381,6 +381,46 @@ async function monthSpend(admin: ReturnType<typeof createClient>): Promise<Month
   };
 }
 
+interface PulseFailures { count: number; byStage: Record<string, number>; since: string }
+
+/**
+ * Pulse turns that failed in the last 24 hours: pulse-home.ts marks the
+ * founder's saved message with metadata.failure when no answer was produced.
+ * Provider checks can pass while Pulse still fails (a bad prompt, a save
+ * error), so this counts what users actually hit.
+ */
+async function pulseFailures(admin: ReturnType<typeof createClient>): Promise<PulseFailures | null> {
+  const since = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const { data, error } = await admin.from("chatbot_messages")
+    .select("metadata, chatbot_conversations!inner(purpose)")
+    .eq("role", "user")
+    .eq("chatbot_conversations.purpose", "pulse_home")
+    .gte("metadata->failure->>at", since)
+    .limit(500);
+  if (error) {
+    console.error("ai-provider-health could not count Pulse failures:", error.message);
+    return null;
+  }
+  const byStage: Record<string, number> = {};
+  for (const row of (data ?? []) as Array<{ metadata: { failure?: { stage?: string } } | null }>) {
+    const stage = row.metadata?.failure?.stage ?? "unknown";
+    byStage[stage] = (byStage[stage] ?? 0) + 1;
+  }
+  return { count: (data ?? []).length, byStage, since };
+}
+
+function pulseFailureEmail(failures: PulseFailures) {
+  const rows = Object.entries(failures.byStage).sort((a, b) => b[1] - a[1]).map(([stage, count]) => `
+    <tr><td style="padding:6px 10px;border-bottom:1px solid #eee">${escapeHtml(stage)}</td><td style="padding:6px 10px;border-bottom:1px solid #eee">${count}</td></tr>`).join("");
+  return `
+    <div style="font-family:Arial,sans-serif;max-width:720px">
+      <h2 style="margin:0 0 8px">Pulse could not answer ${failures.count} ${failures.count === 1 ? "message" : "messages"} in the last 24 hours</h2>
+      <p style="margin:0 0 16px;color:#444">Each is a founder's saved message with no answer. By the step that failed:</p>
+      <table style="border-collapse:collapse;width:100%;font-size:14px">${rows}</table>
+      <p style="margin-top:16px;color:#666;font-size:12px">Sent by the daily ai-provider-health check when the count is above 0. Queries: docs/pulse-health.md. Logs: pulse_home_operation in chatbot-streaming.</p>
+    </div>`;
+}
+
 function spendTable(spend: MonthSpend | null) {
   if (!spend) return "";
   const total = spend.byProvider.reduce((sum, entry) => sum + entry.usd, 0);
@@ -511,6 +551,20 @@ serve(async (req) => {
       if (sent.error) console.error("ai-provider-health email failed:", sent.error);
     }
 
+    // Pulse failures: the full daily run only, one email when any turn failed.
+    const pulse = only ? null : await pulseFailures(admin);
+    let pulseEmailed = false;
+    if (pulse && pulse.count > 0 && resendKey) {
+      const sent = await new Resend(resendKey).emails.send({
+        from: `${fromName} <${fromEmail}>`,
+        to: adminRecipients(Deno.env.get("ADMIN_NOTIFICATION_EMAILS"), "ai-provider-health"),
+        subject: `Pulse: ${pulse.count} failed ${pulse.count === 1 ? "turn" : "turns"} in the last 24 hours`,
+        html: pulseFailureEmail(pulse),
+      });
+      pulseEmailed = !sent.error;
+      if (sent.error) console.error("ai-provider-health Pulse email failed:", sent.error);
+    }
+
     // One email per month and level when AI text spend reaches 80% and 100%
     // of AI_MONTHLY_BUDGET_USD (provider_spend_alerts dedupes).
     if (spend && resendKey) {
@@ -540,6 +594,7 @@ serve(async (req) => {
       emailed,
       spend: spend ? { month: spend.month, aiUsd: Number(spend.aiUsd.toFixed(2)), aiBudgetUsd: spend.aiBudgetUsd, byProvider: spend.byProvider.map((entry) => ({ ...entry, usd: Number(entry.usd.toFixed(2)) })) } : null,
       budgetAlert,
+      pulseFailures: pulse ? { count: pulse.count, byStage: pulse.byStage, since: pulse.since, emailed: pulseEmailed } : null,
     }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
   } catch (error) {
     console.error("ai-provider-health error:", error);

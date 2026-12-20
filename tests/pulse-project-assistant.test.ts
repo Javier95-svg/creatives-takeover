@@ -148,3 +148,56 @@ for (const scope of ['project', 'account'] as const) {
     assert.match(second.prompt, /the project's decision history/);
   });
 }
+
+// ---- Phase D: speed ----------------------------------------------------------
+async function capture(db: PulseDatabase, message: string) {
+  const original = globalThis.fetch;
+  (globalThis as any).Deno = { env: { get: () => 'test-only-key' } };
+  const planner: string[] = [], answer: string[] = [];
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(String(options?.body));
+    const all = JSON.stringify(body.messages);
+    if (body.stream) { answer.push(all); return new Response('data: {"choices":[{"delta":{"content":"Answer."}}]}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'); }
+    if (all.includes('Classify the user')) planner.push(all);
+    return Response.json({ choices: [{ message: { content: '{"depth":"quick"}' }, finish_reason: 'stop' }] });
+  };
+  try {
+    const text = await (await handlePulseHome(db as never, 'owner', { sessionId: '11111111-1111-4111-8111-111111111111', turnId: nextTurn(), message, projectId: project })).text();
+    return { text, planner, answer };
+  } finally { globalThis.fetch = original; delete (globalThis as any).Deno; }
+}
+
+test('the first event says what Pulse is doing, before any context loads', async () => {
+  const { text } = await capture(withProject(), 'Who should I talk to this week?');
+  assert.match(text.split('\n\n')[0], /^data: \{"type":"status","text":"Reading your project…"\}$/);
+  assert.match(text, /"type":"status","text":"Thinking…"/);
+});
+
+test('the planner classifies from a slim summary; the answer still gets the full records', async () => {
+  const db = withProject();
+  db.tables.icp_analysis_results = [{ id: 'icp-1', user_id: 'owner', project_id: project, target_audience: 'Clinic owners', superseded_at: null,
+    analysis_data: { draftDocument: { pain: { quote: 'Front desks lose SECRET-PAIN-DETAIL bookings' } } } }];
+  db.tables.daily_tasks = [{ id: 'task-1', user_id: 'owner', task_text: 'Call TASK-DETAIL clinic', task_date: '2026-12-19', completed: false }];
+  const { planner, answer } = await capture(db, 'Should I keep validating or start building now?');
+  assert.equal(planner.length, 1);
+  assert.match(planner[0], /Clinic owners/, 'the ICP audience still informs sector inference');
+  assert.doesNotMatch(planner[0], /SECRET-PAIN-DETAIL|TASK-DETAIL/);
+  assert.match(answer[0], /SECRET-PAIN-DETAIL/);
+});
+
+test('a plain how-to question a guide answers skips the planner; a lookup does not', async () => {
+  const howTo = await capture(withProject(), 'How do I use the Pitch Deck Analyzer?');
+  assert.equal(howTo.planner.length, 0);
+  assert.match(howTo.answer[0], /Verified platform how-to guide/);
+  const lookup = await capture(withProject(), 'How do I find a mentor for fundraising?');
+  assert.equal(lookup.planner.length, 1, 'mentor lookups still need the planner to build the search');
+});
+
+test('clients cannot write Pulse Home rows; the alert counts failed turns daily', () => {
+  const migration = readFileSync(new URL('../supabase/migrations/20261219120000_pulse_home_server_written_rows.sql', import.meta.url), 'utf8');
+  assert.match(migration, /AS RESTRICTIVE\s+FOR INSERT\s+TO anon, authenticated/);
+  assert.match(migration, /c\.purpose = 'pulse_home'/);
+  const health = readFileSync(new URL('../supabase/functions/ai-provider-health/index.ts', import.meta.url), 'utf8');
+  assert.match(health, /gte\("metadata->failure->>at", since\)/);
+  assert.match(health, /const pulse = only \? null : await pulseFailures\(admin\)/, 'hourly auth-email runs skip it');
+});

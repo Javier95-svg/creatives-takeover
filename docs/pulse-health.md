@@ -80,3 +80,15 @@ node --experimental-strip-types scripts/pulse-eval.ts [scenario-id ...]
 
 The report in `reports/pulse-eval-<date>.md` has rubric pass rates per group
 (founder, cold, page, guide, next, ...), invented facts, and first-token p50/p95.
+
+## Since Phase D (2026-12-19)
+
+- **Daily alert.** The full daily `ai-provider-health` run counts Pulse user rows with `metadata.failure.at` in the last 24 hours and emails the admins when the count is above 0, broken down by stage. The hourly auth-email run skips it. The JSON response carries `pulseFailures`.
+- **Stream first.** The response opens after the cheap checks and sends `{"type":"status"}` events ("Reading your project…", then "Thinking…"). Failures detected after that arrive as `{"type":"error","status":409|503,...}` rather than an HTTP status. `contextMs` therefore no longer shows up as a blank wait for the user, though it still measures the same work.
+- **Planner modes.** `performance.plannerMode` can now also be `guide`: a plain how-to question answered by a verified guide, with no planner call. The planner itself gets a slim summary (account, project title, ICP audience and description, outcome states, open page) and the last 4 messages.
+- **Server-written rows only.** Migration `20261219120000_pulse_home_server_written_rows.sql` refuses client inserts into `pulse_home` conversations. Check it is applied:
+
+```sql
+select policyname from pg_policies
+where schemaname = 'public' and tablename = 'chatbot_messages' and policyname = 'pulse_home_server_writes_only';
+```

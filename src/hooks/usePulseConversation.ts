@@ -84,6 +84,7 @@ export function usePulseConversation(userId: string | undefined, scope: PulseSco
       await streamPulseHome({ sessionId: session.current, turnId: turn.turnId, message: turn.text, projectId: scope.projectId, surface: 'pulse_widget', pagePath, signal: abort.signal,
         toolState: readPulseToolState(),
         onText: chunk => update(message => ({ ...message, content: message.content + chunk })),
+        onStatus: status => update(message => ({ ...message, status })),
         onTaskSuggestions: taskSuggestions => update(message => ({ ...message, taskSuggestions })),
         onActions: actions => { update(message => ({ ...message, actions })); trackInvestorCards(actions, 'widget'); },
         onSources: sources => { update(message => ({ ...message, sources })); if (alive()) setState(previous => ({ ...previous, notice: pulseSourceNotice(sources) })); },

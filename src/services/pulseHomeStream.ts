@@ -5,6 +5,8 @@ import { parseCommitmentCheck, parseMemorySuggestions, type CommitmentCheck, typ
 import { parseTaskSuggestions, type TaskSuggestion } from '@/lib/pulseActions';
 import type { PulseToolState } from '@/lib/pulseToolState';
 
+const CONTEXT_CHANGED = 'Your Pulse context changed. Refresh the page to continue in the correct conversation.';
+
 /** The browser's IANA timezone, so "today" on the server matches the Dashboard's. */
 function browserTimezone() {
   try { return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined; } catch { return undefined; }
@@ -26,6 +28,8 @@ export async function streamPulseHome(input: {
   toolState?: PulseToolState | null;
   /** The key of the Dashboard action on screen (Pulse Home); the server re-reads the action itself. */
   dashboardActionKey?: string | null;
+  /** What Pulse is doing before its first words ("Reading your project…", "Thinking…"). */
+  onStatus?: (text: string) => void;
 }) {
   const session = await getSessionSafely();
   if (!session) throw new Error('Please sign in again to continue.');
@@ -35,7 +39,7 @@ export async function streamPulseHome(input: {
     body: JSON.stringify({ surface: input.surface ?? 'pulse_home', chatMode: 'pulse', sessionId: input.sessionId, turnId: input.turnId, message: input.message, projectId: input.projectId, pagePath: input.pagePath, toolState: input.toolState ?? undefined,
       timezone: browserTimezone(), dashboardActionKey: input.dashboardActionKey ?? undefined }),
   });
-  if (!response.ok || !response.body) throw new Error(response.status === 401 ? 'Please sign in again to continue.' : response.status === 409 ? 'Your Pulse context changed. Refresh the page to continue in the correct conversation.' : 'Pulse could not load this conversation and its context. Your message is ready to retry.');
+  if (!response.ok || !response.body) throw new Error(response.status === 401 ? 'Please sign in again to continue.' : response.status === 409 ? CONTEXT_CHANGED : 'Pulse could not load this conversation and its context. Your message is ready to retry.');
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
   let buffer = '';
@@ -51,7 +55,9 @@ export async function streamPulseHome(input: {
         const raw = line.slice(6).trim();
         if (raw === '[DONE]') continue;
         const event = JSON.parse(raw);
-        if (event.type === 'error') throw new Error(event.error || 'Pulse was interrupted. Please retry.');
+        // Failures after the stream opened carry the HTTP status they used to have.
+        if (event.type === 'error') throw new Error(event.status === 409 ? CONTEXT_CHANGED : event.status === 401 ? 'Please sign in again to continue.' : event.error || 'Pulse was interrupted. Please retry.');
+        if (event.type === 'status' && typeof event.text === 'string') input.onStatus?.(event.text.slice(0, 80));
         if (event.type === 'delta' && typeof event.content === 'string') input.onText(event.content);
         if (event.type === 'recommendations') input.onActions(validateHomeActions(event.actions));
         if (event.type === 'sources') input.onSources?.(validatePulseSources(event.sources));
