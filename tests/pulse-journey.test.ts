@@ -7,6 +7,7 @@ import { importedProject, resolvePulseContext } from '../supabase/functions/_sha
 import { formatProjectContext } from '../supabase/functions/_shared/project-context.ts';
 import { connectionRequestRule, importRoutesRule } from '../supabase/functions/_shared/pulse-journey.ts';
 import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
+import { readPulseUsage } from '../supabase/functions/_shared/pulse-llm.ts';
 import { pulseScope } from '../src/lib/pulseScope.ts';
 import { PulseDatabase } from './helpers/pulseDatabase.ts';
 
@@ -236,6 +237,26 @@ test('"Can I connect my CRM?" without a GTM plan: no CSV card, GTM Strategist na
   const { prompt, saved } = await turn(founderDb(), 'Can I connect my CRM?', 'There is no CRM connection.');
   assert.match(prompt, /name GTM Strategist as the step before it/);
   assert.ok(!(saved.metadata.homeActions ?? []).some((action: { id: string }) => action.id === 'gtm_pipeline_csv'));
+});
+
+test('every turn records where its time went and how big the prompt was', async () => {
+  const { saved } = await turn(founderDb(), 'What should I focus on this week?', 'Start with your interview notes.');
+  const performance = saved.metadata.performance;
+  for (const step of ['lookup', 'context', 'activity', 'activityWait', 'planner', 'plannerWait', 'turnRowsWait', 'saveMessage', 'historyWait', 'retrieval', 'answerWait', 'stream']) {
+    assert.equal(typeof performance.steps[step], 'number', step);
+  }
+  assert.ok(performance.prompt.chars > performance.prompt.context && performance.prompt.context > 1000);
+  assert.ok(performance.prompt.history > 0 && performance.prompt.blocks > 5);
+  assert.equal(performance.plannerMode, 'model');
+  assert.equal(performance.usage, null, 'the test stream reports no usage');
+});
+
+test('token usage is read from the shapes providers send, thinking included', () => {
+  assert.deepEqual(readPulseUsage({ prompt_tokens: 5200, completion_tokens: 1400, total_tokens: 6600, completion_tokens_details: { reasoning_tokens: 1150 }, prompt_tokens_details: { cached_tokens: 4096 } }),
+    { prompt: 5200, completion: 1400, thinking: 1150, cached: 4096, total: 6600 });
+  assert.deepEqual(readPulseUsage({ prompt_tokens: 10, completion_tokens: 3 }), { prompt: 10, completion: 3, thinking: null, cached: null, total: null });
+  assert.equal(readPulseUsage(undefined), null);
+  assert.equal(readPulseUsage('nope'), null);
 });
 
 test('a GTM import route is refused while the project has no saved GTM plan', async () => {

@@ -138,6 +138,24 @@ export interface PulseStreamResult {
   answer: string; provider: ProviderName; model: string; candidate: PulseCandidate;
   /** The provider stopped at max_tokens: the answer is real but incomplete. */
   cutShort: boolean; cancelled: boolean; attempts: PulseAttempt[]; firstTokenAt: number | null;
+  /** Token counts the provider reported, when it did (Gemini does for streams). */
+  usage: PulseUsage | null;
+}
+
+/** What a turn cost in tokens; thinking is the part spent before the first visible word. */
+export interface PulseUsage { prompt: number | null; completion: number | null; thinking: number | null; cached: number | null; total: number | null }
+
+const count = (value: unknown) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+/** OpenAI-style usage, read leniently: providers name the details differently. */
+export function readPulseUsage(usage: unknown): PulseUsage | null {
+  if (!usage || typeof usage !== 'object') return null;
+  const raw = usage as Record<string, any>;
+  return {
+    prompt: count(raw.prompt_tokens), completion: count(raw.completion_tokens),
+    thinking: count(raw.completion_tokens_details?.reasoning_tokens) ?? count(raw.reasoning_tokens) ?? count(raw.thoughts_token_count),
+    cached: count(raw.prompt_tokens_details?.cached_tokens) ?? count(raw.cached_tokens),
+    total: count(raw.total_tokens),
+  };
 }
 
 /**
@@ -163,7 +181,7 @@ export async function pulseStream(label: string, models: PulseModelSpec[], messa
       const reader = response.body.getReader();
       options.onReader?.(reader);
       let buffer = '', finished = false, cutShort = false, firstTokenAt: number | null = null;
-      let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
+      let usage: { prompt_tokens?: number; completion_tokens?: number; [key: string]: unknown } | undefined;
       try {
         while (!options.isCancelled()) {
           if (Date.now() > options.deadline) throw new Error('Pulse turn exceeded time budget');
@@ -190,11 +208,11 @@ export async function pulseStream(label: string, models: PulseModelSpec[], messa
       } finally {
         await reader.cancel().catch(() => {});
       }
-      if (options.isCancelled()) return { answer, provider: candidate.provider, model: candidate.model, candidate, cutShort: false, cancelled: true, attempts, firstTokenAt };
+      if (options.isCancelled()) return { answer, provider: candidate.provider, model: candidate.model, candidate, cutShort: false, cancelled: true, attempts, firstTokenAt, usage: readPulseUsage(usage) };
       if (!answer.trim()) throw new Error(`no text (finished ${finished})`);
       if (!finished) throw new Error('stream closed before the provider finished');
       recordLlmSpend(SPEND_FEATURE, { provider: candidate.provider, inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens });
-      return { answer, provider: candidate.provider, model: candidate.model, candidate, cutShort, cancelled: false, attempts, firstTokenAt };
+      return { answer, provider: candidate.provider, model: candidate.model, candidate, cutShort, cancelled: false, attempts, firstTokenAt, usage: readPulseUsage(usage) };
     } catch (error) {
       attempts.push(await failure(label, candidate, started, error));
       // Text already shown cannot be swapped for another provider's answer.
