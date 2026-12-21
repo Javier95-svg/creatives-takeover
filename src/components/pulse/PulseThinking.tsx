@@ -4,7 +4,7 @@ import { PULSE_PROGRESS_STEPS, pulseProgressStep, type PulseProgress } from '@/l
 
 /**
  * What Pulse shows before its first word (design D, Javier 2026-12-21): the
- * turning brand mark, the phase the server reports, its detail line (the saved
+ * brand mark breathing mildly (never spinning), the phase the server reports, its detail line (the saved
  * results used, or "Strategy question · deeper reasoning"), the time since the
  * question, and Read / Understand / Think. It leaves as the answer starts.
  */

@@ -112,14 +112,15 @@
 .pulse-guilloche .pg-ring--rule { stroke: hsl(var(--foreground) / .12); }
 @container (max-width: 640px) { .pulse-guilloche { opacity: .4; } }
 
-/* Thinking indicator (design D, 2026-12-21): the brand mark turns slowly while
-   Pulse works; the phase, detail and Read / Understand / Think come from the server. */
+/* Thinking indicator (design D, 2026-12-21): the brand mark, upright in its natural
+   pose, breathes mildly while Pulse works (never spins: Javier, 2026-12-21); the phase,
+   detail and Read / Understand / Think come from the server. */
 .pulse-thinking { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
 .pulse-thinking-logo { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px;
   background: hsl(var(--card) / .6); border: 1px solid hsl(var(--border)); box-shadow: 0 0 26px -10px hsl(var(--primary) / .7); }
 /* Fixed size: a global phone rule makes images full width. */
-.pulse-thinking-logo img { width: 36px; height: 36px; animation: pulse-thinking-turn 3.2s linear infinite; }
-@keyframes pulse-thinking-turn { to { transform: rotate(360deg); } }
+/* The site-wide breathing (brand-logo-breathe in index.css): a 5% swell over 5 s. */
+.pulse-thinking-logo img { width: 36px; height: 36px; transform-origin: center; animation: brand-logo-breathe 5s cubic-bezier(0.4, 0, 0.2, 1) infinite; }
 .pulse-thinking-text { display: grid; gap: 3px; min-width: 0; }
 .pulse-thinking-title { font-weight: 600; font-size: 13.5px; line-height: 1.4; color: hsl(var(--foreground)); }
 .pulse-thinking-detail { font-size: 12.5px; line-height: 1.45; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
