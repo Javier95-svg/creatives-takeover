@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildPulseJourney } from '../src/lib/pulseJourney.ts';
-import { PROJECT_IMPORT_ROUTES, UNSUPPORTED_IMPORTS, availableImportRoutes } from '../src/lib/projectImportRoutes.ts';
+import { PROJECT_IMPORT_ROUTES, UNSUPPORTED_IMPORTS, availableImportRoutes, unsupportedConnectionRequest } from '../src/lib/projectImportRoutes.ts';
 import { homeToolActions } from '../src/lib/pulseHomeRecommendations.ts';
 import { importedProject, resolvePulseContext } from '../supabase/functions/_shared/pulse-context.ts';
 import { formatProjectContext } from '../supabase/functions/_shared/project-context.ts';
-import { importRoutesRule } from '../supabase/functions/_shared/pulse-journey.ts';
+import { connectionRequestRule, importRoutesRule } from '../supabase/functions/_shared/pulse-journey.ts';
 import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
 import { pulseScope } from '../src/lib/pulseScope.ts';
 import { PulseDatabase } from './helpers/pulseDatabase.ts';
@@ -153,6 +153,37 @@ test('the import rule names what is not available, so Pulse can say so and offer
   assert.ok(UNSUPPORTED_IMPORTS.every(item => item.instead.length > 20));
 });
 
+test('a request to connect a missing tool is recognised without a model call; other mentions are not', () => {
+  const key = (message: string) => unsupportedConnectionRequest(message)?.key ?? null;
+  assert.equal(key('Can I connect my CRM?'), 'crm');
+  assert.equal(key('Can I connect HubSpot so you can see my pipeline?'), 'crm');
+  assert.equal(key('How do I import my leads from Pipedrive?'), 'crm');
+  assert.equal(key('Can Pulse read my Google Analytics?'), 'analytics');
+  assert.equal(key('Sync my Mixpanel data'), 'analytics');
+  assert.equal(key('Can you access my GitHub repo?'), 'github');
+  assert.equal(key('Import my Typeform answers'), 'survey');
+  assert.equal(key('Should I use HubSpot or Pipedrive as my first CRM?'), null, 'choosing a CRM is a normal question');
+  assert.equal(key('Connect Stripe to my app'), null, 'payments in an app are not an analytics import');
+  assert.equal(key('How do I find my first customers?'), null);
+  assert.equal(key('Import my interview notes'), null, 'a supported import, not a missing connection');
+});
+
+test('the connection rule names the route that works for this project, or the step before it', () => {
+  const crm = unsupportedConnectionRequest('Can I connect my CRM?')!;
+  const withPlan = connectionRequestRule(crm, { gtm: { state: 'available' } } as never);
+  assert.match(withPlan, /does not exist in Creatives Takeover\. Say so plainly in your first sentence/);
+  assert.match(withPlan, /works for this project now: GTM pipeline: import CSV/);
+  assert.match(withPlan, /Its card is shown under your answer/);
+  assert.match(withPlan, /Do not suggest other ways to bring that data in/);
+  const noPlan = connectionRequestRule(crm, {} as never);
+  assert.match(noPlan, /It needs a saved GTM plan first, so name GTM Strategist as the step before it/);
+  assert.doesNotMatch(noPlan, /card is shown/);
+  const github = connectionRequestRule(unsupportedConnectionRequest('Can you access my GitHub repo?')!, {} as never);
+  assert.match(github, /The supported alternative: MVP Builder can connect GitHub to push and import its own project code/);
+  // The general rule lists only what and instead, not the internal fields.
+  assert.doesNotMatch(importRoutesRule({}), /routeId/);
+});
+
 // ---- Pulse Home turns -----------------------------------------------------------
 async function turn(db: PulseDatabase, message: string, answer: string) {
   const original = globalThis.fetch;
@@ -189,6 +220,22 @@ test('a Founder\'s turn: the journey and import rules are in the prompt, and an 
   assert.match(prompt, /basis: the saved source it relies on, exactly one of \[[^\]]*"import"[^\]]*"journey"/);
   assert.equal(saved.metadata.nextAction.grounded, true);
   assert.deepEqual(saved.metadata.nextAction.tool, { id: 'pmf_notes', title: 'PMF Lab: paste interview notes', route: '/pmf-lab?step=interviews' });
+});
+
+test('"Can I connect my CRM?" with a saved GTM plan: the focused rule and the CSV import card', async () => {
+  const db = founderDb();
+  db.tables.gtm_plans = [{ id: 'gtm-1', user_id: 'owner', project_id: project, plan_title: 'ClinicSlot GTM', status: 'active', plan_content: {}, created_at: '2026-12-15T00:00:00Z', updated_at: '2026-12-15T00:00:00Z' }];
+  const { prompt, saved } = await turn(db, 'Can I connect my CRM?', 'There is no CRM connection. Export a CSV and import it into your GTM pipeline.');
+  assert.match(prompt, /This message asks to connect CRM connections/);
+  assert.match(prompt, /works for this project now: GTM pipeline: import CSV/);
+  assert.equal(saved.metadata.homeActions[0].id, 'gtm_pipeline_csv');
+  assert.equal(saved.metadata.homeActions[0].route, '/go-to-market?view=review&open=pipeline');
+});
+
+test('"Can I connect my CRM?" without a GTM plan: no CSV card, GTM Strategist named as the step before', async () => {
+  const { prompt, saved } = await turn(founderDb(), 'Can I connect my CRM?', 'There is no CRM connection.');
+  assert.match(prompt, /name GTM Strategist as the step before it/);
+  assert.ok(!(saved.metadata.homeActions ?? []).some((action: { id: string }) => action.id === 'gtm_pipeline_csv'));
 });
 
 test('a GTM import route is refused while the project has no saved GTM plan', async () => {

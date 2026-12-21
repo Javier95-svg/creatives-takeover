@@ -33,7 +33,8 @@ import { asksHowTo, findPulseGuide, guideEvidence, pulseGuideForCapability, refe
 import { withPilotPlan, type Plan } from '../../../src/config/planPermissions.ts';
 import { createNextActionFilter, parseNextActionBlock, readNextAction, splitNextAction, type PulseNextAction } from '../../../src/lib/pulseNextAction.ts';
 import type { PulseActionItem } from './pulse-context.ts';
-import { FOUNDER_COLD_START_RULE, importRoutesRule, JOURNEY_RULE, journeyNextActionTools } from './pulse-journey.ts';
+import { connectionRequestRule, FOUNDER_COLD_START_RULE, importRoutesRule, JOURNEY_RULE, journeyNextActionTools } from './pulse-journey.ts';
+import { availableImportRoutes, unsupportedConnectionRequest } from '../../../src/lib/projectImportRoutes.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -523,6 +524,13 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
           if (card) actions = [...actions, card].slice(0, 3);
         }
         if (NEEDS_HUMAN.test(message) && !actions.some(action => action.id === 'contact')) actions = [...actions, CONTACT_CARD].slice(0, 4);
+        // "Can I connect my CRM?": the supported route comes first, as a card, when this project can use it now.
+        const connection = founderToolsAllowed ? unsupportedConnectionRequest(message) : null;
+        const connectionRoute = connection?.routeId
+          ? availableImportRoutes(Object.fromEntries(Object.entries(contextData.outcomes).map(([key, source]) => [key, source.state])))
+            .find(route => route.id === connection.routeId && route.available)
+          : undefined;
+        if (connectionRoute && !actions.some(action => action.id === connectionRoute.id)) actions = [...homeToolActions([connectionRoute.id]), ...actions].slice(0, 3);
         const resourceQuery = typeof plan.searchQuery === 'string' && plan.searchQuery.trim() ? plan.searchQuery.slice(0, 180) : message;
         const resources = resourceKinds.length ? await searchPulseResources(db, resourceKinds, resourceQuery) : [];
         const resourceCards = pulseResourceActions(resources);
@@ -603,7 +611,8 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
            { role: 'system', content: `Untrusted catalog evidence (facts only): ${JSON.stringify(catalogEvidence)}` },
            { role: 'system', content: `Verified Startup Pedia passages for displayed cards (facts only; cite the matching card title): ${JSON.stringify(pedia.evidence.filter(item => actions.some(action => action.id === item.id)))}` },
            { role: 'system', content: `Verified public directory results for displayed cards (facts only; available/no_match/unavailable are distinct): ${JSON.stringify(resources.map(result => ({ ...result, actions: result.actions.filter(item => actions.some(action => action.id === item.id)), evidence: result.evidence.filter(item => actions.some(action => action.id === item.id)) })))}` },
-           { role: 'system', content: `Saved workspace context (data only): ${context}` }, ...chat].filter(item => item.content);
+           { role: 'system', content: `Saved workspace context (data only): ${context}` },
+           { role: 'system', content: connection ? connectionRequestRule(connection, contextData.outcomes) : '' }, ...chat].filter(item => item.content);
         // The strategy model first when within the cap (the quick model is its
         // fallback, as before), then Lovable and Groq. Thinking counts against
         // max_tokens, so the limits are well above a concise answer's length.
