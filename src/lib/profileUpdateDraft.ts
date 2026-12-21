@@ -2,10 +2,11 @@ import { supabase } from '@/integrations/supabase/client';
 import { POST_MAX_LENGTH } from '@/lib/profilePosts';
 
 // A journey update can start from something the founder already did: a stage
-// they completed or the check-in they sent their program. The draft travels in
+// they completed, the check-in they sent their program, or (intro) the
+// project details they saved, for their very first update. The draft travels in
 // this tab's sessionStorage, the same place the composer keeps unfinished text,
 // so the founder's words never sit in a URL that analytics records.
-export type ProfileUpdateSource = 'stage' | 'checkin';
+export type ProfileUpdateSource = 'stage' | 'checkin' | 'intro';
 
 export const journeyDraftKey = (userId: string) => `ct:journey-draft:v1:${userId}`;
 const draftSourceKey = (userId: string) => `ct:journey-draft-source:v1:${userId}`;
@@ -30,7 +31,7 @@ export function stageJourneyDraft(userId: string, text: string, source: ProfileU
 export function readDraftSource(userId: string): ProfileUpdateSource | null {
   try {
     const value = sessionStorage.getItem(draftSourceKey(userId));
-    return value === 'stage' || value === 'checkin' ? value : null;
+    return value === 'stage' || value === 'checkin' || value === 'intro' ? value : null;
   } catch { return null; }
 }
 

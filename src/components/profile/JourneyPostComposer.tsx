@@ -34,6 +34,7 @@ type RoomKind = (typeof ROOM_OPTIONS)[number]['key'];
 const SOURCE_HINT: Record<ProfileUpdateSource, string> = {
   stage: 'Started from the stage you completed. Edit it before you post.',
   checkin: 'Started from your program check-in. Edit it before you post; the program still has the full version.',
+  intro: 'Started from your saved project details. Fill in the gaps and edit it before you post.',
 };
 
 interface Props {

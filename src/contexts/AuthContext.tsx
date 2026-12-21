@@ -138,7 +138,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // ── Step 1: Check if profile exists (SINGLE call) ──
       const { data: existingProfileData, error: existingProfileError } = await supabase
         .from('profiles')
-        .select('id, created_at, onboarding_completed, quiz_completed, creative_niche, business_stage, subscription_tier, user_preferences')
+        .select('id, created_at, onboarding_completed, quiz_completed, creative_niche, business_stage, subscription_tier, user_preferences, user_type')
         .eq('id', userId)
         .maybeSingle();
       let existingProfile = existingProfileData;
@@ -226,7 +226,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         ? { data: null, error: null }
         : await supabase
           .from('profiles')
-          .select('id, created_at, onboarding_completed, quiz_completed, creative_niche, business_stage, subscription_tier, user_preferences')
+          .select('id, created_at, onboarding_completed, quiz_completed, creative_niche, business_stage, subscription_tier, user_preferences, user_type')
           .eq('id', userId)
           .maybeSingle();
 
@@ -275,6 +275,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           onboarding_completed: existingProfile?.onboarding_completed ?? null,
           quiz_completed: existingProfile?.quiz_completed ?? null,
           is_admin: isAdmin,
+          // Founder (existing project) or Builder (from an idea), so every event can be split by journey.
+          user_type: existingProfile?.user_type ?? null,
         });
       }
 

@@ -21,6 +21,7 @@ import { PulseCommitmentCheck } from './PulseCommitmentCheck';
 import { PulseInsights } from './PulseInsights';
 import { BuilderPath } from './BuilderPath';
 import { ProjectSetupCard } from './ProjectSetupCard';
+import { FounderIdStartCard } from './FounderIdStartCard';
 import { PulseMemoryChips } from './PulseMemoryChips';
 import { PulseTaskChips } from './PulseTaskChips';
 import { PulseNextActionCard } from './PulseNextActionCard';
@@ -259,6 +260,8 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
       {userType === 'builder' && <BuilderPath navigate={enterWorkspaceRoute} />}
       {/* Founders bring their existing project in once. */}
       {userType === 'founder' && <ProjectSetupCard navigate={enterWorkspaceRoute} />}
+      {/* Both, once there is something to say: the first Founder ID update. */}
+      <FounderIdStartCard userType={userType} projectId={scope.projectId} navigate={enterWorkspaceRoute} />
       <PulseInsights projectId={scope.projectId} onAsk={text => { void send(text); }} navigate={enterWorkspaceRoute} />
     </> : undefined}
     onInvestorClick={(action, rank) => trackPulseInvestorProfileClicked({ surface: 'home', investor_id: action.id, rank, is_pro: !action.locked })}
