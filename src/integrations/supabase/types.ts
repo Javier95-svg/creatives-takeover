@@ -23,6 +23,8 @@ export type Database = {
           image_paths: string[]
           publish_at: string
           created_at: string
+          project_id: string | null
+          milestone_key: string | null
         }
         Insert: {
           id?: string
@@ -32,12 +34,16 @@ export type Database = {
           image_paths?: string[]
           publish_at?: string
           created_at?: string
+          project_id?: string | null
+          milestone_key?: string | null
         }
         Update: {
           content?: string
           image_path?: string | null
           image_paths?: string[]
           publish_at?: string
+          project_id?: string | null
+          milestone_key?: string | null
         }
         Relationships: []
       }

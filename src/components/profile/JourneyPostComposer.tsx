@@ -15,7 +15,7 @@ import { insertPostEmoji, POST_MAX_LENGTH, validatePost } from '@/lib/profilePos
 import { PostImagePicker, type PostImageAttachment } from './PostImagePicker';
 import { PostLinkButton } from './PostLinkButton';
 import { uploadPostImages } from '@/lib/postImageUploads';
-import { clearDraftSource, journeyDraftKey, readDraftSource, readJourneyDraft, type ProfileUpdateSource } from '@/lib/profileUpdateDraft';
+import { clearDraftSource, journeyDraftKey, readDraftLink, readDraftSource, readJourneyDraft, type ProfileUpdateSource } from '@/lib/profileUpdateDraft';
 
 const EMOJIS = [
   ['🚀', 'Rocket'], ['🎉', 'Celebration'], ['💡', 'Idea'], ['🛠️', 'Building'],
@@ -138,6 +138,8 @@ function JourneyPostEditor({ userId, name, avatarUrl, onPublished, focusOnOpen =
       // Validate again after upload, in case the chosen time passed meanwhile.
       const afterUpload = validatePost(content, images.length > 0, schedule);
       if (afterUpload) throw new Error(afterUpload);
+      // A prepared update keeps what it is about: its project and journey stage.
+      const link = draftSource ? readDraftLink(userId) : {};
       const { data: insertedPost, error } = roomKind ? await supabase.rpc('publish_profile_update', {
         p_content: content.trim(),
         p_image_paths: imagePaths,
@@ -147,8 +149,13 @@ function JourneyPostEditor({ userId, name, avatarUrl, onPublished, focusOnOpen =
         user_id: userId, content: content.trim(), image_paths: imagePaths,
         image_path: imagePaths[0] || null,
         ...(schedule ? { publish_at: new Date(schedule).toISOString() } : {}),
+        ...link,
       }).select('id,content,image_path,image_paths,publish_at').single();
       if (error) throw error;
+      // Rooms posts go through an RPC without these columns: link them after, best effort.
+      if (roomKind && Object.keys(link).length && insertedPost?.id) {
+        void supabase.from('profile_posts').update(link).eq('id', insertedPost.id).eq('user_id', userId).then(() => undefined, () => undefined);
+      }
       // The post owns these objects now, even if signing a preview fails.
       uploadedPaths = [];
 
@@ -207,7 +214,11 @@ function JourneyPostEditor({ userId, name, avatarUrl, onPublished, focusOnOpen =
               <Textarea
                 ref={textarea}
                 value={content}
-                onChange={(event) => setContent(event.target.value)}
+                onChange={(event) => {
+                  setContent(event.target.value);
+                  // Emptied the prepared draft: what they write next is a new post, not that milestone.
+                  if (draftSource && !event.target.value.trim()) { clearDraftSource(userId); setDraftSource(null); }
+                }}
                 onSelect={(event) => {
                   selection.current = { start: event.currentTarget.selectionStart, end: event.currentTarget.selectionEnd };
                 }}

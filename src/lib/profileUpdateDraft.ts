@@ -1,5 +1,8 @@
 import { supabase } from '@/integrations/supabase/client';
 import { POST_MAX_LENGTH } from '@/lib/profilePosts';
+import { clearDraftLink, writeDraftLink, type DraftLink } from '@/lib/profileDraftLink';
+
+export { readDraftLink, type DraftLink } from '@/lib/profileDraftLink';
 
 // A journey update can start from something the founder already did: a stage
 // they completed, the check-in they sent their program, or (intro) the
@@ -17,12 +20,13 @@ export function readJourneyDraft(userId: string): string {
 }
 
 /** Adds a prepared update below anything the founder had already started. */
-export function stageJourneyDraft(userId: string, text: string, source: ProfileUpdateSource) {
+export function stageJourneyDraft(userId: string, text: string, source: ProfileUpdateSource, link: DraftLink = {}) {
   try {
     const existing = readJourneyDraft(userId).trim();
     const next = existing ? `${existing}\n\n${text}` : text;
     sessionStorage.setItem(journeyDraftKey(userId), next.slice(0, POST_MAX_LENGTH));
     sessionStorage.setItem(draftSourceKey(userId), source);
+    writeDraftLink(userId, link);
   } catch {
     // Storage can be blocked; the founder still lands on an empty composer.
   }
@@ -36,7 +40,10 @@ export function readDraftSource(userId: string): ProfileUpdateSource | null {
 }
 
 export function clearDraftSource(userId: string) {
-  try { sessionStorage.removeItem(draftSourceKey(userId)); } catch { /* storage blocked */ }
+  try {
+    sessionStorage.removeItem(draftSourceKey(userId));
+  } catch { /* storage blocked */ }
+  clearDraftLink(userId);
 }
 
 /** The signed-in founder's own profile, opened on the post composer. */
@@ -46,9 +53,10 @@ export async function ownProfileComposePath(userId: string, source: ProfileUpdat
   return username ? `/profile/${encodeURIComponent(username)}?compose=${source}` : '/account';
 }
 
-export function stageUpdateDraft(stageLabel: string): string {
+/** output: what the stage gave them, in public-safe words (milestoneShare.ts STAGE_OUTPUT). */
+export function stageUpdateDraft(stageLabel: string, output?: string | null): string {
   return [
-    `I just completed the ${stageLabel} stage of my startup.`,
+    `I just completed the ${stageLabel} stage of my startup${output ? `: I now have ${output}` : ''}.`,
     '',
     'What I did: ',
     'What I learned: ',

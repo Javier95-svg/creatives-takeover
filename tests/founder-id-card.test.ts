@@ -71,10 +71,91 @@ test('the draft never carries customers, traction, team or research, even when t
 
 test('the card prepares the draft in the composer and publishes nothing itself', () => {
   const card = readFileSync(new URL('../src/components/pulse/FounderIdStartCard.tsx', import.meta.url), 'utf8');
-  assert.match(card, /stageJourneyDraft\(user\.id, view\.draft, 'intro'\)/);
+  assert.match(card, /stageJourneyDraft\(user\.id, view\.draft, 'intro', \{ projectId, milestone: 'intro' \}\)/);
   assert.doesNotMatch(card, /\.insert\(|publish_profile_update/);
   assert.match(card, /Nothing is posted until you choose to/);
   for (const event of ['founder_id_card_shown', 'founder_id_card_opened', 'founder_id_card_dismissed']) assert.match(card, new RegExp(`'${event}', \\{ user_type`));
   const composer = readFileSync(new URL('../src/components/profile/JourneyPostComposer.tsx', import.meta.url), 'utf8');
   assert.match(composer, /intro: 'Started from your saved project details/);
+});
+
+// ---- Milestone share prompt (Pulse Home + Dashboard) ---------------------------
+import { milestoneShareStage, STAGE_OUTPUT, stageLabel, stageSharePromptKey } from '../src/lib/milestoneShare.ts';
+
+const milestone = {
+  updates: 1, unshared: ['IDENTITY', 'VALIDATING'], handled: () => false, lastPromptAt: null, now: NOW,
+  completedStages: [{ stage: 'IDENTITY', on: '2026-12-12' }, { stage: 'VALIDATING', on: '2026-12-18' }],
+};
+
+test('a stage completed since the last update is offered once, the furthest first', () => {
+  assert.equal(milestoneShareStage(milestone), 'VALIDATING');
+  assert.equal(milestoneShareStage({ ...milestone, handled: stage => stage === 'VALIDATING' }), 'IDENTITY');
+  assert.equal(milestoneShareStage({ ...milestone, unshared: [] }), null, 'already shared after the last update');
+  assert.equal(milestoneShareStage({ ...milestone, updates: 0 }), null, 'the first update has its own card');
+});
+
+test('at most one prompt a week, and only for stages finished in the last 14 days', () => {
+  assert.equal(milestoneShareStage({ ...milestone, lastPromptAt: '2026-12-18T00:00:00Z' }), null);
+  assert.equal(milestoneShareStage({ ...milestone, lastPromptAt: '2026-12-10T00:00:00Z' }), 'VALIDATING');
+  assert.equal(milestoneShareStage({ ...milestone, completedStages: [{ stage: 'IDENTITY', on: '2026-11-20' }], unshared: ['IDENTITY'] }), null);
+});
+
+test('the Dashboard and Pulse Home share one key per stage, and the draft names what the stage gave', () => {
+  assert.equal(stageSharePromptKey('u1', 'IDENTITY'), 'ct:stage-update-prompt:v1:u1:IDENTITY');
+  assert.equal(stageLabel('VALIDATING'), 'Validation');
+  for (const output of Object.values(STAGE_OUTPUT)) assert.doesNotMatch(output, /\d/, 'no figures');
+  const panel = readFileSync(new URL('../src/components/dashboard/FounderJourneyPanel.tsx', import.meta.url), 'utf8');
+  assert.match(panel, /stageShareHandled\(userId, stage\)/);
+  assert.match(panel, /markStageShareHandled\(userId, stage\)/);
+  assert.doesNotMatch(panel, /ct:stage-update-prompt:v1/);
+  const drafts = readFileSync(new URL('../src/lib/profileUpdateDraft.ts', import.meta.url), 'utf8');
+  assert.match(drafts, /stage of my startup\$\{output \? `: I now have \$\{output\}` : ''\}\./);
+});
+
+// Posts linked to their project and milestone (profile_posts.project_id, milestone_key).
+test('a prepared update carries its project and milestone; junk is dropped and a plain draft clears it', async () => {
+  const values = new Map<string, string>();
+  Object.defineProperty(globalThis, 'sessionStorage', {
+    configurable: true,
+    value: { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => values.set(k, v), removeItem: (k: string) => values.delete(k) },
+  });
+  const { writeDraftLink, readDraftLink, clearDraftLink, POST_MILESTONE_KEYS } = await import('../src/lib/profileDraftLink.ts');
+  const project = '7a1c2b3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+
+  writeDraftLink('u1', { projectId: project, milestone: 'intro' });
+  assert.deepEqual(readDraftLink('u1'), { project_id: project, milestone_key: 'intro' });
+  assert.deepEqual(readDraftLink('u2'), {}, 'one founder never reads another founder\'s link');
+
+  writeDraftLink('u1', { milestone: 'VALIDATING' });
+  assert.deepEqual(readDraftLink('u1'), { milestone_key: 'VALIDATING' }, 'a milestone post names the stage only');
+
+  writeDraftLink('u1', { projectId: 'not-a-uuid', milestone: 'FUNDRAISE' });
+  assert.deepEqual(readDraftLink('u1'), {}, 'malformed ids and unknown stages never reach the insert');
+
+  writeDraftLink('u1', { projectId: project });
+  writeDraftLink('u1', {});
+  assert.deepEqual(readDraftLink('u1'), {}, 'a later draft about nothing in particular clears the link');
+
+  writeDraftLink('u1', { milestone: 'LAUNCH' });
+  clearDraftLink('u1');
+  assert.deepEqual(readDraftLink('u1'), {});
+
+  values.set('ct:journey-draft-link:v1:u1', '{broken');
+  assert.deepEqual(readDraftLink('u1'), {}, 'a corrupt entry is ignored, not thrown');
+
+  const migration = readFileSync(new URL('../supabase/migrations/20261221100000_profile_posts_project_milestone.sql', import.meta.url), 'utf8');
+  for (const key of POST_MILESTONE_KEYS) assert.ok(migration.includes(`'${key}'`), `${key} is allowed by the database check`);
+  assert.match(migration, /user_id = NEW\.user_id/, 'the database keeps only the author\'s own project');
+});
+
+test('the composer writes the link only for a prepared draft, and the prompts pass it', () => {
+  const read = (path: string) => readFileSync(new URL(path, import.meta.url), 'utf8');
+  const composer = read('../src/components/profile/JourneyPostComposer.tsx');
+  assert.match(composer, /const link = draftSource \? readDraftLink\(userId\) : \{\}/);
+  assert.match(composer, /\.\.\.link,/, 'direct posts insert the columns');
+  assert.match(composer, /roomKind && Object\.keys\(link\)\.length/, 'Rooms posts link after the RPC');
+  const card = read('../src/components/pulse/FounderIdStartCard.tsx');
+  assert.match(card, /'intro', \{ projectId, milestone: 'intro' \}/);
+  assert.match(card, /'stage', \{ milestone: view\.stage \}/);
+  assert.match(read('../src/components/dashboard/FounderJourneyPanel.tsx'), /'stage', \{ milestone: stage \}/);
 });

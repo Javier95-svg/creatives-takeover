@@ -61,6 +61,7 @@ import { OUTCOME_JOURNEY_CONTRACTS, OUTCOME_JOURNEY_STAGE_KEYS } from '@/lib/out
 import { BIZMAP_STAGE_ORDER, FOUNDER_STAGE_LABELS } from '@/lib/bizmapStageOrder';
 import { captureEvent } from '@/lib/analytics';
 import { ownProfileComposePath, stageJourneyDraft, stageUpdateDraft } from '@/lib/profileUpdateDraft';
+import { markStageShareHandled, STAGE_OUTPUT, stageShareHandled } from '@/lib/milestoneShare';
 
 const TILE_ICONS: Record<string, LucideIcon> = {
   'icp-builder': Target,
@@ -212,26 +213,24 @@ function ToolTile({ tile }: { tile: JourneyToolTile }) {
 /**
  * After a stage completes, offer to turn it into a profile update. The draft is
  * a scaffold the founder fills in; nothing is posted until they press Post.
- * Each stage is offered once per browser, whether they write it or not.
+ * Each stage is offered once per browser, whether they write it or not; the
+ * same key is read by Pulse Home's prompt (milestoneShare.ts).
  */
 function StageUpdatePrompt({ userId, stage, label }: { userId: string; stage: string; label: string }) {
   const navigate = useNavigate();
-  const storageKey = `ct:stage-update-prompt:v1:${userId}:${stage}`;
-  const [done, setDone] = useState(() => {
-    try { return localStorage.getItem(storageKey) === '1'; } catch { return false; }
-  });
+  const [done, setDone] = useState(() => stageShareHandled(userId, stage));
   const [opening, setOpening] = useState(false);
   if (done) return null;
 
   const markDone = () => {
-    try { localStorage.setItem(storageKey, '1'); } catch { /* storage blocked */ }
+    markStageShareHandled(userId, stage);
     setDone(true);
   };
 
   const writeUpdate = async () => {
     setOpening(true);
-    stageJourneyDraft(userId, stageUpdateDraft(label), 'stage');
-    captureEvent('profile_update_prompt_opened', { source: 'stage', stage });
+    stageJourneyDraft(userId, stageUpdateDraft(label, STAGE_OUTPUT[stage]), 'stage', { milestone: stage });
+    captureEvent('profile_update_prompt_opened', { source: 'stage', stage, surface: 'dashboard' });
     const path = await ownProfileComposePath(userId, 'stage');
     markDone();
     navigate(path);
