@@ -5,6 +5,7 @@ import type { PulseRetrievalReference, PulseSourceReference } from './pulseSourc
 import type { CommitmentCheck, MemorySuggestion } from './pulseMemory.ts';
 import type { TaskSuggestion } from './pulseActions.ts';
 import type { PulseNextAction } from './pulseNextAction.ts';
+import type { PulseProgress } from './pulseProgress.ts';
 import { homeToolActions } from './pulseHomeRecommendations.ts';
 import { PEDIA_SLUGS } from '../data/startupPedia/slugs.ts';
 import { LAUNCH_DIRECTORIES } from '../data/launchDirectories.ts';
@@ -31,6 +32,8 @@ export interface PulseHomeMessage {
   content: string;
   /** What Pulse is doing before the first words arrive ("Reading your project…"). */
   status?: string;
+  /** The same, with its phase and detail line, for the thinking indicator. */
+  progress?: PulseProgress;
   actions?: PulseHomeAction[];
   sources?: PulseSourceReference[];
   retrievedSources?: PulseRetrievalReference[];

@@ -178,8 +178,8 @@ async function capture(db: PulseDatabase, message: string) {
 
 test('the first event says what Pulse is doing, before any context loads', async () => {
   const { text } = await capture(withProject(), 'Who should I talk to this week?');
-  assert.match(text.split('\n\n')[0], /^data: \{"type":"status","text":"Reading your project…"\}$/);
-  assert.match(text, /"type":"status","text":"Thinking…"/);
+  assert.match(text.split('\n\n')[0], /^data: \{"type":"status","text":"Reading your project…","phase":"read"\}$/);
+  assert.match(text, /"type":"status","text":"Understanding your question…","phase":"understand"/);
 });
 
 test('the planner classifies from a slim summary; the answer still gets the full records', async () => {

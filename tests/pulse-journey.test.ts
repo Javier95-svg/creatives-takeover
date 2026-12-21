@@ -285,6 +285,22 @@ test('a strategy question that only names incubators gets the strategy model and
   assert.equal(list.saved.metadata.depth, 'quick');
 });
 
+test('Pulse says what it is doing: the saved results it uses, a lookup, then deeper reasoning', async () => {
+  const phases = (text: string) => [...text.matchAll(/^data: (.+)$/gm)].map(match => JSON.parse(match[1])).filter(event => event.type === 'status');
+  const withTask = founderDb();
+  withTask.tables.daily_tasks = [{ id: 'task-1', user_id: 'owner', task_text: 'Call five clinics', task_date: '2026-12-21', priority: 'high', is_completed: false,
+    completed_at: null, dismissed_at: null, recommendation_status: null, feedback_status: null, updated_at: '2026-12-20T00:00:00Z' }];
+  const strategy = phases((await turn(withTask, 'Should I sell to incubators or directly to founders first?', 'Start with founders.')).text);
+  assert.deepEqual(strategy.map(event => event.phase), ['read', 'understand', 'think']);
+  assert.equal(strategy[1].detail, 'Using your Account tasks');
+  assert.equal(strategy[2].detail, 'Strategy question · deeper reasoning');
+  const list = phases((await turn(founderDb(), 'Which incubators should I apply to?', 'Here are two.')).text);
+  assert.deepEqual(list.map(event => event.phase), ['read', 'understand', 'lookup', 'think']);
+  assert.equal(list[2].text, 'Looking up accelerators and incubators…');
+  // A quick answer never claims deeper reasoning.
+  assert.equal(list[3].detail, undefined);
+});
+
 test('the next action format is the last instruction before the conversation', async () => {
   // Third of twenty blocks, it was ignored on every live turn (2026-12-19..21).
   const { answerCalls } = await turn(founderDb(), 'What should I focus on this week?', 'Start with your interview notes.');

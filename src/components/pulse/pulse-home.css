@@ -111,3 +111,21 @@
 .pulse-guilloche .pg-ring--b, .pulse-guilloche .pg-panel--right .pg-ring--a { stroke: hsl(var(--accent-teal) / .26); }
 .pulse-guilloche .pg-ring--rule { stroke: hsl(var(--foreground) / .12); }
 @container (max-width: 640px) { .pulse-guilloche { opacity: .4; } }
+
+/* Thinking indicator (design D, 2026-12-21): the brand mark turns slowly while
+   Pulse works; the phase, detail and Read / Understand / Think come from the server. */
+.pulse-thinking { display: flex; align-items: center; gap: 14px; margin-top: 2px; }
+.pulse-thinking-logo { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 16px;
+  background: hsl(var(--card) / .6); border: 1px solid hsl(var(--border)); box-shadow: 0 0 26px -10px hsl(var(--primary) / .7); }
+/* Fixed size: a global phone rule makes images full width. */
+.pulse-thinking-logo img { width: 36px; height: 36px; animation: pulse-thinking-turn 3.2s linear infinite; }
+@keyframes pulse-thinking-turn { to { transform: rotate(360deg); } }
+.pulse-thinking-text { display: grid; gap: 3px; min-width: 0; }
+.pulse-thinking-title { font-weight: 600; font-size: 13.5px; line-height: 1.4; color: hsl(var(--foreground)); }
+.pulse-thinking-detail { font-size: 12.5px; line-height: 1.45; color: hsl(var(--muted-foreground)); font-variant-numeric: tabular-nums; }
+.pulse-thinking-steps { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; }
+.pulse-thinking-steps span { font-size: 10.5px; line-height: 1.6; padding: 0 8px; border-radius: 999px; border: 1px solid hsl(var(--border));
+  color: hsl(var(--muted-foreground)); transition: background-color .3s ease, color .3s ease, border-color .3s ease; }
+.pulse-thinking-steps span[data-state='done'] { color: hsl(var(--primary)); border-color: hsl(var(--primary) / .35); }
+.pulse-thinking-steps span[data-state='active'] { color: hsl(var(--primary-foreground)); background: hsl(var(--primary)); border-color: hsl(var(--primary)); }
+@media (prefers-reduced-motion: reduce) { .pulse-thinking-logo img { animation: none; } .pulse-thinking-steps span { transition: none; } }

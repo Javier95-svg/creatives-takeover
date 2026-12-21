@@ -11,6 +11,7 @@ import type { PulseHomeAction } from '../../../src/lib/pulseHome.ts';
 import type { Mentor } from '../../../src/types/mentor.ts';
 import { asksForMentor, mentorQueryFingerprint, mentorSearchRoute, parseMentorSearch, rankMentorsForSearch, type MentorSearchQuery } from '../../../src/lib/pulseMentorSearch.ts';
 import { asksForPedia, searchPulsePedia } from '../../../src/lib/pulsePedia.ts';
+import { pulseLookupText, pulseProgressEvent, pulseSourcesDetail } from '../../../src/lib/pulseProgress.ts';
 import { getMentorProfileUrl } from '../../../src/utils/mentorSlug.ts';
 import { PulseContextError, resolvePulseContext, pulseRoleGuidance } from './pulse-context.ts';
 import { PULSE_UUID, readPulseScope, samePulseScope } from '../../../src/lib/pulseScope.ts';
@@ -181,7 +182,7 @@ function streamFirst(turn: Promise<Response>): Response {
   let cancelled = false;
   return new Response(new ReadableStream<Uint8Array>({
     async start(stream) {
-      stream.enqueue(encode({ type: 'status', text: 'Reading your project…' }));
+      stream.enqueue(encode(pulseProgressEvent({ phase: 'read', text: 'Reading your project…' })));
       try {
         const response = await turn;
         if (cancelled) { await response.body?.cancel().catch(() => {}); return; }
@@ -418,7 +419,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
       try {
         emit({ type: 'context', unavailableSources: contextData.unavailableSources });
         emit({ type: 'sources', sources });
-        emit({ type: 'status', text: 'Thinking…' });
+        emit(pulseProgressEvent({ phase: 'understand', text: 'Understanding your question…', detail: pulseSourcesDetail(sources) }));
         const plannerWaitAt = Date.now();
         const planned = await plannerReady;
         steps.plannerWait = Date.now() - plannerWaitAt;
@@ -447,6 +448,9 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         const mentorFollowUp = Boolean(lastMentorQuery) && asksForMore(message);
         const mentorRequest = contextData.account.hasCategoryAccess && (Boolean(plan.mentorSearch) || Boolean(legacyTrack) || asksForMentor(message) || mentorFollowUp);
         const clarify = kinds.length || resourceKinds.length || investorRequest || mentorRequest || pediaRequest ? null : typeof plan.clarify === 'string' ? plan.clarify.slice(0, 250) : null;
+        // The founder sees what is being looked up while the directory and content reads run.
+        const lookupKinds = clarify ? [] : [...(mentorRequest ? ['mentor'] : []), ...(investorRequest ? ['investor'] : []), ...resourceKinds, ...kinds, ...(pediaRequest ? ['pedia'] : [])];
+        if (lookupKinds.length) emit(pulseProgressEvent({ phase: 'lookup', text: pulseLookupText(lookupKinds) }));
         const allowedToolIds = new Set(allowedTools.map(tool => tool.id));
         const plannedToolKeys = Array.isArray(plan.toolKeys) ? plan.toolKeys.filter((key): key is string => typeof key === 'string' && allowedToolIds.has(key)) : [];
         let actions: PulseHomeAction[] = clarify ? [] : homeToolActions(plannedToolKeys);
@@ -654,6 +658,8 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         const show = (text: string) => { if (text) emit({ type: 'delta', content: text }); };
         const answerAt = Date.now();
         steps.retrieval = answerAt - plannedAt;
+        // "Deeper reasoning" only when the strategy model really is first in line.
+        emit(pulseProgressEvent({ phase: 'think', text: 'Thinking it through…', ...(strategyModel ? { detail: 'Strategy question · deeper reasoning' } : {}) }));
         const promptSize = { chars: answerMessages.reduce((total, item) => total + item.content.length, 0), context: context.length,
           history: chat.reduce((total, item) => total + item.content.length, 0), blocks: answerMessages.length };
         const streamed = await pulseStream('pulse-answer', strategyModel ? [PULSE_STRATEGY_SPEC, PULSE_QUICK_SPEC] : [PULSE_QUICK_SPEC], answerMessages, {
