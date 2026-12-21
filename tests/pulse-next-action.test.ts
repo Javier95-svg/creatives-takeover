@@ -171,13 +171,13 @@ test('Pulse sees its open actions, asks once about a finished one, and reads the
   const db = withProject();
   const recent = new Date(Date.now() - 86400000).toISOString();
   db.tables.daily_tasks = [
-    { id: 'done-task', user_id: 'owner', task_source: 'pulse', recommendation_key: `pulse:next:${project}:t1`, task_text: 'Interview five program managers',
+    { id: 'done-task', user_id: 'owner', task_source: 'platform', source_tool: 'pulse', recommendation_key: `pulse:next:${project}:t1`, task_text: 'Interview five program managers',
       task_description: 'Done when: five interviews are logged', is_completed: true, completed_at: recent, created_at: recent, dismissed_at: null },
-    { id: 'open-task', user_id: 'owner', task_source: 'pulse', recommendation_key: `pulse:next:${project}:t2`, task_text: 'Draft a pilot offer',
+    { id: 'open-task', user_id: 'owner', task_source: 'platform', source_tool: 'pulse', recommendation_key: `pulse:next:${project}:t2`, task_text: 'Draft a pilot offer',
       is_completed: false, created_at: recent, dismissed_at: null },
     // Another project's action and someone else's never reach this context.
-    { id: 'other-project', user_id: 'owner', task_source: 'pulse', recommendation_key: 'pulse:next:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb:t3', task_text: 'OTHER_PROJECT_ACTION', is_completed: false, dismissed_at: null },
-    { id: 'other-user', user_id: 'other', task_source: 'pulse', recommendation_key: `pulse:next:${project}:t4`, task_text: 'OTHER_USER_ACTION', is_completed: true, completed_at: recent, dismissed_at: null },
+    { id: 'other-project', user_id: 'owner', task_source: 'platform', source_tool: 'pulse', recommendation_key: 'pulse:next:bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb:t3', task_text: 'OTHER_PROJECT_ACTION', is_completed: false, dismissed_at: null },
+    { id: 'other-user', user_id: 'other', task_source: 'platform', source_tool: 'pulse', recommendation_key: `pulse:next:${project}:t4`, task_text: 'OTHER_USER_ACTION', is_completed: true, completed_at: recent, dismissed_at: null },
   ];
   const first = await turn(db, 'What should I focus on this week?', [PROSE]);
   const pulseActions = JSON.parse(first.prompt.match(/"pulseActions":\{"basis":"[^"]*","items":(\[.*?\])\}/)![1]);

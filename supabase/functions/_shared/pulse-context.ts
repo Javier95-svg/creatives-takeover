@@ -223,7 +223,7 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
     try {
       const { data, error } = await db.from('daily_tasks')
         .select('id,task_text,task_description,is_completed,completed_at,created_at')
-        .eq('user_id', userId).eq('task_source', 'pulse').like('recommendation_key', `pulse:next:${projectId ?? 'account'}:%`)
+        .eq('user_id', userId).eq('source_tool', 'pulse').like('recommendation_key', `pulse:next:${projectId ?? 'account'}:%`)
         .is('dismissed_at', null).order('created_at', { ascending: false }).limit(5);
       if (error) throw error;
       context.pulseActions = { basis: PULSE_ACTIONS_BASIS, items: ((data ?? []) as Data[]).map(row => ({

@@ -29,7 +29,7 @@ export function PulseTaskChips({ suggestions, turnId, surface }: { suggestions: 
     const deadline = new Date(due); deadline.setHours(23, 59, 0, 0);
     const { error } = await supabase.from('daily_tasks').insert({
       user_id: user.id, task_text: title.slice(0, 140), priority: 'medium', task_date: localDate(due), deadline_time: deadline.toISOString(),
-      is_completed: false, source_tool: 'pulse', task_source: 'pulse', recommendation_key: `pulse:${turnId}:${index}`,
+      is_completed: false, source_tool: 'pulse', task_source: 'platform', recommendation_key: `pulse:${turnId}:${index}`,
     });
     if (error) { patch(index, { status: 'error' }); return; }
     patch(index, { status: 'saved' });

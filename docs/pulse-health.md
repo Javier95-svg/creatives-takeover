@@ -92,3 +92,38 @@ The report in `reports/pulse-eval-<date>.md` has rubric pass rates per group
 select policyname from pg_policies
 where schemaname = 'public' and tablename = 'chatbot_messages' and policyname = 'pulse_home_server_writes_only';
 ```
+
+## Next Action & Success Check (2026-12-21)
+
+An advice answer can end in one structured next action (`metadata.nextAction` on the assistant row; `metadata.performance.nextAction` is `shown`, `missing`, `invalid`, `dropped` or `not_allowed`). Tasks the founder adds carry `source_tool = 'pulse'` (task_source is CHECK-limited to manual/platform) and `recommendation_key = 'pulse:next:<projectId|account>:<turnId>'`. PostHog events: `pulse_next_action_shown`, `pulse_next_action_opened_tool`, `pulse_next_action_added`, `pulse_next_action_completed` (each with `grounded`, `tool`, `surface`).
+
+Targets after 4 weeks of use: ≥ 90% grounded, ≥ 30% added, ≥ 40% of added completed, ≥ 50% of completed with a result saved, < 5% repeats, no change in first-token time.
+
+```sql
+-- Advice turns: how often a card was shown, and how many were grounded (last 28 days)
+select m.metadata->'performance'->>'nextAction' as outcome, count(*) as turns,
+       count(*) filter (where (m.metadata->'nextAction'->>'grounded')::boolean) as grounded
+from chatbot_messages m join chatbot_conversations c on c.id = m.conversation_id
+where c.purpose = 'pulse_home' and m.role = 'assistant' and m.created_at > now() - interval '28 days'
+group by 1 order by 2 desc;
+
+-- Added and completed next actions
+select count(*) as added, count(*) filter (where is_completed) as completed
+from daily_tasks where source_tool = 'pulse' and recommendation_key like 'pulse:next:%'
+  and created_at > now() - interval '28 days';
+
+-- Completed actions followed by a result the founder saved (a Pulse memory after completion)
+select count(distinct t.id) filter (where exists (
+         select 1 from pulse_memories pm where pm.user_id = t.user_id and pm.created_at > t.completed_at
+           and pm.created_at < t.completed_at + interval '14 days')) as with_result,
+       count(*) as completed
+from daily_tasks t where t.source_tool = 'pulse' and t.recommendation_key like 'pulse:next:%' and t.is_completed;
+
+-- Repeats: the same action text shown to the same founder twice within 14 days
+select count(*) as repeats from (
+  select c.user_id, lower(m.metadata->'nextAction'->>'action') as action, m.created_at,
+         lag(m.created_at) over (partition by c.user_id, lower(m.metadata->'nextAction'->>'action') order by m.created_at) as previous
+  from chatbot_messages m join chatbot_conversations c on c.id = m.conversation_id
+  where c.purpose = 'pulse_home' and m.role = 'assistant' and m.metadata ? 'nextAction') shown
+where previous is not null and created_at - previous < interval '14 days';
+```

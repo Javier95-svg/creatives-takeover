@@ -981,6 +981,11 @@ export const trackPulseMemorySaved = (properties: { surface: 'home' | 'widget'; 
 export const trackPulseTaskAdded = (properties: { surface: 'home' | 'widget'; edited: boolean; has_due_date: boolean } & AnalyticsProperties) =>
   captureEvent('pulse_task_added', properties);
 
+/** Pulse's next action card: shown, its tool opened, added to tasks, or marked done. */
+export const trackPulseNextAction = (step: 'shown' | 'opened_tool' | 'added' | 'completed',
+  properties: { surface: 'home' | 'widget'; grounded: boolean; tool: string | null; due_in_days: number } & AnalyticsProperties) =>
+  captureEvent(`pulse_next_action_${step}`, properties);
+
 /** A founder answered Pulse's follow-up on a due commitment. */
 export const trackPulseCommitmentUpdated = (properties: { surface: 'home' | 'widget'; outcome: 'done' | 'not_yet' | 'dropped' } & AnalyticsProperties) =>
   captureEvent('pulse_commitment_updated', properties);

@@ -20,6 +20,7 @@ import { BuilderPath } from './BuilderPath';
 import { ProjectSetupCard } from './ProjectSetupCard';
 import { PulseMemoryChips } from './PulseMemoryChips';
 import { PulseTaskChips } from './PulseTaskChips';
+import { PulseNextActionCard } from './PulseNextActionCard';
 import { PulseMemoryPanel } from './PulseMemoryPanel';
 import { parseTaskSuggestions } from '@/lib/pulseActions';
 import { readNextAction } from '@/lib/pulseNextAction';
@@ -205,6 +206,8 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
     loading={loading || dashboard.isLoading || startup.loading} streaming={streaming} error={error}
     unavailable={!loading && !historyReady ? 'Conversation history is unavailable. Retry before continuing.' : undefined}
     contextNotice={contextNotice || (startup.error || dashboard.error ? 'Some saved context is unavailable. Pulse will ask rather than guess.' : undefined)}
+    renderNextAction={(message, turnId) => founderHome && message.nextAction
+      ? <PulseNextActionCard nextAction={message.nextAction} turnId={turnId} projectId={scope.projectId} surface="home" onOpenTool={enterWorkspaceRoute} /> : null}
     renderAnswerFooter={(message, turnId) => <>
       {message.commitmentCheck && founderHome && <PulseCommitmentCheck commitment={message.commitmentCheck} surface="home" />}
       {message.memorySuggestions?.length && founderHome ? <PulseMemoryChips suggestions={message.memorySuggestions} projectId={scope.projectId} turnId={turnId} surface="home" /> : null}
