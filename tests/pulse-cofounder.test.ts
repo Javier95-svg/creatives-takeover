@@ -51,7 +51,9 @@ test('strategy turns use the stronger model with the co-founder stance; quick tu
     const answer = calls.find(call => call.stream)!;
     assert.equal(answer.model, asRequest(PULSE_STRATEGY_MODEL));
     assert.match(answer.system, /weakest assumption/);
-    assert.match(answer.system, /measurable check/);
+    // The next action and its success check are a structured block now, not free text.
+    assert.match(answer.system, /<next_action>/);
+    assert.match(answer.system, /done: how the founder knows THIS action was completed/);
     assert.equal(saved.metadata.model, PULSE_STRATEGY_MODEL);
     assert.equal(saved.metadata.depth, 'strategy');
     assert.ok(text.includes(`"type":"complete","model":"${PULSE_STRATEGY_MODEL}","depth":"strategy"`));

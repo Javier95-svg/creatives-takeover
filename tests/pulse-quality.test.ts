@@ -67,14 +67,17 @@ test('account task context is opt-in, owner-filtered, excludes dismissed work an
     { id: 'dismissed', user_id: 'owner', task_text: 'DISMISSED_TASK', is_completed: false, recommendation_status: 'dismissed' },
     { id: sprint, user_id: 'owner', task_text: 'Completed interview', is_completed: true, completed_at: '2026-09-26' },
   ];
-  assert.equal((await resolvePulseContext(db as never, 'owner', null)).outcomes.tasks, undefined);
+  const optedOut = await resolvePulseContext(db as never, 'owner', null);
+  assert.equal(optedOut.outcomes.tasks, undefined);
+  // Pulse's own next actions are a separate, narrower read: only tasks Pulse suggested.
+  assert.deepEqual(optedOut.pulseActions?.items, []);
   const context = await resolvePulseContext(db as never, 'owner', null, true);
   assert.match(context.outcomes.tasks.basis!, /not project-linked/);
   assert.match(JSON.stringify(context), /Interview customers/);
   assert.match(JSON.stringify(context), /Completed interview/);
   assert.doesNotMatch(JSON.stringify(context), /PRIVATE_TASK|DISMISSED_TASK/);
   db.failures.add('daily_tasks');
-  assert.deepEqual((await resolvePulseContext(db as never, 'owner', null, true)).unavailableSources, ['tasks']);
+  assert.deepEqual((await resolvePulseContext(db as never, 'owner', null, true)).unavailableSources.sort(), ['pulse_actions', 'tasks']);
 });
 
 test('five roles use one generation call for explicit content requests and record latency without prompt data', async () => {

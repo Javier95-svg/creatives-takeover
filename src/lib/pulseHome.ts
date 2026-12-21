@@ -4,6 +4,7 @@ import { PULSE_UUID } from './pulseScope.ts';
 import type { PulseRetrievalReference, PulseSourceReference } from './pulseSources.ts';
 import type { CommitmentCheck, MemorySuggestion } from './pulseMemory.ts';
 import type { TaskSuggestion } from './pulseActions.ts';
+import type { PulseNextAction } from './pulseNextAction.ts';
 import { workspaceCapabilityById } from './workspaceCapabilities.ts';
 import { PEDIA_SLUGS } from '../data/startupPedia/slugs.ts';
 import { LAUNCH_DIRECTORIES } from '../data/launchDirectories.ts';
@@ -39,6 +40,8 @@ export interface PulseHomeMessage {
   commitmentCheck?: CommitmentCheck | null;
   /** Next actions Pulse proposed; the founder adds them to the task list with one tap. */
   taskSuggestions?: TaskSuggestion[];
+  /** The one next action, with its success check, shown as a card under the answer. */
+  nextAction?: PulseNextAction | null;
 }
 export interface PulseHomePriority { id: string; title: string; route: string }
 

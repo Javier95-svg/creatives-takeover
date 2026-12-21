@@ -472,9 +472,14 @@ const normalize = (value: string) => value.toLowerCase().normalize('NFKD').repla
 const tokens = (value: string) => [...new Set(normalize(value).split(/\s+/).filter(token => token.length > 1 && !STOP.has(token)))];
 const includesPhrase = (haystack: string, phrase: string) => haystack === phrase || haystack.includes(` ${phrase} `) || haystack.startsWith(`${phrase} `) || haystack.endsWith(` ${phrase}`);
 
-/** A how-to or "where do I" request, as opposed to a strategy or evidence question. */
+/**
+ * A how-to or "where do I" request, as opposed to a strategy or evidence question.
+ * "How should we…" asks for judgement, not steps: it is advice, never a guide
+ * (2026-12-20 a persona question was answered as an ICP Builder walkthrough).
+ */
 export function asksHowTo(message: string): boolean {
-  return /\b(how (?:do|can|to|does|should) (?:i|we|you|one)?|how (?:do|does) .* work|where (?:do|can|is|are) (?:i|we|the|my)|walk me through|show me how|step[- ]by[- ]step|what are the steps|guide me|get started with|set up|cancel|upgrade|downgrade|become a|apply (?:as|to be))\b/i.test(message);
+  if (/\bhow should (?:i|we)\b/i.test(message) && !/\b(set up|cancel|upgrade|downgrade|walk me through|step[- ]by[- ]step)\b/i.test(message)) return false;
+  return /\b(how (?:do|can|to|does) (?:i|we|you|one)?|how (?:do|does) .* work|where (?:do|can|is|are) (?:i|we|the|my)|walk me through|show me how|step[- ]by[- ]step|what are the steps|guide me|get started with|set up|cancel|upgrade|downgrade|become a|apply (?:as|to be))\b/i.test(message);
 }
 
 function scoreGuide(guide: PulseGuide, query: string): number {

@@ -37,7 +37,22 @@ export interface PulseContext {
   unavailableSources: string[];
   /** Founder-confirmed memory and tool-recorded assumptions (founders/builders only). */
   memory?: PulseMemoryContext | null;
+  /** Next actions Pulse suggested that the founder put on their task list, for this project (founders/builders only). */
+  pulseActions?: PulseActionHistory | null;
 }
+
+export interface PulseActionItem {
+  taskId: string;
+  action: string;
+  /** The success check the founder saved with it. */
+  check: string | null;
+  status: 'open' | 'done';
+  addedOn: string | null;
+  completedAt: string | null;
+}
+export interface PulseActionHistory { basis: string; items: PulseActionItem[] }
+
+const PULSE_ACTIONS_BASIS = 'Next actions Pulse suggested earlier that the founder added to their task list for this project, newest first. done is the task status the founder set: it shows the action happened, not what it proved.';
 
 export interface PulseMemoryItem {
   id: string; kind: string; text: string; scope: 'project' | 'account'; dueOn: string | null; savedOn: string | null;
@@ -200,6 +215,29 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
       context.unavailableSources.push('tasks');
     }
   };
+  // Pulse's own earlier next actions the founder kept, tied to this project (or
+  // the account) by their task key, so Pulse does not repeat them and can ask
+  // what a finished one showed.
+  const loadPulseActions = async () => {
+    if (!founder) return;
+    try {
+      const { data, error } = await db.from('daily_tasks')
+        .select('id,task_text,task_description,is_completed,completed_at,created_at')
+        .eq('user_id', userId).eq('task_source', 'pulse').like('recommendation_key', `pulse:next:${projectId ?? 'account'}:%`)
+        .is('dismissed_at', null).order('created_at', { ascending: false }).limit(5);
+      if (error) throw error;
+      context.pulseActions = { basis: PULSE_ACTIONS_BASIS, items: ((data ?? []) as Data[]).map(row => ({
+        taskId: String(row.id), action: String(row.task_text ?? '').slice(0, 200),
+        check: typeof row.task_description === 'string' ? row.task_description.slice(0, 600) : null,
+        status: row.is_completed ? 'done' as const : 'open' as const,
+        addedOn: typeof row.created_at === 'string' ? row.created_at.slice(0, 10) : null,
+        completedAt: typeof row.completed_at === 'string' ? row.completed_at : null,
+      })) };
+    } catch {
+      context.pulseActions = null;
+      context.unavailableSources.push('pulse_actions');
+    }
+  };
   const loadMemory = async () => {
     if (!founder) return;
     try { context.memory = await loadPulseMemory(db, userId, projectId); }
@@ -232,7 +270,7 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
       context.unavailableSources.push('research');
     }
   };
-  if (!projectId) { await Promise.all([loadTasks(), loadMemory(), loadResearch()]); return context; }
+  if (!projectId) { await Promise.all([loadTasks(), loadMemory(), loadResearch(), loadPulseActions()]); return context; }
   const { data: project, error: projectError } = await db.from('projects')
     .select('id,title,idea_summary,context').eq('id', projectId).eq('user_id', userId).is('archived_at', null).maybeSingle();
   if (projectError) throw new PulseContextError(503, 'The selected project could not be loaded.');
@@ -285,7 +323,7 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
   }));
   context.outcomes = Object.fromEntries(results);
   context.unavailableSources = results.filter(([, source]) => source.state === 'unavailable').map(([key]) => key);
-  await Promise.all([loadTasks(), loadMemory(), loadResearch(), (async () => {
+  await Promise.all([loadTasks(), loadMemory(), loadResearch(), loadPulseActions(), (async () => {
     const traction = context.outcomes.traction;
     if (traction.state !== 'available' || !traction.id) return;
     try {

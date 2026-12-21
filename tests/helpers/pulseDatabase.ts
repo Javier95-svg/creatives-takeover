@@ -47,6 +47,8 @@ export class PulseDatabase {
       select: (_fields: string, options?: { count?: string; head?: boolean }) => { countOnly = Boolean(options?.head); return query; },
       eq: (key: string, value: unknown) => { filters.push(row => read(row, key) === value); return query; },
       in: (key: string, values: unknown[]) => { filters.push(row => values.includes(read(row, key))); return query; },
+      // SQL LIKE with % wildcards only, as Pulse uses it.
+      like: (key: string, pattern: string) => { const re = new RegExp(`^${pattern.split('%').map(part => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`); filters.push(row => re.test(String(read(row, key) ?? ''))); return query; },
       gte: (key: string, value: string | number) => { filters.push(row => String(read(row, key) ?? '') >= String(value)); return query; },
       is: (key: string, value: unknown) => { filters.push(row => (row[key] ?? null) === value); return query; },
       not: (key: string, operator: string, value: unknown) => { filters.push(row => (operator === 'is' ? (row[key] ?? null) !== value : read(row, key) !== value)); return query; },

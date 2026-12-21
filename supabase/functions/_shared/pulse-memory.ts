@@ -24,6 +24,7 @@ export const MEMORY_EXTRACTION_PROMPT =
   'text: one short sentence from the founder\'s point of view, max 200 characters, no quotes, e.g. "Target independent dental clinics first". ' +
   'dueOn: only for commitments with a stated deadline, as YYYY-MM-DD resolved against asOf; otherwise null. ' +
   'When the user describes what their business or product is and who it serves, and saved memory has no such description, suggest it as a "fact" with topic "idea", written as one plain sentence, e.g. "A booking app for independent dental clinics". ' +
+  'When the user reports the result of something they did (what happened, how many, what they learned), suggest it as a "fact" for what happened, with their numbers, or a "hypothesis" for what they now believe, in their words; never upgrade a result into proof it does not give. ' +
   'topic: what a decision, hypothesis or fact is about, one of "idea" (what the business is and for whom), "target_customer", "problem", "positioning", "offer", "product_scope", "channel", "pricing", "goal", or null when none fits; always null for commitments. ' +
   'Separately, list at most 2 tasks: concrete next actions that Pulse proposed in its latest answer, or that the user said they will do, as short imperative sentences (max 120 characters) a founder could put on a task list, e.g. "Interview five dental clinic owners". ' +
   'A task needs a clear, doable action; never vague advice ("think about pricing"), questions, or anything already done. dueOn as YYYY-MM-DD when a deadline was stated, else null. ' +

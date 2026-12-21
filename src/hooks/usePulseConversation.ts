@@ -6,6 +6,7 @@ import { pulseSourceNotice, validatePulseRetrievalSources, validatePulseSources 
 import { trackInvestorCards } from '@/lib/pulseInvestorTracking';
 import { parseCommitmentCheck, parseMemorySuggestions } from '@/lib/pulseMemory';
 import { parseTaskSuggestions } from '@/lib/pulseActions';
+import { readNextAction } from '@/lib/pulseNextAction';
 import { readPulseToolState } from '@/lib/pulseToolState';
 import type { PulseScope } from '@/lib/pulseScope';
 
@@ -45,7 +46,7 @@ export function usePulseConversation(userId: string | undefined, scope: PulseSco
           return { id: metadata?.homeTurnId ? `${metadata.homeTurnId}:${row.role}` : row.id, role: row.role as 'user' | 'assistant', content: row.content,
             actions: validateHomeActions(metadata?.homeActions), sources: validatePulseSources(metadata?.contextSources), retrievedSources: validatePulseRetrievalSources(metadata?.retrievalSources),
             memorySuggestions: parseMemorySuggestions(metadata?.memorySuggestions), commitmentCheck: parseCommitmentCheck(metadata?.commitmentCheck),
-            taskSuggestions: parseTaskSuggestions(metadata?.taskSuggestions) };
+            taskSuggestions: parseTaskSuggestions(metadata?.taskSuggestions), nextAction: readNextAction(metadata?.nextAction) };
         });
         const last = data?.[0];
         const turnId = (last?.metadata as Record<string, unknown> | null)?.homeTurnId;
@@ -86,6 +87,7 @@ export function usePulseConversation(userId: string | undefined, scope: PulseSco
         onText: chunk => update(message => ({ ...message, content: message.content + chunk })),
         onStatus: status => update(message => ({ ...message, status })),
         onTaskSuggestions: taskSuggestions => update(message => ({ ...message, taskSuggestions })),
+        onNextAction: nextAction => update(message => ({ ...message, nextAction })),
         onActions: actions => { update(message => ({ ...message, actions })); trackInvestorCards(actions, 'widget'); },
         onSources: sources => { update(message => ({ ...message, sources })); if (alive()) setState(previous => ({ ...previous, notice: pulseSourceNotice(sources) })); },
         onRetrievedSources: retrievedSources => update(message => ({ ...message, retrievedSources })),

@@ -3,6 +3,7 @@ import { validateHomeActions, type PulseHomeAction } from '@/lib/pulseHome';
 import { validatePulseRetrievalSources, validatePulseSources, type PulseRetrievalReference, type PulseSourceReference } from '@/lib/pulseSources';
 import { parseCommitmentCheck, parseMemorySuggestions, type CommitmentCheck, type MemorySuggestion } from '@/lib/pulseMemory';
 import { parseTaskSuggestions, type TaskSuggestion } from '@/lib/pulseActions';
+import { readNextAction, type PulseNextAction } from '@/lib/pulseNextAction';
 import type { PulseToolState } from '@/lib/pulseToolState';
 
 const CONTEXT_CHANGED = 'Your Pulse context changed. Refresh the page to continue in the correct conversation.';
@@ -23,6 +24,7 @@ export async function streamPulseHome(input: {
   onMemorySuggestions?: (suggestions: MemorySuggestion[]) => void;
   onCommitmentCheck?: (commitment: CommitmentCheck) => void;
   onTaskSuggestions?: (tasks: TaskSuggestion[]) => void;
+  onNextAction?: (nextAction: PulseNextAction) => void;
   surface?: 'pulse_home' | 'pulse_widget'; pagePath?: string;
   /** The open tool's state summary (widget only); the server validates it. */
   toolState?: PulseToolState | null;
@@ -66,6 +68,7 @@ export async function streamPulseHome(input: {
         if (event.type === 'memory_suggestions') { const suggestions = parseMemorySuggestions(event.suggestions); if (suggestions.length) input.onMemorySuggestions?.(suggestions); }
         if (event.type === 'commitment_check') { const commitment = parseCommitmentCheck(event.commitment); if (commitment) input.onCommitmentCheck?.(commitment); }
         if (event.type === 'task_suggestions') { const tasks = parseTaskSuggestions(event.tasks); if (tasks.length) input.onTaskSuggestions?.(tasks); }
+        if (event.type === 'next_action') { const nextAction = readNextAction(event.nextAction); if (nextAction) input.onNextAction?.(nextAction); }
         if (event.type === 'complete') complete = true;
       }
       if (done) break;
