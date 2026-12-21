@@ -176,6 +176,8 @@ function JourneyPostEditor({ userId, name, avatarUrl, onPublished, focusOnOpen =
       });
       captureEvent('profile_update_published', {
         source: draftSource ?? 'manual',
+        milestone: link.milestone_key ?? null,
+        linked_project: Boolean(link.project_id),
         room_kind: roomKind,
         scheduled: Boolean(schedule),
         has_photo: Boolean(insertedPost.image_path),
