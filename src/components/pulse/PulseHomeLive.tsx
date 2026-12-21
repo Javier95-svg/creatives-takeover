@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { DashboardDataProvider, useDashboardData } from '@/contexts/DashboardDataContext';
 import { useStartupCommandCenter } from '@/hooks/useStartupCommandCenter';
@@ -9,6 +10,7 @@ import { useAccountHomeDigest } from '@/hooks/useAccountHomeDigest';
 import { personaChips, personaFocus, personaHome, personaInterestSummary } from '@/lib/personaHome';
 import { pulseScope, type PulseScope } from '@/lib/pulseScope';
 import { supabase } from '@/integrations/supabase/client';
+import type { Json } from '@/integrations/supabase/types';
 import { homePriorities, validateHomeActions, type PulseHomeConcept, type PulseHomeMessage } from '@/lib/pulseHome';
 import { streamPulseHome } from '@/services/pulseHomeStream';
 import { getDashboardTool } from '@/config/dashboardToolRegistry';
@@ -57,6 +59,9 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
   );
   const [messages, setMessages] = useState<PulseHomeMessage[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
+  // "Save this chat": kept at the top of Conversations (business_context.savedAt).
+  const [saved, setSaved] = useState(false);
+  const saving = useRef(false);
   const [loading, setLoading] = useState(true);
   const [historyReady, setHistoryReady] = useState(false);
   const [streaming, setStreaming] = useState(false);
@@ -98,11 +103,12 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
 
   // Shows one saved conversation with its full history, and flags a turn that
   // never got its answer so the founder can retry it.
-  const loadHistory = useCallback(async (conversation: { id: string; session_id: string }) => {
+  const loadHistory = useCallback(async (conversation: { id: string; session_id: string; saved?: boolean }) => {
     const { data, error: messageError } = await homeDb.from('chatbot_messages').select('id, role, content, metadata').eq('conversation_id', conversation.id).order('created_at', { ascending: false }).limit(100).abortSignal(storageRequests.current.signal);
     if (messageError) throw messageError;
     if (!alive.current) return;
     setSessionId(conversation.session_id);
+    setSaved(Boolean(conversation.saved));
     setHistoryReady(true);
     const history = [...(data ?? [])].reverse().filter(row => row.role === 'user' || row.role === 'assistant').map(row => {
       const metadata = row.metadata as Record<string, unknown> | null;
@@ -125,10 +131,10 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
     setLoading(true); setError(''); setHistoryReady(false); pending.current = null;
     try {
       // The most recently active conversation, so one reopened from the history stays open.
-      const { data: conversation, error } = await homeDb.from('chatbot_conversations').select('id, session_id').eq('user_id', userId).eq('purpose', 'pulse_home').contains('business_context', { pulseScope: { ...scope } }).or('business_context->pulseScope->>channel.is.null,business_context->pulseScope->>channel.eq.home').order('updated_at', { ascending: false }).limit(1).abortSignal(storageRequests.current.signal).maybeSingle();
+      const { data: conversation, error } = await homeDb.from('chatbot_conversations').select('id, session_id, business_context').eq('user_id', userId).eq('purpose', 'pulse_home').contains('business_context', { pulseScope: { ...scope } }).or('business_context->pulseScope->>channel.is.null,business_context->pulseScope->>channel.eq.home').order('updated_at', { ascending: false }).limit(1).abortSignal(storageRequests.current.signal).maybeSingle();
       if (error) throw error;
       if (!conversation) { if (alive.current) { setSessionId(null); setMessages([]); setHistoryReady(true); } return; }
-      await loadHistory(conversation);
+      await loadHistory({ id: conversation.id, session_id: conversation.session_id, saved: typeof (conversation.business_context as { savedAt?: unknown } | null)?.savedAt === 'string' });
     } catch {
       outcome = 'failure';
       if (alive.current) setError('Could not restore your conversation. Check the connection and Pulse Home migration, then retry.');
@@ -179,7 +185,7 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
     if (busy.current) return;
     busy.current = true; setLoading(true); setError('');
     retryAction.current = 'new';
-    try { const id = await createConversation(); if (alive.current) { setSessionId(id); setMessages([]); setHistoryReady(true); pending.current = null; } }
+    try { const id = await createConversation(); if (alive.current) { setSessionId(id); setSaved(false); setMessages([]); setHistoryReady(true); pending.current = null; } }
     catch (error) { if (alive.current) setError(error instanceof Error ? error.message : 'Could not start a conversation.'); }
     finally { busy.current = false; if (alive.current) setLoading(false); }
   };
@@ -187,14 +193,36 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
   const openConversation = async (conversation: PulseConversationSummary) => {
     if (busy.current) return false;
     busy.current = true; setLoading(true); setError(''); pending.current = null;
-    try { await loadHistory({ id: conversation.id, session_id: conversation.sessionId }); return true; }
+    try { await loadHistory({ id: conversation.id, session_id: conversation.sessionId, saved: conversation.saved }); return true; }
     catch { return false; }
     finally { busy.current = false; if (alive.current) setLoading(false); }
   };
   // Deleting the open conversation returns to the home; the next message starts a new one.
   const conversationDeleted = (conversation: PulseConversationSummary) => {
     if (conversation.sessionId !== sessionId) return;
-    setSessionId(null); setMessages([]); setError(''); pending.current = null;
+    setSessionId(null); setSaved(false); setMessages([]); setError(''); pending.current = null;
+  };
+  // Every conversation is stored already; saving pins it to the top of
+  // Conversations so the founder can find the thread again later.
+  const toggleSave = async () => {
+    if (!sessionId || saving.current) return;
+    const next = !saved;
+    saving.current = true; setSaved(next);
+    try {
+      const { data: row, error: readError } = await homeDb.from('chatbot_conversations').select('business_context').eq('session_id', sessionId).eq('user_id', userId).eq('purpose', 'pulse_home').maybeSingle();
+      if (readError || !row) throw new Error('unavailable');
+      // pulseScope is kept as it is: the database refuses any change to it.
+      const context = { ...((row.business_context as Record<string, unknown> | null) ?? {}) };
+      if (next) context.savedAt = new Date().toISOString(); else delete context.savedAt;
+      const { data, error: saveError } = await homeDb.from('chatbot_conversations').update({ business_context: context as Json }).eq('session_id', sessionId).eq('user_id', userId).eq('purpose', 'pulse_home').select('id');
+      if (saveError || !data?.length) throw new Error('refused');
+      toast.success(next ? 'Chat saved. Find it at the top of Conversations.' : 'Removed from saved chats.');
+      setHistoryVersion(version => version + 1);
+      captureEvent('pulse_conversation_saved', { surface: 'home', saved: next });
+    } catch {
+      if (alive.current) setSaved(!next);
+      toast.error(next ? 'This chat could not be saved. Please retry.' : 'This chat could not be unsaved. Please retry.');
+    } finally { saving.current = false; }
   };
 
   // Memory, follow-ups and "Pulse noticed" are for founders and builders.
@@ -229,7 +257,7 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
     onInvestorClick={(action, rank) => trackPulseInvestorProfileClicked({ surface: 'home', investor_id: action.id, rank, is_pro: !action.locked })}
     onMentorClick={(action, rank, turnId) => trackPulseMentorClicked(action.id, turnId, 'home', rank)}
     onSourceClick={action => trackPulseSourceOpened(action.kind, action.id, 'home')}
-    onSend={text => { void send(text); }} onNew={() => { void newConversation(); }} onRetry={() => {
+    onSend={text => { void send(text); }} onNew={() => { void newConversation(); }} saved={saved} onToggleSave={sessionId ? () => { void toggleSave(); } : undefined} onRetry={() => {
       if (retryAction.current === 'new') void newConversation();
       else if (retryAction.current === 'send' && pending.current) void send(pending.current.text, true);
       else void restore();

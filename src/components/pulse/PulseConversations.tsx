@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { History, MessageSquare, Trash2 } from 'lucide-react';
+import { BookmarkCheck, History, MessageSquare, Trash2 } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import type { PulseScope } from '@/lib/pulseScope';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
+import { briefPreview, plain } from '@/lib/pulseConversationPreview';
 
 const homeDb = supabase.schema('public');
 
@@ -11,10 +12,7 @@ const homeDb = supabase.schema('public');
 // the count shows "100+" rather than a wrong number.
 const LIST_LIMIT = 100;
 
-export interface PulseConversationSummary { id: string; sessionId: string; title: string; preview: string; lastActiveAt: string }
-
-/** Markdown answers read as plain text in a one-line preview. */
-const plain = (text: string) => text.replace(/```[\s\S]*?```/g, ' ').replace(/[#>*_`~|]|\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\s+/g, ' ').trim();
+export interface PulseConversationSummary { id: string; sessionId: string; title: string; preview: string; lastActiveAt: string; saved: boolean }
 
 function formatWhen(iso: string) {
   const date = new Date(iso);
@@ -53,7 +51,7 @@ export function PulseConversations({ userId, scope, currentSessionId, refreshKey
 
   const load = useCallback(async () => {
     const { data, error: loadError } = await homeDb.from('chatbot_conversations')
-      .select('id, session_id, updated_at, chatbot_messages(role, content, created_at)')
+      .select('id, session_id, updated_at, business_context, chatbot_messages(role, content, created_at)')
       .eq('user_id', userId).eq('purpose', 'pulse_home').contains('business_context', { pulseScope: { ...scope } })
       .or('business_context->pulseScope->>channel.is.null,business_context->pulseScope->>channel.eq.home')
       .order('updated_at', { ascending: false })
@@ -62,11 +60,11 @@ export function PulseConversations({ userId, scope, currentSessionId, refreshKey
       .limit(2, { referencedTable: 'chatbot_messages' })
       .limit(LIST_LIMIT);
     if (loadError) { setError('Your conversations could not be loaded.'); return; }
-    const rows = (data ?? []) as unknown as { id: string; session_id: string; updated_at: string; chatbot_messages: { role: string; content: string }[] }[];
+    const rows = (data ?? []) as unknown as { id: string; session_id: string; updated_at: string; business_context: { savedAt?: unknown } | null; chatbot_messages: { role: string; content: string }[] }[];
     setItems(rows.filter(row => row.chatbot_messages?.length).map(row => {
       const question = row.chatbot_messages.find(message => message.role === 'user');
       const answer = row.chatbot_messages.find(message => message.role === 'assistant');
-      return { id: row.id, sessionId: row.session_id, title: plain(question?.content ?? '') || 'Conversation with Pulse', preview: plain(answer?.content ?? ''), lastActiveAt: row.updated_at };
+      return { id: row.id, sessionId: row.session_id, title: plain(question?.content ?? '') || 'Conversation with Pulse', preview: briefPreview(answer?.content ?? ''), lastActiveAt: row.updated_at, saved: typeof row.business_context?.savedAt === 'string' };
     }));
     setCapped(rows.length === LIST_LIMIT);
     setLoaded(true); setError('');
@@ -112,7 +110,7 @@ export function PulseConversations({ userId, scope, currentSessionId, refreshKey
       <DialogContent className="flex flex-col gap-4 sm:max-w-lg" style={{ maxHeight: '85vh' }}>
         <DialogHeader>
           <DialogTitle>Your conversations with Pulse</DialogTitle>
-          <DialogDescription>{scope.projectId ? 'Everything you have asked Pulse about this project' : 'Everything you have asked Pulse'}, most recent first. Open one to pick up where you left off.</DialogDescription>
+          <DialogDescription>{scope.projectId ? 'Everything you have asked Pulse about this project' : 'Everything you have asked Pulse'}. Saved chats come first, then the most recent. Open one to pick up where you left off.</DialogDescription>
         </DialogHeader>
         {error && <p role="alert" className="text-sm text-destructive">{error} <button type="button" onClick={() => void load()} className="underline">Retry</button></p>}
         {!loaded && !error && <p role="status" className="text-sm text-muted-foreground">Loading your conversations…</p>}
@@ -122,9 +120,12 @@ export function PulseConversations({ userId, scope, currentSessionId, refreshKey
           <p className="mt-1 text-sm text-muted-foreground">Ask Pulse anything and the conversation is saved here, so you can come back to it later.</p>
         </div>}
         {items.length > 0 && <ul className="-mx-1 space-y-1 overflow-y-auto px-1">
-          {items.map(item => {
+          {/* Saved chats stay on top; the rest follow, most recent first. */}
+          {[...items.filter(item => item.saved), ...items.filter(item => !item.saved)].map((item, index, ordered) => {
+            const heading = items.some(row => row.saved) && (index === 0 || ordered[index - 1].saved !== item.saved)
+              ? <li key={`${item.id}:heading`} aria-hidden="true" className={cn('px-4 pb-1 text-[11px] font-semibold uppercase tracking-widest text-muted-foreground', index > 0 && 'pt-3')}>{item.saved ? 'Saved' : 'Recent'}</li> : null;
             const current = item.sessionId === currentSessionId;
-            return <li key={item.id} className={cn('group relative rounded-xl border border-transparent transition-colors hover:border-border hover:bg-muted/40', current && 'border-border bg-muted/40')}>
+            return [heading, <li key={item.id} className={cn('group relative rounded-xl border border-transparent transition-colors hover:border-border hover:bg-muted/40', current && 'border-border bg-muted/40')}>
               {confirming === item.id
                 ? <div className="flex flex-wrap items-center gap-3 px-4 py-3 text-sm">
                     <span className="min-w-0 flex-1 text-foreground">Delete this conversation? This cannot be undone.</span>
@@ -134,17 +135,18 @@ export function PulseConversations({ userId, scope, currentSessionId, refreshKey
                 : <>
                     <button type="button" disabled={disabled || working !== null} onClick={() => void openConversation(item)} className="block w-full rounded-xl px-4 py-3 pr-12 text-left disabled:cursor-not-allowed disabled:opacity-60">
                       <span className="flex items-baseline gap-2">
+                        {item.saved && <BookmarkCheck aria-label="Saved" className="h-3.5 w-3.5 shrink-0 self-center text-primary" />}
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">{item.title}</span>
                         <span className="shrink-0 text-xs text-muted-foreground">{current ? 'Open now' : formatWhen(item.lastActiveAt)}</span>
                       </span>
-                      {item.preview && <span className="mt-1 line-clamp-2 block text-xs leading-5 text-muted-foreground">{item.preview}</span>}
+                      {item.preview && <span className="mt-1 line-clamp-2 text-xs leading-5 text-muted-foreground">{item.preview}</span>}
                     </button>
                     <button type="button" aria-label={`Delete “${item.title}”`} disabled={working !== null} onClick={() => setConfirming(item.id)}
                       className="absolute right-2 top-2.5 rounded-md p-1.5 text-muted-foreground opacity-60 transition-opacity hover:text-destructive group-hover:opacity-100 focus-visible:opacity-100 disabled:opacity-30">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </>}
-            </li>;
+            </li>];
           })}
         </ul>}
         {disabled && items.length > 0 && <p className="text-xs text-muted-foreground">Pulse is answering. You can switch conversations when it finishes.</p>}

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import type { ReactNode } from 'react';
-import { ArrowRight, ArrowUp, ChevronDown, Plus, Sparkles } from 'lucide-react';
+import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChevronDown, Sparkles, SquarePen } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { cn } from '@/lib/utils';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { enterWorkspaceRoute } from '@/lib/workspaceNavigation';
 import { STAGE_EXAMPLE_QUESTION, toolNameForRoute } from '@/lib/pulseHomeShortcuts';
 import { BIZMAP_STAGE_ORDER } from '@/lib/bizmapStageOrder';
@@ -31,6 +32,10 @@ export interface PulseHomeViewProps {
   error?: string;
   onSend?: (text: string) => void;
   onNew?: () => void;
+  /** The open conversation is kept at the top of Conversations. */
+  saved?: boolean;
+  /** Absent hides "Save this chat" (no conversation stored yet). */
+  onToggleSave?: () => void;
   onRetry?: () => void;
   /** Set for mentors, marketplace members and investors. Absent means the
       founder home (PulseFounderHome until a conversation starts). */
@@ -58,7 +63,7 @@ export interface PulseHomeViewProps {
   onSourceClick?: (action: PulseHomeAction) => void;
 }
 
-export function PulseHomeView({ concept, name, stage, projectName, assignedStage, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras }: PulseHomeViewProps) {
+export function PulseHomeView({ concept, name, stage, projectName, assignedStage, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, saved = false, onToggleSave, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras }: PulseHomeViewProps) {
   const [input, setInput] = useState('');
   const [showPriorities, setShowPriorities] = useState(false);
   const [headline, setHeadline] = useState(0);
@@ -161,11 +166,15 @@ export function PulseHomeView({ concept, name, stage, projectName, assignedStage
   return <section aria-label="Pulse home" data-telemetry-private className={cn('ph-no-capture ph-mask pulse-home relative isolate flex min-h-0 flex-1 flex-col overflow-hidden', `pulse-home--${concept}`, active && 'pulse-home--chat')}>
     <div className="pulse-home-wallpaper pointer-events-none absolute inset-0 -z-10 overflow-hidden" aria-hidden="true"><PulseGuillocheWallpaper /></div>
     <div className="pulse-home-content">
+    {/* Stays in view while the conversation scrolls. */}
+    {active && <div className="shrink-0 px-6 pt-3 lg:px-12"><div className="mx-auto flex w-full max-w-3xl justify-end gap-1">
+      <ChatTool label="New conversation" onClick={onNew} disabled={streaming || loading}><SquarePen className="h-4 w-4" /></ChatTool>
+      {onToggleSave && <ChatTool label={saved ? 'Saved. Click to unsave' : 'Save this chat'} onClick={onToggleSave} pressed={saved}>
+        {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
+      </ChatTool>}
+    </div></div>}
     <div className="pulse-home-scroll min-h-0 flex-1 overflow-y-auto px-6 lg:px-12">
-      <div className={cn('pulse-home-column mx-auto w-full max-w-3xl', active ? 'pt-6' : 'pt-16 lg:pt-20')}>
-        {active && <div className="mb-6 flex justify-end">
-          <button type="button" onClick={onNew} disabled={streaming || loading} className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"><Plus className="h-3.5 w-3.5" />New conversation</button>
-        </div>}
+      <div className={cn('pulse-home-column mx-auto w-full max-w-3xl', active ? 'pt-2' : 'pt-16 lg:pt-20')}>
         <header className={cn('pulse-home-hero', !active && concept !== 'command-center' && 'text-center')}>
           {persona && !active && <div className="mb-4 flex flex-wrap items-center justify-center gap-2">
             <span className="rounded-full border border-border/60 bg-card/60 px-3 py-1 text-xs font-medium text-foreground">{persona.label}</span>
@@ -221,4 +230,15 @@ export function PulseHomeView({ concept, name, stage, projectName, assignedStage
     </div>
     </div>
   </section>;
+}
+
+/** An icon button in the conversation toolbar, named by its tooltip. */
+function ChatTool({ label, onClick, disabled, pressed, children }: { label: string; onClick?: () => void; disabled?: boolean; pressed?: boolean; children: ReactNode }) {
+  return <Tooltip>
+    <TooltipTrigger asChild>
+      <button type="button" aria-label={label} aria-pressed={pressed} onClick={onClick} disabled={disabled}
+        className="rounded-lg border border-transparent p-2 text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground disabled:opacity-50">{children}</button>
+    </TooltipTrigger>
+    <TooltipContent side="bottom">{label}</TooltipContent>
+  </Tooltip>;
 }
