@@ -5,6 +5,8 @@ import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChevronDown, Sparkles, Sq
 import ReactMarkdown from 'react-markdown';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { CHAT_NAME_LIMIT, cleanChatName } from '@/lib/pulseConversationPreview';
 import { enterWorkspaceRoute } from '@/lib/workspaceNavigation';
 import { STAGE_EXAMPLE_QUESTION, toolNameForRoute } from '@/lib/pulseHomeShortcuts';
 import { BIZMAP_STAGE_ORDER } from '@/lib/bizmapStageOrder';
@@ -34,8 +36,12 @@ export interface PulseHomeViewProps {
   onNew?: () => void;
   /** The open conversation is kept at the top of Conversations. */
   saved?: boolean;
-  /** Absent hides "Save this chat" (no conversation stored yet). */
-  onToggleSave?: () => void;
+  /** The name it was saved under; otherwise the suggested name. */
+  saveName?: string;
+  /** Saves (or renames) the chat; resolves false when it failed. Absent
+      hides "Save this chat" (no conversation stored yet). */
+  onSave?: (name: string) => Promise<boolean>;
+  onUnsave?: () => Promise<boolean>;
   onRetry?: () => void;
   /** Set for mentors, marketplace members and investors. Absent means the
       founder home (PulseFounderHome until a conversation starts). */
@@ -63,7 +69,7 @@ export interface PulseHomeViewProps {
   onSourceClick?: (action: PulseHomeAction) => void;
 }
 
-export function PulseHomeView({ concept, name, stage, projectName, assignedStage, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, saved = false, onToggleSave, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras }: PulseHomeViewProps) {
+export function PulseHomeView({ concept, name, stage, projectName, assignedStage, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, saved = false, saveName = '', onSave, onUnsave, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras }: PulseHomeViewProps) {
   const [input, setInput] = useState('');
   const [showPriorities, setShowPriorities] = useState(false);
   const [headline, setHeadline] = useState(0);
@@ -169,9 +175,7 @@ export function PulseHomeView({ concept, name, stage, projectName, assignedStage
     {/* Stays in view while the conversation scrolls. */}
     {active && <div className="shrink-0 px-6 pt-3 lg:px-12"><div className="mx-auto flex w-full max-w-3xl justify-end gap-1">
       <ChatTool label="New conversation" onClick={onNew} disabled={streaming || loading}><SquarePen className="h-4 w-4" /></ChatTool>
-      {onToggleSave && <ChatTool label={saved ? 'Saved. Click to unsave' : 'Save this chat'} onClick={onToggleSave} pressed={saved}>
-        {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
-      </ChatTool>}
+      {onSave && <SaveChat saved={saved} name={saveName} onSave={onSave} onUnsave={onUnsave} />}
     </div></div>}
     <div className="pulse-home-scroll min-h-0 flex-1 overflow-y-auto px-6 lg:px-12">
       <div className={cn('pulse-home-column mx-auto w-full max-w-3xl', active ? 'pt-2' : 'pt-16 lg:pt-20')}>
@@ -230,6 +234,64 @@ export function PulseHomeView({ concept, name, stage, projectName, assignedStage
     </div>
     </div>
   </section>;
+}
+
+/**
+ * "Save this chat": the founder names the chat so it is easy to find in
+ * Conversations. Opened again on a saved chat, it renames or unsaves it.
+ */
+function SaveChat({ saved, name, onSave, onUnsave }: { saved: boolean; name: string; onSave: (name: string) => Promise<boolean>; onUnsave?: () => Promise<boolean> }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(name);
+  const [working, setWorking] = useState(false);
+  useEffect(() => { if (open) setDraft(name); }, [open, name]);
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const clean = cleanChatName(draft);
+    if (!clean || working) return;
+    setWorking(true);
+    const ok = await onSave(clean);
+    setWorking(false);
+    if (ok) setOpen(false);
+  };
+  const unsave = async () => {
+    if (!onUnsave || working) return;
+    setWorking(true);
+    const ok = await onUnsave();
+    setWorking(false);
+    if (ok) setOpen(false);
+  };
+  const label = saved ? 'Saved chat: rename or unsave' : 'Save this chat';
+  return <Popover open={open} onOpenChange={setOpen}>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <PopoverTrigger asChild>
+          <button type="button" aria-label={label} aria-pressed={saved}
+            className="rounded-lg border border-transparent p-2 text-muted-foreground transition-colors hover:border-border hover:bg-muted hover:text-foreground">
+            {saved ? <BookmarkCheck className="h-4 w-4 text-primary" /> : <Bookmark className="h-4 w-4" />}
+          </button>
+        </PopoverTrigger>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{saved ? 'Saved' : 'Save this chat'}</TooltipContent>
+    </Tooltip>
+    <PopoverContent align="end" className="w-80">
+      <form onSubmit={event => { void submit(event); }} className="space-y-3">
+        <label className="block space-y-1.5">
+          <span className="text-sm font-medium text-foreground">{saved ? 'Rename this chat' : 'Name this chat'}</span>
+          <span className="block text-xs text-muted-foreground">Saved chats stay at the top of Conversations under this name.</span>
+          <input autoFocus value={draft} maxLength={CHAT_NAME_LIMIT} onChange={event => setDraft(event.target.value)} onFocus={event => event.currentTarget.select()}
+            className="mt-1 h-9 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" placeholder="e.g. Buyer persona plan" />
+        </label>
+        <div className="flex items-center justify-between gap-2">
+          {saved && onUnsave ? <button type="button" disabled={working} onClick={() => { void unsave(); }} className="text-xs text-muted-foreground underline-offset-2 hover:text-destructive hover:underline disabled:opacity-50">Remove from saved</button> : <span />}
+          <div className="flex gap-2">
+            <button type="button" onClick={() => setOpen(false)} className="rounded-md px-3 py-1.5 text-sm text-muted-foreground hover:text-foreground">Cancel</button>
+            <button type="submit" disabled={working || !cleanChatName(draft)} className="rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground disabled:opacity-50">{saved ? 'Rename' : 'Save'}</button>
+          </div>
+        </div>
+      </form>
+    </PopoverContent>
+  </Popover>;
 }
 
 /** An icon button in the conversation toolbar, named by its tooltip. */

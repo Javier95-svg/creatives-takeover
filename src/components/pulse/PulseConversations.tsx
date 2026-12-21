@@ -4,7 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import type { PulseScope } from '@/lib/pulseScope';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { cn } from '@/lib/utils';
-import { briefPreview, plain } from '@/lib/pulseConversationPreview';
+import { briefPreview, plain, savedChatName } from '@/lib/pulseConversationPreview';
 
 const homeDb = supabase.schema('public');
 
@@ -12,7 +12,7 @@ const homeDb = supabase.schema('public');
 // the count shows "100+" rather than a wrong number.
 const LIST_LIMIT = 100;
 
-export interface PulseConversationSummary { id: string; sessionId: string; title: string; preview: string; lastActiveAt: string; saved: boolean }
+export interface PulseConversationSummary { id: string; sessionId: string; title: string; preview: string; lastActiveAt: string; saved: boolean; savedName: string | null }
 
 function formatWhen(iso: string) {
   const date = new Date(iso);
@@ -60,11 +60,14 @@ export function PulseConversations({ userId, scope, currentSessionId, refreshKey
       .limit(2, { referencedTable: 'chatbot_messages' })
       .limit(LIST_LIMIT);
     if (loadError) { setError('Your conversations could not be loaded.'); return; }
-    const rows = (data ?? []) as unknown as { id: string; session_id: string; updated_at: string; business_context: { savedAt?: unknown } | null; chatbot_messages: { role: string; content: string }[] }[];
+    const rows = (data ?? []) as unknown as { id: string; session_id: string; updated_at: string; business_context: { savedAt?: unknown; savedTitle?: unknown } | null; chatbot_messages: { role: string; content: string }[] }[];
     setItems(rows.filter(row => row.chatbot_messages?.length).map(row => {
       const question = row.chatbot_messages.find(message => message.role === 'user');
       const answer = row.chatbot_messages.find(message => message.role === 'assistant');
-      return { id: row.id, sessionId: row.session_id, title: plain(question?.content ?? '') || 'Conversation with Pulse', preview: briefPreview(answer?.content ?? ''), lastActiveAt: row.updated_at, saved: typeof row.business_context?.savedAt === 'string' };
+      const saved = typeof row.business_context?.savedAt === 'string';
+      const savedName = saved ? savedChatName(row.business_context) : null;
+      // A saved chat is listed under the name the founder gave it.
+      return { id: row.id, sessionId: row.session_id, title: savedName ?? (plain(question?.content ?? '') || 'Conversation with Pulse'), preview: briefPreview(answer?.content ?? ''), lastActiveAt: row.updated_at, saved, savedName };
     }));
     setCapped(rows.length === LIST_LIMIT);
     setLoaded(true); setError('');

@@ -34,3 +34,16 @@ test('a short answer is shown as it is, in plain text', () => {
   assert.equal(briefPreview('**Yes.** Open [ICP Builder](/icp).'), 'Yes. Open ICP Builder.');
   assert.equal(briefPreview(''), '');
 });
+
+test('a chat name is one trimmed line of at most 80 characters', async () => {
+  const { cleanChatName, defaultChatName, savedChatName } = await import('../src/lib/pulseConversationPreview.ts');
+  assert.equal(cleanChatName('  Buyer\n persona   plan '), 'Buyer persona plan');
+  assert.equal(cleanChatName('x'.repeat(120)).length, 80);
+  assert.equal(defaultChatName('Which channel brought my best users?'), 'Which channel brought my best users?');
+  const long = defaultChatName('How should we flesh out our target buyer persona before running outreach to incubators?');
+  assert.ok(long.endsWith('…') && long.length <= 61, long);
+  assert.equal(savedChatName({ savedTitle: '  Persona plan ' }), 'Persona plan');
+  assert.equal(savedChatName({ savedTitle: '   ' }), null);
+  assert.equal(savedChatName({ savedAt: '2026-12-21' }), null);
+  assert.equal(savedChatName(null), null);
+});
