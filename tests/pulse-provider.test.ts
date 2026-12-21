@@ -131,10 +131,15 @@ test('when Gemini writes first after the hedge started Lovable, Gemini wins and 
   });
 });
 
-test('an overloaded Gemini model sits out later calls; a 404 does not', async () => {
+test('a Gemini model that timed out sits out later calls; a fast 503 or a 404 does not', async () => {
+  await withGateway((call, signal) => call.url === GEMINI_OPENAI_URL ? later(300, () => sse(delta('late', 'stop')), signal) : sse(delta('ok', 'stop')), async () => {
+    await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], { ...streamOptions(), connectTimeoutMs: () => 30 });
+    assert.ok((await pulseCandidates([PULSE_QUICK_SPEC])).every(candidate => candidate.provider !== 'gemini'));
+  });
+  // A quick refusal costs about a second to retry, so the model stays in.
   await withGateway(call => call.url === GEMINI_OPENAI_URL ? new Response('high demand', { status: 503 }) : sse(delta('ok', 'stop')), async () => {
     await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], streamOptions());
-    assert.ok((await pulseCandidates([PULSE_QUICK_SPEC])).every(candidate => candidate.provider !== 'gemini'));
+    assert.ok((await pulseCandidates([PULSE_QUICK_SPEC])).some(candidate => candidate.provider === 'gemini'));
   });
   await withGateway(call => call.url === GEMINI_OPENAI_URL ? new Response('not found', { status: 404 }) : sse(delta('ok', 'stop')), async () => {
     await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], streamOptions());
@@ -142,11 +147,13 @@ test('an overloaded Gemini model sits out later calls; a 404 does not', async ()
   });
 });
 
-test('a JSON object wrapped in a one-item list is accepted; other shapes are not', async () => {
+test('a JSON object is read when wrapped in a list or encoded twice; other shapes are named, not shown', async () => {
   assert.deepEqual(readJsonObject('[{"depth":"quick"}]'), { depth: 'quick' });
+  assert.deepEqual(readJsonObject('[{"a":1},{"b":2}]'), { a: 1 });
+  assert.deepEqual(readJsonObject(JSON.stringify(JSON.stringify({ depth: 'strategy' }))), { depth: 'strategy' });
   assert.deepEqual(readJsonObject('```json\n{"a":1}\n```'), { a: 1 });
-  assert.throws(() => readJsonObject('[{"a":1},{"b":2}]'), /not a JSON object/);
-  assert.throws(() => readJsonObject('"text"'), /not a JSON object/);
+  assert.throws(() => readJsonObject('[1,2]'), /not a JSON object \(array of 2\)/);
+  assert.throws(() => readJsonObject('"secret words"'), (error: Error) => /not a JSON object \(string\)/.test(error.message) && !error.message.includes('secret'));
   await withGateway(() => Response.json({ choices: [{ message: { content: '[{"depth":"quick"}]' }, finish_reason: 'stop' }] }), async () => {
     const result = await pulseJson('test', [PULSE_PLANNER_SPEC], [{ role: 'user', content: 'json' }], { maxTokens: 1024, timeoutMs: 5000, totalMs: 10000 });
     assert.equal(result.provider, 'gemini');

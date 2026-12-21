@@ -59,6 +59,8 @@ function markSlow(candidate: PulseCandidate) {
 /** For tests: forget which models were slow. */
 export function resetPulseModelCooldowns() { slowUntil.clear(); }
 const SLOW_ERROR = /abort|timed? ?out|stalled|exceeded time/i;
+/** A 429/5xx counts as slow only when it took this long; a fast refusal costs ~1 s to retry. */
+const SLOW_REFUSAL_MS = 5000;
 
 /** Gemini models in the order given (minus any cooling down), then the free fallbacks. */
 export async function pulseCandidates(models: PulseModelSpec[]): Promise<PulseCandidate[]> {
@@ -121,17 +123,28 @@ async function failure(label: string, candidate: PulseCandidate, started: number
     ms: Date.now() - started,
   };
   if (response && isDeadKeyError(new ProviderError('', response.status, body))) trip(candidate.provider, label);
-  if (attempt.status === 429 || (attempt.status ?? 0) >= 500 || (attempt.status === null && SLOW_ERROR.test(attempt.error))) markSlow(candidate);
+  // Bench a model only for time actually lost: benching on fast 503s sent the
+  // planner to Lovable (3-5 s instead of 1-2 s) for minutes (2026-12-21).
+  const refused = attempt.status === 429 || (attempt.status ?? 0) >= 500;
+  if ((refused && attempt.ms >= SLOW_REFUSAL_MS) || (attempt.status === null && SLOW_ERROR.test(attempt.error))) markSlow(candidate);
   logAttempt(label, attempt);
   return attempt;
 }
 
-/** A JSON object, also when a model wraps it in a one-item list (gemini-3.5-flash-lite did, 2026-12-21). */
+const isObject = (value: unknown): value is Record<string, unknown> => Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+const shapeOf = (value: unknown) => Array.isArray(value) ? `array of ${value.length}` : value === null ? 'null' : typeof value;
+
+/**
+ * A JSON object, also when a model wraps it in a list or encodes it twice as a
+ * string (gemini-3.5-flash-lite returned a non-object twice on 2026-12-21). A
+ * rejected reply names its shape, never its content.
+ */
 export function readJsonObject(content: string): Record<string, unknown> {
-  const parsed = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-  const data = Array.isArray(parsed) && parsed.length === 1 ? parsed[0] : parsed;
-  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not a JSON object');
-  return data as Record<string, unknown>;
+  let parsed: unknown = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  if (typeof parsed === 'string' && /^\s*[[{]/.test(parsed)) parsed = JSON.parse(parsed);
+  if (Array.isArray(parsed) && isObject(parsed[0])) parsed = parsed[0];
+  if (!isObject(parsed)) throw new Error(`not a JSON object (${shapeOf(parsed)})`);
+  return parsed;
 }
 
 export interface PulseJsonResult { data: Record<string, unknown>; provider: ProviderName; model: string; attempts: PulseAttempt[] }

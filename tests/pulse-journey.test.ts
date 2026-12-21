@@ -191,12 +191,13 @@ async function turn(db: PulseDatabase, message: string, answer: string) {
   const original = globalThis.fetch;
   (globalThis as any).Deno = { env: { get: () => 'test-only-key' } };
   const prompts: string[] = [];
+  const answerCalls: { messages: { role: string; content: string }[] }[] = [];
   const jsonCalls: { messages: { role: string; content: string }[] }[] = [];
   resetPulseModelCooldowns();
   globalThis.fetch = async (url, init) => {
     if (String(url).endsWith('/models')) return Response.json({ data: [] });
     const body = JSON.parse(String(init?.body));
-    if (!body.stream) jsonCalls.push(body);
+    if (!body.stream) jsonCalls.push(body); else answerCalls.push(body);
     const system = body.messages.filter((m: { role: string }) => m.role === 'system').map((m: { content: string }) => m.content).join('\n');
     if (body.stream) {
       prompts.push(`${system}\n${body.messages.filter((m: { role: string }) => m.role === 'system').length}`);
@@ -209,7 +210,7 @@ async function turn(db: PulseDatabase, message: string, answer: string) {
     const turnId = `33333333-3333-4333-8333-${String(Math.floor(Math.random() * 1e12)).padStart(12, '0')}`;
     const text = await (await handlePulseHome(db as never, 'owner', { sessionId: session, turnId, message, projectId: project }, db as never)).text();
     assert.match(text, /"type":"complete"/);
-    return { prompt: prompts[0] ?? '', jsonCalls, saved: db.tables.chatbot_messages.find(row => row.role === 'assistant' && row.metadata?.homeTurnId === turnId) };
+    return { prompt: prompts[0] ?? '', jsonCalls, answerCalls, saved: db.tables.chatbot_messages.find(row => row.role === 'assistant' && row.metadata?.homeTurnId === turnId) };
   } finally { globalThis.fetch = original; delete (globalThis as any).Deno; }
 }
 const block = (fields: Record<string, unknown>) => `Start with your interview notes.\n\n<next_action>${JSON.stringify({
@@ -272,6 +273,14 @@ test('a strategy question that only names incubators gets the strategy model and
   const list = await turn(founderDb(), 'Which incubators should I apply to?', 'Here are two.');
   assert.ok(list.saved.metadata.performance.retrievalKinds.includes('accelerator'));
   assert.equal(list.saved.metadata.depth, 'quick');
+});
+
+test('the next action format is the last instruction before the conversation', async () => {
+  // Third of twenty blocks, it was ignored on every live turn (2026-12-19..21).
+  const { answerCalls } = await turn(founderDb(), 'What should I focus on this week?', 'Start with your interview notes.');
+  const system = answerCalls[0].messages.filter(message => message.role === 'system');
+  assert.match(system.at(-1)!.content, /^When your answer recommends something the founder should do, end with exactly one block/);
+  assert.doesNotMatch(system[0].content, /\bEnd with at most one question/);
 });
 
 test('the answer prompt rules out a closing menu of options', async () => {

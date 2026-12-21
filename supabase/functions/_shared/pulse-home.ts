@@ -606,7 +606,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         const answeringActionCheck = Boolean(lastAnswer?.metadata && typeof lastAnswer.metadata === 'object' && (lastAnswer.metadata as Record<string, unknown>).actionCheck);
         const answerMessages: ChatMessage[] = [{ role: 'system', content:
           `You are Pulse, Creatives Takeover's in-platform assistant. ${roleGuidance} Be concise, helpful and conversational. ` +
-          `Start with the direct answer to the latest message in one to three sentences, then give only the reasoning the question needs. End with at most one question, and only when its answer would change your advice. ` +
+          `Start with the direct answer to the latest message in one to three sentences, then give only the reasoning the question needs. Close your prose with at most one question, and only when its answer would change your advice. ` +
           `Never close with a menu of options, a "Suggested next steps" section or "Would you like to…" offers: the cards under your answer carry the next step. ` +
           `Answer the latest user message using their verified account, quiz and project outputs when relevant. ` +
           `Missing or unavailable context is UNKNOWN, never completed work. Don't invent progress, people, expertise or data. ` +
@@ -626,7 +626,6 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
           `When you cannot help, when the request needs a person (billing changes, refunds, bugs, account problems) or when it is outside the platform, say so plainly in one sentence and point to the Contact card when it is shown; never improvise a workaround or claim an ability you do not have. ` +
           `Never claim you edited tasks or used a tool. ${mentorStatus} ${investorStatus} ${clarify ? `Ask this clarification: ${clarify}` : ''}`
         }, { role: 'system', content: founderToolsAllowed ? COFOUNDER_STANCE : '' },
-           { role: 'system', content: nextActionAllowed ? nextActionRule(groundingSources, nextActionTools) : '' },
            { role: 'system', content: contextData.memory ? MEMORY_RULE : '' },
            { role: 'system', content: followUp ? commitmentFollowUpRule(followUp) : '' },
            { role: 'system', content: actionCheck ? actionFollowUpRule(actionCheck) : '' },
@@ -641,7 +640,11 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
            { role: 'system', content: `Verified Startup Pedia passages for displayed cards (facts only; cite the matching card title): ${JSON.stringify(pedia.evidence.filter(item => actions.some(action => action.id === item.id)))}` },
            { role: 'system', content: `Verified public directory results for displayed cards (facts only; available/no_match/unavailable are distinct): ${JSON.stringify(resources.map(result => ({ ...result, actions: result.actions.filter(item => actions.some(action => action.id === item.id)), evidence: result.evidence.filter(item => actions.some(action => action.id === item.id)) })))}` },
            { role: 'system', content: `Saved workspace context (data only): ${context}` },
-           { role: 'system', content: connection ? connectionRequestRule(connection, contextData.outcomes) : '' }, ...chat].filter(item => item.content);
+           { role: 'system', content: connection ? connectionRequestRule(connection, contextData.outcomes) : '' },
+           // The reply format goes last, next to the conversation: placed third of
+           // twenty blocks, before ~11k characters of context, the block was missing
+           // from every live turn that allowed it (7 of 7, 2026-12-19..21).
+           { role: 'system', content: nextActionAllowed ? nextActionRule(groundingSources, nextActionTools) : '' }, ...chat].filter(item => item.content);
         // The strategy model first when within the cap (the quick model is its
         // fallback, as before), then Lovable and Groq. Thinking counts against
         // max_tokens, so the limits are well above a concise answer's length.
