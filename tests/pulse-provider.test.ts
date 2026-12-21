@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { resetProviderBreakers } from '../supabase/functions/_shared/json-generation.ts';
-import { GEMINI_OPENAI_URL, PulseLlmError, pulseCandidates, pulseJson, pulseStream } from '../supabase/functions/_shared/pulse-llm.ts';
+import { GEMINI_OPENAI_URL, PulseLlmError, pulseCandidates, pulseJson, pulseStream, readJsonObject, resetPulseModelCooldowns } from '../supabase/functions/_shared/pulse-llm.ts';
 import { PULSE_GEMINI_MODELS, PULSE_PLANNER_SPEC, PULSE_QUICK_SPEC, PULSE_STRATEGY_SPEC } from '../supabase/functions/_shared/pulse-routing.ts';
 import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
 import { PulseDatabase } from './helpers/pulseDatabase.ts';
@@ -11,23 +11,24 @@ const sse = (...events: unknown[]) => new Response(events.map(event => `data: ${
 const delta = (content: string, finish_reason: string | null = null) => ({ choices: [{ delta: { content }, finish_reason }] });
 
 /** Runs fn with every key set (or only `keys`) and fetch answered by `answer`. */
-async function withGateway(answer: (call: Call) => Response | Promise<Response>, fn: (calls: Call[]) => Promise<void>, keys?: string[]) {
+async function withGateway(answer: (call: Call, signal?: AbortSignal | null) => Response | Promise<Response>, fn: (calls: Call[]) => Promise<void>, keys?: string[]) {
   const originalFetch = globalThis.fetch;
   const calls: Call[] = [];
   (globalThis as any).Deno = { env: { get: (name: string) => (!keys || keys.includes(name) ? 'test-only-key' : undefined) } };
   resetProviderBreakers();
+  resetPulseModelCooldowns();
   globalThis.fetch = async (url, options) => {
     if (String(url) === 'https://api.groq.com/openai/v1/models') return Response.json({ data: [{ id: 'llama-3.1-8b-instant' }, { id: 'llama-3.3-70b-versatile' }] });
     const body = JSON.parse(String(options?.body));
     const call = { url: String(url), model: body.model, stream: Boolean(body.stream), reasoning: body.reasoning_effort };
     calls.push(call);
-    return answer(call);
+    return answer(call, options?.signal);
   };
   const errors: unknown[][] = [];
   const originalError = console.error;
   console.error = (...args: unknown[]) => { errors.push(args); };
   try { await fn(calls); }
-  finally { globalThis.fetch = originalFetch; console.error = originalError; delete (globalThis as any).Deno; resetProviderBreakers(); }
+  finally { globalThis.fetch = originalFetch; console.error = originalError; delete (globalThis as any).Deno; resetProviderBreakers(); resetPulseModelCooldowns(); }
   return errors;
 }
 
@@ -69,6 +70,87 @@ test('Gemini and Lovable both down: Groq answers', async () => {
     const result = await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], streamOptions());
     assert.equal(result.provider, 'groq');
     assert.equal(result.attempts.length, 2);
+  });
+});
+
+test('Groq is sent a model from the key\'s live list, not the retired default', async () => {
+  // 2026-12-21: the live lookup never ran for Pulse, and Groq answered 404 model_not_found.
+  await withGateway(call => call.url.includes('groq') ? sse(delta('From Groq', 'stop')) : new Response('down', { status: 503 }), async calls => {
+    await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], streamOptions());
+    assert.equal(calls.find(call => call.url.includes('groq'))?.model, 'llama-3.3-70b-versatile');
+  });
+});
+
+/** A response that arrives after ms, or an abort error when the request is cancelled first. */
+const later = (ms: number, response: () => Response, signal?: AbortSignal | null) => new Promise<Response>((resolve, reject) => {
+  const timer = setTimeout(() => resolve(response()), ms);
+  signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('The signal has been aborted', 'AbortError')); }, { once: true });
+});
+const hedged = (onDelta: (text: string) => void) => ({ ...streamOptions(onDelta), hedgeMs: (candidate: { provider: string }) => candidate.provider === 'gemini' ? 40 : 0 });
+
+test('a silent Gemini gets Lovable started alongside it; the first word wins and Gemini is cancelled', async () => {
+  let geminiCancelled = false;
+  await withGateway((call, signal) => {
+    if (call.url !== GEMINI_OPENAI_URL) return later(20, () => sse(delta('Fast answer', 'stop'), '[DONE]'), signal);
+    signal?.addEventListener('abort', () => { geminiCancelled = true; }, { once: true });
+    return later(400, () => sse(delta('Late answer', 'stop')), signal);
+  }, async calls => {
+    const shown: string[] = [];
+    const result = await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], hedged(text => shown.push(text)));
+    assert.equal(result.provider, 'lovable');
+    assert.deepEqual(shown, ['Fast answer'], 'only the winner reaches the founder');
+    assert.equal(result.attempts.length, 0, 'losing a race is not a failure');
+    assert.deepEqual(result.raced.map(attempt => `${attempt.provider}:${attempt.model}`), [`gemini:${PULSE_QUICK_SPEC.model}`]);
+    assert.ok(geminiCancelled);
+    assert.deepEqual(calls.map(call => call.url === GEMINI_OPENAI_URL), [true, false]);
+    // The slow model sits out the next few minutes on this instance.
+    assert.ok((await pulseCandidates([PULSE_QUICK_SPEC])).every(candidate => candidate.provider !== 'gemini'));
+  });
+});
+
+test('a hedge skips the other Gemini models and goes to a different provider', async () => {
+  await withGateway((call, signal) => call.url === GEMINI_OPENAI_URL
+    ? later(400, () => sse(delta('Late', 'stop')), signal)
+    : later(10, () => sse(delta('Lovable', 'stop')), signal), async calls => {
+    const result = await pulseStream('test', [PULSE_STRATEGY_SPEC, PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], hedged(() => {}));
+    assert.equal(result.provider, 'lovable');
+    assert.deepEqual(calls.map(call => call.model), [PULSE_STRATEGY_SPEC.model, 'google/gemini-2.5-flash']);
+  });
+});
+
+test('when Gemini writes first after the hedge started Lovable, Gemini wins and Lovable is cancelled', async () => {
+  await withGateway((call, signal) => call.url === GEMINI_OPENAI_URL
+    ? later(90, () => sse(delta('Gemini', 'stop')), signal)
+    : later(400, () => sse(delta('Lovable', 'stop')), signal), async () => {
+    const shown: string[] = [];
+    const result = await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], hedged(text => shown.push(text)));
+    assert.equal(result.provider, 'gemini');
+    assert.deepEqual(shown, ['Gemini']);
+    assert.deepEqual(result.raced.map(attempt => attempt.provider), ['lovable']);
+    assert.ok((await pulseCandidates([PULSE_QUICK_SPEC])).some(candidate => candidate.provider === 'gemini'), 'the winner is not cooled down');
+  });
+});
+
+test('an overloaded Gemini model sits out later calls; a 404 does not', async () => {
+  await withGateway(call => call.url === GEMINI_OPENAI_URL ? new Response('high demand', { status: 503 }) : sse(delta('ok', 'stop')), async () => {
+    await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], streamOptions());
+    assert.ok((await pulseCandidates([PULSE_QUICK_SPEC])).every(candidate => candidate.provider !== 'gemini'));
+  });
+  await withGateway(call => call.url === GEMINI_OPENAI_URL ? new Response('not found', { status: 404 }) : sse(delta('ok', 'stop')), async () => {
+    await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], streamOptions());
+    assert.ok((await pulseCandidates([PULSE_QUICK_SPEC])).some(candidate => candidate.provider === 'gemini'));
+  });
+});
+
+test('a JSON object wrapped in a one-item list is accepted; other shapes are not', async () => {
+  assert.deepEqual(readJsonObject('[{"depth":"quick"}]'), { depth: 'quick' });
+  assert.deepEqual(readJsonObject('```json\n{"a":1}\n```'), { a: 1 });
+  assert.throws(() => readJsonObject('[{"a":1},{"b":2}]'), /not a JSON object/);
+  assert.throws(() => readJsonObject('"text"'), /not a JSON object/);
+  await withGateway(() => Response.json({ choices: [{ message: { content: '[{"depth":"quick"}]' }, finish_reason: 'stop' }] }), async () => {
+    const result = await pulseJson('test', [PULSE_PLANNER_SPEC], [{ role: 'user', content: 'json' }], { maxTokens: 1024, timeoutMs: 5000, totalMs: 10000 });
+    assert.equal(result.provider, 'gemini');
+    assert.deepEqual(result.data, { depth: 'quick' });
   });
 });
 

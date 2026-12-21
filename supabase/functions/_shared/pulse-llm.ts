@@ -45,12 +45,29 @@ export function pulseConfigured() {
   return ['GEMINI_API_KEY', 'LOVABLE_API_KEY', 'GROQ_API_KEY'].some(name => Boolean(env(name)));
 }
 
-/** Gemini models in the order given, then the free fallbacks. */
+/**
+ * A Gemini model that just timed out, was overloaded (429/5xx) or lost a race
+ * is skipped on this instance for a few minutes. 2026-12-21: the same model
+ * cost one turn 25 s of silence, then the next turn another 25 s.
+ */
+export const PULSE_SLOW_MODEL_COOLDOWN_MS = 3 * 60_000;
+const slowUntil = new Map<string, number>();
+const cooling = (model: string) => (slowUntil.get(model) ?? 0) > Date.now();
+function markSlow(candidate: PulseCandidate) {
+  if (candidate.provider === 'gemini') slowUntil.set(candidate.model, Date.now() + PULSE_SLOW_MODEL_COOLDOWN_MS);
+}
+/** For tests: forget which models were slow. */
+export function resetPulseModelCooldowns() { slowUntil.clear(); }
+const SLOW_ERROR = /abort|timed? ?out|stalled|exceeded time/i;
+
+/** Gemini models in the order given (minus any cooling down), then the free fallbacks. */
 export async function pulseCandidates(models: PulseModelSpec[]): Promise<PulseCandidate[]> {
   const candidates: PulseCandidate[] = [];
   const gemini = env('GEMINI_API_KEY');
   if (gemini && !isOpen('gemini') && !(await paidProvidersPaused())) {
-    for (const spec of models) candidates.push({ provider: 'gemini', url: GEMINI_OPENAI_URL, key: gemini, model: spec.model, reasoning: spec.reasoning });
+    for (const spec of models) {
+      if (!cooling(spec.model)) candidates.push({ provider: 'gemini', url: GEMINI_OPENAI_URL, key: gemini, model: spec.model, reasoning: spec.reasoning });
+    }
   }
   for (const fallback of chatFallbacks('gpt-4o-mini', { skipPaid: true })) {
     candidates.push({ provider: fallback.name, url: fallback.url, key: fallback.key, model: fallback.model });
@@ -63,11 +80,16 @@ function logAttempt(label: string, attempt: PulseAttempt) {
 }
 
 /** Sends one request. A model that rejects reasoning_effort is retried once without it. */
-async function post(candidate: PulseCandidate, body: Record<string, unknown>, timeoutMs: number): Promise<Response> {
+async function post(candidate: PulseCandidate, body: Record<string, unknown>, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
   // Groq's model is picked from the key's live list (json-generation.ts chatModel).
-  candidate.model = await chatModel(candidate);
+  // chatModel reads `name`: passing the candidate itself (which has `provider`)
+  // skipped the lookup, so a retired Groq default was sent (404 until 2026-12-21).
+  candidate.model = await chatModel({ name: candidate.provider, key: candidate.key, model: candidate.model });
   const send = async (withReasoning: boolean) => {
     const controller = new AbortController();
+    // A race that another provider won cancels this request, headers or body.
+    if (signal?.aborted) controller.abort();
+    signal?.addEventListener('abort', () => controller.abort(), { once: true });
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       return await fetch(candidate.url, {
@@ -99,8 +121,17 @@ async function failure(label: string, candidate: PulseCandidate, started: number
     ms: Date.now() - started,
   };
   if (response && isDeadKeyError(new ProviderError('', response.status, body))) trip(candidate.provider, label);
+  if (attempt.status === 429 || (attempt.status ?? 0) >= 500 || (attempt.status === null && SLOW_ERROR.test(attempt.error))) markSlow(candidate);
   logAttempt(label, attempt);
   return attempt;
+}
+
+/** A JSON object, also when a model wraps it in a one-item list (gemini-3.5-flash-lite did, 2026-12-21). */
+export function readJsonObject(content: string): Record<string, unknown> {
+  const parsed = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
+  const data = Array.isArray(parsed) && parsed.length === 1 ? parsed[0] : parsed;
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not a JSON object');
+  return data as Record<string, unknown>;
 }
 
 export interface PulseJsonResult { data: Record<string, unknown>; provider: ProviderName; model: string; attempts: PulseAttempt[] }
@@ -123,8 +154,7 @@ export async function pulseJson(label: string, models: PulseModelSpec[], message
       const content = choice?.message?.content;
       if (typeof content !== 'string' || !content.trim()) throw new Error(`empty content (finish_reason ${choice?.finish_reason ?? 'none'})`);
       if (choice?.finish_reason === 'length') throw new Error('JSON cut off at max_tokens');
-      const data = JSON.parse(content.replace(/^```(?:json)?\s*|\s*```$/g, ''));
-      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not a JSON object');
+      const data = readJsonObject(content);
       recordLlmSpend(SPEND_FEATURE, { provider: candidate.provider, inputTokens: json?.usage?.prompt_tokens, outputTokens: json?.usage?.completion_tokens });
       return { data, provider: candidate.provider, model: candidate.model, attempts };
     } catch (error) {
@@ -140,6 +170,8 @@ export interface PulseStreamResult {
   cutShort: boolean; cancelled: boolean; attempts: PulseAttempt[]; firstTokenAt: number | null;
   /** Token counts the provider reported, when it did (Gemini does for streams). */
   usage: PulseUsage | null;
+  /** Requests cancelled because another provider wrote first (a hedged turn). */
+  raced: PulseAttempt[];
 }
 
 /** What a turn cost in tokens; thinking is the part spent before the first visible word. */
@@ -159,65 +191,125 @@ export function readPulseUsage(usage: unknown): PulseUsage | null {
 }
 
 /**
- * Streams an answer from the first provider that produces text. Before the
- * first delta any failure moves on to the next candidate; after it, a failure
- * throws with the stage "stream" so the founder is told the answer broke off.
+ * Streams an answer from the first provider that produces text.
+ *
+ * Candidates are tried in order, and a failure before any text starts the next
+ * one. With hedgeMs, a candidate that has written nothing by then gets the next
+ * provider started alongside it: 2026-12-21, Gemini sent nothing for 25-45 s on
+ * three turns in a row while Lovable answered in 7-11 s. The first request to
+ * write a word wins and the other is cancelled, so the founder only ever sees
+ * one answer. After text has been shown, a failure throws with the stage
+ * "stream": it is reported, never replaced by another provider's answer.
+ * Spend is recorded for the winner only; a cancelled request's few tokens are not.
  */
 export async function pulseStream(label: string, models: PulseModelSpec[], messages: ChatMessage[], options: {
   maxTokens: (candidate: PulseCandidate) => number; connectTimeoutMs: (candidate: PulseCandidate) => number;
   deadline: number; onDelta: (text: string) => void; isCancelled: () => boolean;
   onReader?: (reader: ReadableStreamDefaultReader<Uint8Array>) => void;
+  /** How long a candidate may write nothing before the next provider starts alongside it; 0 or absent: never. */
+  hedgeMs?: (candidate: PulseCandidate) => number;
 }): Promise<PulseStreamResult> {
+  const candidates = await pulseCandidates(models);
   const attempts: PulseAttempt[] = [];
-  const decoder = new TextDecoder();
-  for (const candidate of await pulseCandidates(models)) {
-    if (Date.now() > options.deadline - 5000) break;
-    const started = Date.now();
-    let response: Response | undefined;
-    let answer = '';
-    try {
-      response = await post(candidate, { messages, stream: true, temperature: 0.3, max_tokens: options.maxTokens(candidate) }, options.connectTimeoutMs(candidate));
-      if (!response.ok || !response.body) { attempts.push(await failure(label, candidate, started, null, response)); continue; }
-      const reader = response.body.getReader();
-      options.onReader?.(reader);
-      let buffer = '', finished = false, cutShort = false, firstTokenAt: number | null = null;
-      let usage: { prompt_tokens?: number; completion_tokens?: number; [key: string]: unknown } | undefined;
-      try {
-        while (!options.isCancelled()) {
-          if (Date.now() > options.deadline) throw new Error('Pulse turn exceeded time budget');
-          const { done, value } = await readPulseChunk(reader);
-          buffer += decoder.decode(value, { stream: !done });
-          const lines = buffer.split('\n'); buffer = done ? '' : lines.pop() ?? '';
-          for (const line of lines) {
-            if (!line.startsWith('data:')) continue;
-            const raw = line.slice(5).trim();
-            if (!raw) continue;
-            if (raw === '[DONE]') { finished = true; continue; }
-            const chunk = JSON.parse(raw);
-            if (chunk.error) throw new Error(`upstream stream error: ${JSON.stringify(chunk.error).slice(0, 200)}`);
-            if (chunk.usage) usage = chunk.usage;
-            const reason = chunk.choices?.[0]?.finish_reason;
-            if (reason === 'stop') finished = true;
-            else if (reason === 'length') { finished = true; cutShort = true; }
-            else if (reason) throw new Error(`stream ended: ${reason}`);
-            const delta = chunk.choices?.[0]?.delta?.content;
-            if (typeof delta === 'string' && delta) { firstTokenAt ??= Date.now(); answer += delta; options.onDelta(delta); }
-          }
-          if (done) break;
-        }
-      } finally {
-        await reader.cancel().catch(() => {});
+  const raced: PulseAttempt[] = [];
+  type Run = { candidate: PulseCandidate; started: number; controller: AbortController; hedge?: ReturnType<typeof setTimeout>; lost: boolean };
+  const running = new Set<Run>();
+  let winner: Run | null = null;
+  let next = 0;
+  let settled = false;
+
+  return await new Promise<PulseStreamResult>((resolve, reject) => {
+    const settle = (by: Run | null, outcome: () => void) => {
+      if (settled) return;
+      settled = true;
+      for (const run of running) {
+        clearTimeout(run.hedge);
+        if (run !== by && run !== winner) { run.lost = true; run.controller.abort(); }
       }
-      if (options.isCancelled()) return { answer, provider: candidate.provider, model: candidate.model, candidate, cutShort: false, cancelled: true, attempts, firstTokenAt, usage: readPulseUsage(usage) };
-      if (!answer.trim()) throw new Error(`no text (finished ${finished})`);
-      if (!finished) throw new Error('stream closed before the provider finished');
-      recordLlmSpend(SPEND_FEATURE, { provider: candidate.provider, inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens });
-      return { answer, provider: candidate.provider, model: candidate.model, candidate, cutShort, cancelled: false, attempts, firstTokenAt, usage: readPulseUsage(usage) };
-    } catch (error) {
-      attempts.push(await failure(label, candidate, started, error));
-      // Text already shown cannot be swapped for another provider's answer.
-      if (answer) throw new PulseLlmError('stream', attempts, 'The answer broke off mid-stream');
-    }
-  }
-  throw new PulseLlmError('answer', attempts);
+      outcome();
+    };
+    const launch = (skipProvider?: ProviderName) => {
+      if (settled || winner) return;
+      // A hedge moves to another provider: a provider slow for one model is usually slow for all.
+      while (skipProvider && next < candidates.length && candidates[next].provider === skipProvider) next += 1;
+      if (next < candidates.length && Date.now() <= options.deadline - 5000) { void start(candidates[next++]); return; }
+      if (!running.size) settle(null, () => reject(new PulseLlmError('answer', attempts)));
+    };
+    const start = async (candidate: PulseCandidate) => {
+      const self: Run = { candidate, started: Date.now(), controller: new AbortController(), lost: false };
+      running.add(self);
+      const hedgeMs = options.hedgeMs?.(candidate) ?? 0;
+      if (hedgeMs > 0) self.hedge = setTimeout(() => { if (!winner && running.has(self) && running.size < 2) launch(candidate.provider); }, hedgeMs);
+      let answer = '';
+      let failed = false;
+      try {
+        const response = await post(candidate, { messages, stream: true, temperature: 0.3, max_tokens: options.maxTokens(candidate) }, options.connectTimeoutMs(candidate), self.controller.signal);
+        if (self.lost) { await response.body?.cancel().catch(() => {}); return; }
+        if (!response.ok || !response.body) { attempts.push(await failure(label, candidate, self.started, null, response)); failed = true; return; }
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '', finished = false, cutShort = false, firstTokenAt: number | null = null;
+        let usage: { prompt_tokens?: number; completion_tokens?: number; [key: string]: unknown } | undefined;
+        try {
+          read: while (!options.isCancelled() && !self.lost && !settled) {
+            if (Date.now() > options.deadline) throw new Error('Pulse turn exceeded time budget');
+            const { done, value } = await readPulseChunk(reader);
+            buffer += decoder.decode(value, { stream: !done });
+            const lines = buffer.split('\n'); buffer = done ? '' : lines.pop() ?? '';
+            for (const line of lines) {
+              if (!line.startsWith('data:')) continue;
+              const raw = line.slice(5).trim();
+              if (!raw) continue;
+              if (raw === '[DONE]') { finished = true; continue; }
+              const chunk = JSON.parse(raw);
+              if (chunk.error) throw new Error(`upstream stream error: ${JSON.stringify(chunk.error).slice(0, 200)}`);
+              if (chunk.usage) usage = chunk.usage;
+              const reason = chunk.choices?.[0]?.finish_reason;
+              if (reason === 'stop') finished = true;
+              else if (reason === 'length') { finished = true; cutShort = true; }
+              else if (reason) throw new Error(`stream ended: ${reason}`);
+              const delta = chunk.choices?.[0]?.delta?.content;
+              if (typeof delta !== 'string' || !delta) continue;
+              if (!winner && !settled) {
+                // The first word decides the race: every other request is cancelled.
+                winner = self;
+                clearTimeout(self.hedge);
+                options.onReader?.(reader);
+                for (const other of running) if (other !== self) { other.lost = true; other.controller.abort(); }
+              }
+              if (winner !== self) { self.lost = true; break read; }
+              firstTokenAt ??= Date.now(); answer += delta; options.onDelta(delta);
+            }
+            if (done) break;
+          }
+        } finally {
+          await reader.cancel().catch(() => {});
+        }
+        if (self.lost) return;
+        const result = (cancelled: boolean): PulseStreamResult => ({ answer, provider: candidate.provider, model: candidate.model, candidate,
+          cutShort: cancelled ? false : cutShort, cancelled, attempts, raced, firstTokenAt, usage: readPulseUsage(usage) });
+        if (options.isCancelled()) { settle(self, () => resolve(result(true))); return; }
+        if (!answer.trim()) throw new Error(`no text (finished ${finished})`);
+        if (!finished) throw new Error('stream closed before the provider finished');
+        recordLlmSpend(SPEND_FEATURE, { provider: candidate.provider, inputTokens: usage?.prompt_tokens, outputTokens: usage?.completion_tokens });
+        settle(self, () => resolve(result(false)));
+      } catch (error) {
+        if (self.lost) return;
+        attempts.push(await failure(label, candidate, self.started, error));
+        // Text already shown cannot be swapped for another provider's answer.
+        if (answer) { settle(self, () => reject(new PulseLlmError('stream', attempts, 'The answer broke off mid-stream'))); return; }
+        failed = true;
+      } finally {
+        clearTimeout(self.hedge);
+        running.delete(self);
+        if (self.lost && winner && winner !== self) {
+          // Slower than the hedge plus another provider's first word: not an error, but worth knowing.
+          raced.push({ provider: candidate.provider, model: candidate.model, status: null, error: 'another provider answered first', ms: Date.now() - self.started });
+          markSlow(candidate);
+        }
+        if (failed && !settled && !winner) launch();
+      }
+    };
+    launch();
+  });
 }

@@ -17,6 +17,12 @@ export function asksAboutTasks(message: string) {
   return /\b(tasks?|to[ -]?do|priorit(?:y|ies|ize)|overdue|deadlines?|what should I do|focus (?:on\b|next\b|today\b))\b/i.test(message);
 }
 
+// "Which incubators should I apply to?" asks for a list; "Should I sell to
+// incubators or to founders?" only names a category while asking for judgement.
+export function asksForList(message: string) {
+  return /\b(find|recommend|suggest|show|list|browse|search|looking for|apply|join|which (?:ones?|programs?|accelerators?|incubators?|investors?|vcs?|directories)|(?:best|top(?: \d+)?) (?:accelerators?|incubators?|programs?|investors?|vcs?|angels?|directories|co-?founders?)|where (?:can|should|do) (?:i|we) (?:find|apply|list|submit|meet))\b/i.test(message);
+}
+
 // Strategy-level turns (plans, trade-offs, reviews) go to the stronger model.
 // A keyword backstop for when the planner is skipped or unsure.
 export function asksForStrategy(message: string) {
@@ -41,6 +47,18 @@ export const PULSE_STRATEGY_SPEC: PulseModelSpec = { model: 'gemini-3.8-flash', 
 export const PULSE_GEMINI_MODELS = [PULSE_PLANNER_SPEC.model, PULSE_QUICK_SPEC.model, PULSE_STRATEGY_SPEC.model];
 export const PULSE_FAST_MODEL = PULSE_QUICK_SPEC.model;
 export const PULSE_STRATEGY_MODEL = PULSE_STRATEGY_SPEC.model;
+/**
+ * How long a Gemini answer may write nothing before Lovable starts alongside it
+ * (pulse-llm.ts pulseStream). 2026-12-21: three turns in a row waited 25-45 s
+ * on a silent Gemini while Lovable's first word came 7-11 s after it started.
+ * Strategy gets longer because medium thinking runs before the first word.
+ */
+export const PULSE_HEDGE_MS = { quick: 7000, strategy: 12000 } as const;
+/**
+ * The planner and the memory reader: one JSON call each. Flash-lite answers in
+ * 1-2 s when well; 2026-12-21 a 10 s wait per model cost a turn 15.8 s.
+ */
+export const PULSE_JSON_LIMITS = { maxTokens: 1024, timeoutMs: 6000, totalMs: 9000 } as const;
 /** Strategy turns per user per UTC day before answers fall back to the fast model. */
 export const PULSE_STRATEGY_DAILY_CAP = 20;
 

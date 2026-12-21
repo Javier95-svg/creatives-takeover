@@ -5,7 +5,7 @@ import type { PulseRetrievalReference, PulseSourceReference } from './pulseSourc
 import type { CommitmentCheck, MemorySuggestion } from './pulseMemory.ts';
 import type { TaskSuggestion } from './pulseActions.ts';
 import type { PulseNextAction } from './pulseNextAction.ts';
-import { workspaceCapabilityById } from './workspaceCapabilities.ts';
+import { homeToolActions } from './pulseHomeRecommendations.ts';
 import { PEDIA_SLUGS } from '../data/startupPedia/slugs.ts';
 import { LAUNCH_DIRECTORIES } from '../data/launchDirectories.ts';
 
@@ -55,10 +55,11 @@ export function validateHomeActions(value: unknown): PulseHomeAction[] {
     const action = item as PulseHomeAction;
     if (typeof action.id !== 'string' || typeof action.title !== 'string' || typeof action.reason !== 'string') return [];
     if (action.kind === 'tool') {
-      const tool = FOUNDER_TOOL_CATALOG.find(tool => tool.key === action.id);
-      const capability = workspaceCapabilityById(action.id);
-      const resolved = tool ?? capability;
-      return resolved ? [{ ...action, title: resolved.name, route: resolved.route, badges: undefined }] : [];
+      // The lookup the server built the card with: tools, workspace pages, the
+      // Builder path's first step and the import routes. Until 2026-12-21 only the
+      // first two were known here, so the CSV import card never reached the screen.
+      const resolved = homeToolActions([action.id])[0];
+      return resolved ? [{ ...action, title: resolved.title, route: resolved.route, badges: undefined }] : [];
     }
     if (action.kind === 'browse') {
       const routes: Record<string, string> = { mentorship: '/mentorship', investors: '/investors', newspaper: '/newspaper', podcast: '/podcast', marketplace: '/marketplace', tasks: '/dashboard/tasks', bookings: '/mentor/bookings', enquiries: '/marketplace/enquiries', matches: '/investors/matches', pricing: '/pricing', contact: '/contact' };

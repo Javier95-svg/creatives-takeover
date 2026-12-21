@@ -4,6 +4,9 @@ import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
 import { asksForStrategy, pulseDepth, PULSE_FAST_MODEL, PULSE_STRATEGY_DAILY_CAP, PULSE_STRATEGY_MODEL } from '../supabase/functions/_shared/pulse-routing.ts';
 import { PulseDatabase } from './helpers/pulseDatabase.ts';
 import { handlePulseInsights } from '../supabase/functions/_shared/pulse-insights.ts';
+import { resetPulseModelCooldowns } from '../supabase/functions/_shared/pulse-llm.ts';
+// A model a test makes fail sits out later calls (pulse-llm.ts); each test starts fresh.
+test.beforeEach(() => resetPulseModelCooldowns());
 import { worthRemembering } from '../supabase/functions/_shared/pulse-memory.ts';
 import { parseMemorySuggestions } from '../src/lib/pulseMemory.ts';
 import { parsePulseInsights } from '../src/lib/pulseInsights.ts';

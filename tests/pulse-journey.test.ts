@@ -7,7 +7,8 @@ import { importedProject, resolvePulseContext } from '../supabase/functions/_sha
 import { formatProjectContext } from '../supabase/functions/_shared/project-context.ts';
 import { connectionRequestRule, importRoutesRule } from '../supabase/functions/_shared/pulse-journey.ts';
 import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
-import { readPulseUsage } from '../supabase/functions/_shared/pulse-llm.ts';
+import { readPulseUsage, resetPulseModelCooldowns } from '../supabase/functions/_shared/pulse-llm.ts';
+import { validateHomeActions } from '../src/lib/pulseHome.ts';
 import { pulseScope } from '../src/lib/pulseScope.ts';
 import { PulseDatabase } from './helpers/pulseDatabase.ts';
 
@@ -190,9 +191,12 @@ async function turn(db: PulseDatabase, message: string, answer: string) {
   const original = globalThis.fetch;
   (globalThis as any).Deno = { env: { get: () => 'test-only-key' } };
   const prompts: string[] = [];
+  const jsonCalls: { messages: { role: string; content: string }[] }[] = [];
+  resetPulseModelCooldowns();
   globalThis.fetch = async (url, init) => {
     if (String(url).endsWith('/models')) return Response.json({ data: [] });
     const body = JSON.parse(String(init?.body));
+    if (!body.stream) jsonCalls.push(body);
     const system = body.messages.filter((m: { role: string }) => m.role === 'system').map((m: { content: string }) => m.content).join('\n');
     if (body.stream) {
       prompts.push(`${system}\n${body.messages.filter((m: { role: string }) => m.role === 'system').length}`);
@@ -205,7 +209,7 @@ async function turn(db: PulseDatabase, message: string, answer: string) {
     const turnId = `33333333-3333-4333-8333-${String(Math.floor(Math.random() * 1e12)).padStart(12, '0')}`;
     const text = await (await handlePulseHome(db as never, 'owner', { sessionId: session, turnId, message, projectId: project }, db as never)).text();
     assert.match(text, /"type":"complete"/);
-    return { prompt: prompts[0] ?? '', saved: db.tables.chatbot_messages.find(row => row.role === 'assistant' && row.metadata?.homeTurnId === turnId) };
+    return { prompt: prompts[0] ?? '', jsonCalls, saved: db.tables.chatbot_messages.find(row => row.role === 'assistant' && row.metadata?.homeTurnId === turnId) };
   } finally { globalThis.fetch = original; delete (globalThis as any).Deno; }
 }
 const block = (fields: Record<string, unknown>) => `Start with your interview notes.\n\n<next_action>${JSON.stringify({
@@ -249,6 +253,39 @@ test('every turn records where its time went and how big the prompt was', async 
   assert.ok(performance.prompt.history > 0 && performance.prompt.blocks > 5);
   assert.equal(performance.plannerMode, 'model');
   assert.equal(performance.usage, null, 'the test stream reports no usage');
+});
+
+test('the memory reader\'s request ends on the founder\'s side, which Gemini and Lovable require', async () => {
+  // 2026-12-21: it ended on Pulse's answer and every provider refused it (400).
+  const { jsonCalls } = await turn(founderDb(), 'What should I focus on this week?', 'Start with your interview notes.');
+  const memory = jsonCalls.find(call => call.messages.some(message => message.role === 'system' && message.content.includes('extract at most 2')));
+  assert.ok(memory, 'the memory reader ran');
+  assert.equal(memory.messages.at(-1)?.role, 'user');
+  assert.equal(memory.messages.at(-2)?.content, 'Start with your interview notes.');
+});
+
+test('a strategy question that only names incubators gets the strategy model and no directory cards', async () => {
+  const strategy = await turn(founderDb(), 'Should I sell to incubators or directly to founders first?', 'Start with founders.');
+  assert.equal(strategy.saved.metadata.depth, 'strategy');
+  assert.deepEqual(strategy.saved.metadata.performance.retrievalKinds, []);
+  // Asking for a list still searches the directory.
+  const list = await turn(founderDb(), 'Which incubators should I apply to?', 'Here are two.');
+  assert.ok(list.saved.metadata.performance.retrievalKinds.includes('accelerator'));
+  assert.equal(list.saved.metadata.depth, 'quick');
+});
+
+test('the answer prompt rules out a closing menu of options', async () => {
+  const { prompt } = await turn(founderDb(), 'What should I focus on this week?', 'Start with your interview notes.');
+  assert.match(prompt, /Never close with a menu of options, a "Suggested next steps" section or "Would you like to…" offers/);
+});
+
+test('the screen keeps import-route and Builder-path cards the server sends, with their real routes', () => {
+  // 2026-12-21: the CSV import card was saved with the answer but never shown.
+  const cards = homeToolActions(['gtm_pipeline_csv', 'decision_sprint', 'project_setup']);
+  assert.equal(cards.length, 3);
+  const shown = validateHomeActions(cards.map(card => ({ ...card, route: 'https://evil.invalid' })));
+  assert.deepEqual(shown.map(card => [card.id, card.route]), cards.map(card => [card.id, card.route]));
+  assert.deepEqual(validateHomeActions([{ kind: 'tool', id: 'not_a_tool', title: 'x', reason: 'y', route: '/x' }]), []);
 });
 
 test('token usage is read from the shapes providers send, thinking included', () => {
