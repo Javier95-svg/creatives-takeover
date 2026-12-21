@@ -690,34 +690,13 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
           answer += note;
           emit({ type: 'delta', content: note });
         }
-        // Suggest memories only for founders, and only when the turn sounds worth
-        // remembering; a failed extraction never fails the answer.
-        let memorySuggestions: MemorySuggestion[] = [];
-        let taskSuggestions: TaskSuggestion[] = [];
-        // Strategy answers without a structured next action are still read for
-        // tasks. With one, the card carries the task, so the extra call runs only
-        // when the founder said something worth remembering or reported a result.
-        const readForMemory = worthRemembering(message) || answeringActionCheck;
-        if (founderToolsAllowed && contextData.memory && !clarify && !lookup && (readForMemory || (depth === 'strategy' && !nextAction))) {
-          try {
-            const extraction = await pulseJson('pulse-memory', [PULSE_PLANNER_SPEC], [{ role: 'system', content: MEMORY_EXTRACTION_PROMPT },
-              { role: 'system', content: `asOf: ${new Date().toISOString().slice(0, 10)}. Saved memory: ${JSON.stringify(contextData.memory.items.map(item => item.text))}` },
-              ...chat, { role: 'assistant', content: answer },
-              // Gemini and Lovable refuse a request that ends on the assistant's turn (400
-              // "Requests ending with a model turn"): every extraction failed so until 2026-12-21.
-              { role: 'user', content: 'Read the conversation above, including your last answer, and return the JSON.' }], JSON_LIMITS);
-            memorySuggestions = parseMemorySuggestions(extraction.data, contextData.memory.items.map(item => item.text));
-            taskSuggestions = nextAction ? [] : parseTaskSuggestions(extraction.data);
-          } catch { memorySuggestions = []; taskSuggestions = []; }
-        }
         stage = 'save';
-        const { error: saveError } = await db.from('chatbot_messages').insert({ conversation_id: conversation.id,
-          role: 'assistant', content: answer, metadata: { homeTurnId: turnId, homeActions: actions, model: answerModel, provider: streamed.provider, depth,
+        // Saved before the memory read below, so the next turn's history has it
+        // even when the founder answers while that read is still running.
+        const metadata: Record<string, unknown> = { homeTurnId: turnId, homeActions: actions, model: answerModel, provider: streamed.provider, depth,
             ...(streamed.cutShort ? { cutShort: true } : {}),
             ...(investorQuery ? { investorQuery } : {}),
             ...(mentorQuery ? { mentorQuery, mentorResultIds: mentorMatches.map(match => match.mentor.id) } : {}),
-            ...(memorySuggestions.length ? { memorySuggestions } : {}),
-            ...(taskSuggestions.length ? { taskSuggestions } : {}),
             ...(followUp ? { commitmentCheck: { id: followUp.id, text: followUp.text, dueOn: followUp.dueOn } } : {}),
             ...(nextAction ? { nextAction } : {}),
             // Only the task id: it is how "asked once" is found in later turns.
@@ -728,7 +707,8 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
             retrievalSources,
             performance: { plannerMode, nextAction: nextActionOutcome, retrievalKinds: [...resourceKinds, ...(pediaRequest ? ['pedia'] : []), ...kinds], retrievalStates: resources.map(result => ({ kind: result.kind, state: result.state, count: result.actions.length })), contextMs: contextReady - started, firstTokenMs, durationMs: Date.now() - started, steps, prompt: promptSize, usage: streamed.usage,
               ...(streamed.raced.length ? { raced: streamed.raced.map(attempt => ({ provider: attempt.provider, model: attempt.model, ms: attempt.ms })) } : {}),
-              failedAttempts: attempts.map(attempt => ({ provider: attempt.provider, model: attempt.model, status: attempt.status })) } } });
+              failedAttempts: attempts.map(attempt => ({ provider: attempt.provider, model: attempt.model, status: attempt.status })) } };
+        const { error: saveError } = await db.from('chatbot_messages').insert({ conversation_id: conversation.id, role: 'assistant', content: answer, metadata });
         if (saveError) throw new Error(`Could not save response: ${saveError.message ?? saveError.code ?? 'unknown'}`);
         if (mentorQuery && mentorMatches.length) {
           const fingerprint = mentorQueryFingerprint(mentorQuery);
@@ -745,10 +725,36 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
             .eq('id', followUp.id).eq('user_id', userId);
           emit({ type: 'commitment_check', commitment: { id: followUp.id, text: followUp.text, dueOn: followUp.dueOn } });
         }
-        if (memorySuggestions.length) emit({ type: 'memory_suggestions', suggestions: memorySuggestions });
-        if (taskSuggestions.length) emit({ type: 'task_suggestions', tasks: taskSuggestions });
         if (nextAction) emit({ type: 'next_action', nextAction });
         emit({ type: 'recommendations', actions }); emit({ type: 'complete', model: answerModel, depth });
+        // The answer is saved and the composer is free; only now is the turn read
+        // for memories and tasks, whose chips arrive a moment later. Before
+        // 2026-12-21 this read held the composer 7-10 s after the last word.
+        // Founders only, and only when the turn sounds worth remembering; strategy
+        // answers without a next action card are also read for tasks. A failed
+        // read never fails the answer.
+        const readForMemory = worthRemembering(message) || answeringActionCheck;
+        if (founderToolsAllowed && contextData.memory && !clarify && !lookup && (readForMemory || (depth === 'strategy' && !nextAction))) {
+          const memoryAt = Date.now();
+          try {
+            const extraction = await pulseJson('pulse-memory', [PULSE_PLANNER_SPEC], [{ role: 'system', content: MEMORY_EXTRACTION_PROMPT },
+              { role: 'system', content: `asOf: ${new Date().toISOString().slice(0, 10)}. Saved memory: ${JSON.stringify(contextData.memory.items.map(item => item.text))}` },
+              ...chat, { role: 'assistant', content: answer },
+              // Gemini and Lovable refuse a request that ends on the assistant's turn (400
+              // "Requests ending with a model turn"): every extraction failed so until 2026-12-21.
+              { role: 'user', content: 'Read the conversation above, including your last answer, and return the JSON.' }], JSON_LIMITS);
+            const memorySuggestions: MemorySuggestion[] = parseMemorySuggestions(extraction.data, contextData.memory.items.map(item => item.text));
+            const taskSuggestions: TaskSuggestion[] = nextAction ? [] : parseTaskSuggestions(extraction.data);
+            steps.memory = Date.now() - memoryAt;
+            if (memorySuggestions.length) emit({ type: 'memory_suggestions', suggestions: memorySuggestions });
+            if (taskSuggestions.length) emit({ type: 'task_suggestions', tasks: taskSuggestions });
+            // steps (now with memory) is the object inside metadata.performance.
+            const { error: suggestionsError } = await db.from('chatbot_messages').update({ metadata: { ...metadata,
+              ...(memorySuggestions.length ? { memorySuggestions } : {}), ...(taskSuggestions.length ? { taskSuggestions } : {}) } })
+              .eq('conversation_id', conversation.id).eq('role', 'assistant').eq('metadata->>homeTurnId', turnId);
+            if (suggestionsError) console.error('pulse_home_suggestions_not_saved', { code: suggestionsError.code ?? null });
+          } catch { steps.memory = Date.now() - memoryAt; }
+        }
         console.info('pulse_home_operation', { operation: 'stream', outcome: 'success', planner_mode: plannerMode, next_action: nextActionOutcome, next_action_grounded: nextAction?.grounded ?? null, provider: streamed.provider, model: answerModel, depth, cut_short: streamed.cutShort, failed_attempts: attempts.length, context_ms: contextReady - started, first_token_ms: firstTokenMs, duration_ms: Date.now() - started, steps, prompt_chars: promptSize.chars, usage: streamed.usage, raced: streamed.raced.map(attempt => `${attempt.provider}:${attempt.model}@${attempt.ms}`) });
       } catch (error) {
         // Name the step and every provider answer, so a failure is never silent again.

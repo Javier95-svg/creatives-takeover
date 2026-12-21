@@ -82,6 +82,8 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
   const storageRequests = useRef(new AbortController());
   const alive = useRef(true);
   const busy = useRef(false);
+  // The turn that owns the composer; an earlier turn may still be receiving chips.
+  const activeTurn = useRef<string | null>(null);
   const refreshContext = useRef(() => {});
   refreshContext.current = () => { void startup.refresh(); void dashboard.refresh(); };
 
@@ -159,6 +161,17 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
     const turn = retry && pending.current ? pending.current : { text, turnId: crypto.randomUUID() };
     pending.current = turn;
     const assistantId = `${turn.turnId}:assistant`;
+    activeTurn.current = turn.turnId;
+    // The composer is freed once the answer is saved ("complete"), not when the
+    // stream closes: the memory and task read after it took 7-10 s (2026-12-21).
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      if (activeTurn.current !== turn.turnId) return;
+      busy.current = false;
+      if (alive.current) setStreaming(false);
+    };
     try {
       const id = sessionId ?? await createConversation();
       if (!alive.current) return;
@@ -181,12 +194,13 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
         onTaskSuggestions: taskSuggestions => { if (alive.current) setMessages(previous => previous.map(message => message.id === assistantId ? { ...message, taskSuggestions } : message)); },
         onNextAction: nextAction => { if (alive.current) setMessages(previous => previous.map(message => message.id === assistantId ? { ...message, nextAction } : message)); },
         onCommitmentCheck: commitmentCheck => { if (alive.current) setMessages(previous => previous.map(message => message.id === assistantId ? { ...message, commitmentCheck } : message)); },
+        onComplete: () => { if (pending.current === turn) pending.current = null; release(); },
       });
-      pending.current = null;
+      if (pending.current === turn) pending.current = null;
     } catch (error) {
       outcome = 'failure';
       if (alive.current) setError(error instanceof Error ? error.message : 'Pulse was interrupted. Please retry.');
-    } finally { busy.current = false; if (alive.current) { setStreaming(false); setHistoryVersion(version => version + 1); captureEvent('pulse_home_operation', { operation: 'stream', outcome, retry, duration_ms: Math.round(performance.now() - started), workspace_version: 'founder-guide-v1' }); } }
+    } finally { release(); if (alive.current) { setHistoryVersion(version => version + 1); captureEvent('pulse_home_operation', { operation: 'stream', outcome, retry, duration_ms: Math.round(performance.now() - started), workspace_version: 'founder-guide-v1' }); } }
   };
 
   const newConversation = async () => {

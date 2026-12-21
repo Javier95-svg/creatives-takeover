@@ -187,7 +187,7 @@ test('the connection rule names the route that works for this project, or the st
 });
 
 // ---- Pulse Home turns -----------------------------------------------------------
-async function turn(db: PulseDatabase, message: string, answer: string) {
+async function turn(db: PulseDatabase, message: string, answer: string, memory: Record<string, unknown> = { memories: [], tasks: [] }) {
   const original = globalThis.fetch;
   (globalThis as any).Deno = { env: { get: () => 'test-only-key' } };
   const prompts: string[] = [];
@@ -203,14 +203,14 @@ async function turn(db: PulseDatabase, message: string, answer: string) {
       prompts.push(`${system}\n${body.messages.filter((m: { role: string }) => m.role === 'system').length}`);
       return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n`);
     }
-    const content = system.includes('extract at most 2') ? { memories: [], tasks: [] } : { depth: 'strategy' };
+    const content = system.includes('extract at most 2') ? memory : { depth: 'strategy' };
     return Response.json({ choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }] });
   };
   try {
     const turnId = `33333333-3333-4333-8333-${String(Math.floor(Math.random() * 1e12)).padStart(12, '0')}`;
     const text = await (await handlePulseHome(db as never, 'owner', { sessionId: session, turnId, message, projectId: project }, db as never)).text();
     assert.match(text, /"type":"complete"/);
-    return { prompt: prompts[0] ?? '', jsonCalls, answerCalls, saved: db.tables.chatbot_messages.find(row => row.role === 'assistant' && row.metadata?.homeTurnId === turnId) };
+    return { text, prompt: prompts[0] ?? '', jsonCalls, answerCalls, saved: db.tables.chatbot_messages.find(row => row.role === 'assistant' && row.metadata?.homeTurnId === turnId) };
   } finally { globalThis.fetch = original; delete (globalThis as any).Deno; }
 }
 const block = (fields: Record<string, unknown>) => `Start with your interview notes.\n\n<next_action>${JSON.stringify({
@@ -263,6 +263,16 @@ test('the memory reader\'s request ends on the founder\'s side, which Gemini and
   assert.ok(memory, 'the memory reader ran');
   assert.equal(memory.messages.at(-1)?.role, 'user');
   assert.equal(memory.messages.at(-2)?.content, 'Start with your interview notes.');
+});
+
+test('the turn completes before the memory and task read; its chips follow and are saved with the answer', async () => {
+  const { text, saved } = await turn(founderDb(), 'What should I focus on this week?', 'Start with your interview notes.',
+    { memories: [], tasks: [{ title: 'Paste the four clinic interviews into PMF Lab' }] });
+  const events = [...text.matchAll(/^data: (.+)$/gm)].map(match => JSON.parse(match[1]).type);
+  assert.ok(events.indexOf('complete') >= 0 && events.indexOf('complete') < events.indexOf('task_suggestions'), events.join(','));
+  assert.deepEqual(saved.metadata.taskSuggestions.map((task: { title: string }) => task.title), ['Paste the four clinic interviews into PMF Lab']);
+  assert.equal(typeof saved.metadata.performance.steps.memory, 'number');
+  assert.equal(saved.content, 'Start with your interview notes.');
 });
 
 test('a strategy question that only names incubators gets the strategy model and no directory cards', async () => {
