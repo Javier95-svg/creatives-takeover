@@ -181,7 +181,7 @@ async function understandBusiness(db: SupabaseClient, run: ResearchRun): Promise
   const pages = ((read?.pages ?? []) as CrawledPage[]);
   let savedContext = "none";
   try {
-    const context = await resolvePulseContext(db, run.user_id, run.project_id);
+    const context = await resolvePulseContext(db, run.user_id, run.project_id, false, { journey: false });
     const outcomes = Object.fromEntries(Object.entries(context.outcomes)
       .filter(([stage, source]) => ["icp", "pmf", "demo"].includes(stage) && source.state === "available")
       .map(([stage, source]) => [stage, source.data]));

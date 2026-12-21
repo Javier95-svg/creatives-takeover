@@ -1,0 +1,210 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildPulseJourney } from '../src/lib/pulseJourney.ts';
+import { PROJECT_IMPORT_ROUTES, UNSUPPORTED_IMPORTS, availableImportRoutes } from '../src/lib/projectImportRoutes.ts';
+import { homeToolActions } from '../src/lib/pulseHomeRecommendations.ts';
+import { importedProject, resolvePulseContext } from '../supabase/functions/_shared/pulse-context.ts';
+import { formatProjectContext } from '../supabase/functions/_shared/project-context.ts';
+import { importRoutesRule } from '../supabase/functions/_shared/pulse-journey.ts';
+import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
+import { pulseScope } from '../src/lib/pulseScope.ts';
+import { PulseDatabase } from './helpers/pulseDatabase.ts';
+
+// Two journeys: a Founder brings an existing project in, a Builder starts from
+// an idea; both can document progress on their Founder ID. All data is synthetic.
+const project = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const session = '11111111-1111-4111-8111-111111111111';
+const NOW = new Date('2026-12-21T12:00:00Z');
+const emptyId = { startup_name: null, startup_tagline: null, startup_description: null, startup_links: null, website_url: null };
+const ready = (tool: string, on: string) => ({ tool, status: 'ready', completed_at: on, updated_at: on });
+
+const IMPORT = {
+  name: 'ClinicSlot', pitch: 'Bookings for dental clinics', description: 'Online booking for independent dental clinics.',
+  problem: 'Front desks lose hours to phone bookings', customer: 'Independent dental clinic owners', businessModel: 'subscription', stage: 'mvp',
+  customers: '4 pilot clinics', traction: '120 bookings in October', team: 'Two founders', industry: ['HealthTech'], website: 'https://clinicslot.example',
+  demo: '', pitchDeck: '', sources: { problem: 'deck.pdf', customer: 'deck.pdf', traction: 'deck.pdf', demo: 'deck.pdf' }, importedAt: '2026-12-10T09:00:00.000Z',
+};
+
+// ---- The journey block (pure) ---------------------------------------------
+test('a Builder with an idea picked is on step 2 of 3: define who it is for in ICP Builder', () => {
+  const journey = buildPulseJourney({ userType: 'builder', now: NOW, outcomes: [], posts: { count: 0, lastAt: null }, answers: [],
+    profile: { ...emptyId, created_at: '2026-12-18T00:00:00Z', user_preferences: { validationDraft: { chosenIdeaId: 'idea-2' } } } });
+  assert.deepEqual(journey.builderPath, { step: 2, of: 3, done: 1, next: { tool: 'ICP Builder', title: 'Define who it is for', route: '/icp-builder' }, complete: false });
+  assert.equal(journey.projectImport, undefined, 'import status is a Founder concern');
+  assert.equal(journey.daysSinceSignup, 3);
+});
+
+test('a Builder with a ready ICP and PMF result has finished the path, and both stages are listed', () => {
+  const journey = buildPulseJourney({ userType: 'builder', now: NOW, posts: { count: 0, lastAt: null }, answers: [], profile: emptyId,
+    outcomes: [ready('icp_builder', '2026-12-01T00:00:00Z'), ready('pmf_lab', '2026-12-15T00:00:00Z'), { tool: 'demo_studio', status: 'draft' }] });
+  assert.equal(journey.builderPath?.complete, true);
+  assert.equal(journey.builderPath?.next, null);
+  assert.deepEqual(journey.completedStages.map(stage => [stage.stage, stage.on]), [['IDENTITY', '2026-12-01'], ['VALIDATING', '2026-12-15']]);
+  assert.doesNotMatch(JSON.stringify(journey.completedStages), /PROTOTYPE/, 'a draft never completes a stage');
+});
+
+test('answered lists only onboarding answers actually given, from the project or the profile', () => {
+  const journey = buildPulseJourney({ userType: 'founder', now: NOW, outcomes: [], posts: { count: 0, lastAt: null }, profile: emptyId,
+    answers: [{ primaryGoal: 'first_customers', blocker: 'customer_clarity', runwayMonths: '', weeklyCapacityHours: null, sectors: [] }, { fundraisingStatus: 'not_now' }, { startupBrief: null }] });
+  assert.deepEqual(journey.answered.sort(), ['blocker', 'fundraisingStatus', 'primaryGoal']);
+});
+
+test('Founder ID: what is missing, and the stages completed since the last update', () => {
+  const journey = buildPulseJourney({ userType: 'founder', now: NOW, answers: [],
+    profile: { ...emptyId, username: 'ana', startup_name: 'ClinicSlot', website_url: 'https://clinicslot.example' },
+    posts: { count: 1, lastAt: '2026-12-05T00:00:00Z' },
+    outcomes: [ready('icp_builder', '2026-12-01T00:00:00Z'), ready('pmf_lab', '2026-12-15T00:00:00Z')] });
+  assert.deepEqual(journey.founderId, { hasLink: true, missing: ['tagline', 'description'], updates: 1, lastUpdateOn: '2026-12-05', unsharedMilestones: ['VALIDATING'] });
+  const none = buildPulseJourney({ userType: 'founder', now: NOW, answers: [], profile: emptyId, posts: { count: 0, lastAt: null }, outcomes: [ready('icp_builder', '2026-12-01T00:00:00Z')] });
+  assert.deepEqual(none.founderId.missing, ['name', 'tagline', 'description', 'links', 'update']);
+  assert.deepEqual(none.founderId.unsharedMilestones, ['IDENTITY']);
+});
+
+test('a Founder\'s import status: this project\'s import wins over the account-wide preference', () => {
+  const base = { userType: 'founder' as const, now: NOW, answers: [], outcomes: [], posts: { count: 0, lastAt: null } };
+  assert.equal(buildPulseJourney({ ...base, profile: emptyId }).projectImport, 'not_started');
+  assert.equal(buildPulseJourney({ ...base, profile: { ...emptyId, user_preferences: { project_import_dismissed_at: '2026-12-01' } } }).projectImport, 'dismissed');
+  assert.equal(buildPulseJourney({ ...base, profile: { ...emptyId, user_preferences: { project_import_completed_at: '2026-12-01' } } }).projectImport, 'saved');
+  // Imported another project, not this one.
+  assert.equal(buildPulseJourney({ ...base, projectImported: false, profile: { ...emptyId, user_preferences: { project_import_completed_at: '2026-12-01' } } }).projectImport, 'not_started');
+  assert.equal(buildPulseJourney({ ...base, projectImported: true, profile: emptyId }).projectImport, 'saved');
+});
+
+// ---- Imported project details -----------------------------------------------
+test('imported details are read compactly, dated and labelled founder-reported; sources only for fields kept', () => {
+  const imported = importedProject(IMPORT)!;
+  assert.equal(imported.importedOn, '2026-12-10');
+  assert.match(imported.provenance, /Founder-reported, not verified/);
+  assert.match(imported.provenance, /outranks it/);
+  const fields = imported.fields as Record<string, unknown>;
+  assert.equal(fields.problem, IMPORT.problem);
+  assert.equal(fields.traction, IMPORT.traction);
+  assert.equal(fields.demo, undefined, 'empty fields are left out');
+  assert.equal(fields.name, undefined, 'the name is already the project title');
+  assert.deepEqual(imported.sources, { problem: 'deck.pdf', customer: 'deck.pdf', traction: 'deck.pdf' });
+  assert.ok(JSON.stringify(imported).length < 2200);
+  assert.equal(importedProject(null), null);
+  assert.equal(importedProject({ name: 'Only a name', sources: {} }), null);
+});
+
+function founderDb(fields: Record<string, unknown> = {}) {
+  const db = new PulseDatabase();
+  db.tables.projects = [{ id: project, user_id: 'owner', title: 'ClinicSlot', idea_summary: 'Bookings for dental clinics', archived_at: null,
+    context: { source: 'import', answers: { primaryGoal: 'first_customers', blocker: 'customer_clarity' }, import: IMPORT }, ...fields }];
+  db.tables.chatbot_conversations[0].business_context.pulseScope.projectId = project;
+  db.tables.profiles[0] = { ...db.tables.profiles[0], username: 'ana', created_at: '2026-12-01T00:00:00Z', user_preferences: { project_import_completed_at: IMPORT.importedAt } };
+  db.tables.journey_outcomes = [
+    { user_id: 'owner', ...ready('icp_builder', '2026-12-12T00:00:00Z') },
+    // Another account's progress and posts never reach this founder's context.
+    { user_id: 'someone-else', ...ready('pmf_lab', '2026-12-14T00:00:00Z') },
+  ];
+  db.tables.profile_posts = [{ user_id: 'someone-else', created_at: '2026-12-20T00:00:00Z' }];
+  return db;
+}
+
+test('Pulse context carries the import and the journey, from this account only', async () => {
+  const context = await resolvePulseContext(founderDb() as never, 'owner', project);
+  assert.equal((context.activeProject?.imported?.fields as Record<string, unknown>).customer, IMPORT.customer);
+  assert.equal(context.journey?.userType, 'founder');
+  assert.equal(context.journey?.projectImport, 'saved');
+  assert.deepEqual(context.journey?.completedStages.map(stage => stage.stage), ['IDENTITY']);
+  assert.equal(context.journey?.founderId.updates, 0);
+  assert.deepEqual(context.journey?.answered.sort(), ['blocker', 'primaryGoal', 'startupBrief']);
+  assert.ok(!context.unavailableSources.includes('journey'));
+});
+
+test('a failed journey read is reported as unavailable, and the rest of the context still loads', async () => {
+  const db = founderDb();
+  db.failures.add('profile_posts');
+  const context = await resolvePulseContext(db as never, 'owner', project);
+  assert.equal(context.journey, null);
+  assert.ok(context.unavailableSources.includes('journey'));
+  assert.ok(context.activeProject?.imported);
+});
+
+test('tools get the imported details in their project block, without the journey reads', async () => {
+  const db = founderDb();
+  const context = await resolvePulseContext(db as never, 'owner', project, false, { journey: false });
+  assert.equal(context.journey, undefined);
+  assert.ok(!db.reads.includes('journey_outcomes') && !db.reads.includes('profile_posts'));
+  const block = formatProjectContext(context, 'pmf_scoring')!;
+  assert.match(block.text, /Imported project details \(basis: Reviewed and saved by the founder in Project Setup on 2026-12-10/);
+  assert.match(block.text, /Front desks lose hours/);
+  assert.equal(block.sources[0], 'import');
+});
+
+// ---- Import routes ------------------------------------------------------------
+test('every import route opens a real page from a next action card; GTM ones need a saved plan', () => {
+  for (const route of PROJECT_IMPORT_ROUTES) {
+    const [card] = homeToolActions([route.id]);
+    assert.equal(card.route, route.route);
+    assert.equal(card.title, route.title);
+  }
+  assert.equal(homeToolActions(['decision_sprint'])[0].route, '/decision-sprint');
+  assert.deepEqual(availableImportRoutes({}).filter(route => route.available).map(route => route.id), ['project_setup', 'pmf_notes']);
+  assert.equal(availableImportRoutes({ gtm: 'available' }).every(route => route.available), true);
+});
+
+test('the import rule names what is not available, so Pulse can say so and offer the alternative', () => {
+  const rule = importRoutesRule({});
+  assert.match(rule, /HubSpot/);
+  assert.match(rule, /say plainly that it is not available/);
+  assert.match(rule, /Never claim an import ran/);
+  assert.ok(UNSUPPORTED_IMPORTS.every(item => item.instead.length > 20));
+});
+
+// ---- Pulse Home turns -----------------------------------------------------------
+async function turn(db: PulseDatabase, message: string, answer: string) {
+  const original = globalThis.fetch;
+  (globalThis as any).Deno = { env: { get: () => 'test-only-key' } };
+  const prompts: string[] = [];
+  globalThis.fetch = async (url, init) => {
+    if (String(url).endsWith('/models')) return Response.json({ data: [] });
+    const body = JSON.parse(String(init?.body));
+    const system = body.messages.filter((m: { role: string }) => m.role === 'system').map((m: { content: string }) => m.content).join('\n');
+    if (body.stream) {
+      prompts.push(`${system}\n${body.messages.filter((m: { role: string }) => m.role === 'system').length}`);
+      return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: answer } }] })}\n\ndata: {"choices":[{"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n`);
+    }
+    const content = system.includes('extract at most 2') ? { memories: [], tasks: [] } : { depth: 'strategy' };
+    return Response.json({ choices: [{ message: { content: JSON.stringify(content) }, finish_reason: 'stop' }] });
+  };
+  try {
+    const turnId = `33333333-3333-4333-8333-${String(Math.floor(Math.random() * 1e12)).padStart(12, '0')}`;
+    const text = await (await handlePulseHome(db as never, 'owner', { sessionId: session, turnId, message, projectId: project }, db as never)).text();
+    assert.match(text, /"type":"complete"/);
+    return { prompt: prompts[0] ?? '', saved: db.tables.chatbot_messages.find(row => row.role === 'assistant' && row.metadata?.homeTurnId === turnId) };
+  } finally { globalThis.fetch = original; delete (globalThis as any).Deno; }
+}
+const block = (fields: Record<string, unknown>) => `Start with your interview notes.\n\n<next_action>${JSON.stringify({
+  action: 'Paste notes from your four pilot clinic calls into PMF Lab', why: 'Your import lists four pilot clinics but no interview evidence.',
+  output: 'Four structured conversations', done: 'Four conversations are saved', evidence: 'Three of four describe the same booking pain',
+  decide: 'If fewer than three agree, interview two more clinics', dueInDays: 3, ...fields })}</next_action>`;
+
+test('a Founder\'s turn: the journey and import rules are in the prompt, and an import route can be the next action', async () => {
+  const { prompt, saved } = await turn(founderDb(), 'What should I focus on this week?', block({ basis: 'import', tool: 'pmf_notes' }));
+  assert.match(prompt, /journey\.answered lists onboarding answers they already gave: never ask for any of them again/);
+  assert.match(prompt, /Ways to bring an existing project's data into Creatives Takeover/);
+  assert.match(prompt, /This founder already has a project \(a Founder account\)/);
+  assert.match(prompt, /basis: the saved source it relies on, exactly one of \[[^\]]*"import"[^\]]*"journey"/);
+  assert.equal(saved.metadata.nextAction.grounded, true);
+  assert.deepEqual(saved.metadata.nextAction.tool, { id: 'pmf_notes', title: 'PMF Lab: paste interview notes', route: '/pmf-lab?step=interviews' });
+});
+
+test('a GTM import route is refused while the project has no saved GTM plan', async () => {
+  const { saved } = await turn(founderDb(), 'What should I focus on this week?', block({ basis: 'import', tool: 'gtm_pipeline_csv' }));
+  assert.equal(saved.metadata.nextAction.tool, null);
+});
+
+test('a Builder\'s turn gets builder guidance, and Decision Sprint can be the next step', async () => {
+  const db = new PulseDatabase();
+  db.tables.profiles[0] = { id: 'owner', user_type: 'builder', approval_status: 'approved', user_preferences: {} };
+  db.tables.projects = [{ id: project, user_id: 'owner', title: 'My idea', idea_summary: 'Something for clinics', archived_at: null }];
+  db.tables.chatbot_conversations[0].business_context = { pulseScope: pulseScope('builder', project) };
+  const { prompt, saved } = await turn(db, 'Where do I start?', block({ action: 'Compare your three clinic ideas in Decision Sprint and pick one', basis: 'journey', tool: 'decision_sprint' }));
+  assert.match(prompt, /starting from an idea or still choosing one \(a Builder account\)/);
+  assert.match(prompt, /Do not assume they have a product, customers, a team or a technical build/);
+  assert.match(prompt, /"builderPath":\{"step":1,"of":3,"done":0,"next":\{"tool":"Decision Sprint"/);
+  assert.equal(saved.metadata.nextAction.tool.route, '/decision-sprint');
+  assert.equal(saved.metadata.nextAction.grounded, true);
+});

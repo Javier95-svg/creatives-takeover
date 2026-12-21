@@ -13,6 +13,7 @@ const BASIS_LABEL: Record<string, string> = {
   icp: 'your ICP', pmf: 'your PMF Lab results', mvp: 'your MVP', gtm: 'your GTM plan', demo: 'your demo', traction: 'your traction data',
   tasks: 'your task list', research: 'your customer research', nextStep: 'your Dashboard\'s next step', evidenceGaps: 'the evidence your project is missing',
   memory: 'your saved decisions', pulseActions: 'your earlier next actions', activeProject: 'your project description',
+  import: 'your imported project details', journey: 'where you are in your journey',
 };
 
 const localDate = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;

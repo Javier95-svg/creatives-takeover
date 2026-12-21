@@ -14,6 +14,7 @@ export class PulseDatabase {
     pulse_mentor_recommendation_impressions: [],
     subscribers: [], user_credits: [], cohort_members: [], launch_cohorts: [],
     gtm_research_runs: [], gtm_prospect_companies: [],
+    journey_outcomes: [], profile_posts: [],
   };
   // User-scoped RPC results by function name (e.g. get_dashboard_snapshot_v4).
   // A name that is not here fails like a missing function would.

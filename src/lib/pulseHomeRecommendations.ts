@@ -1,16 +1,28 @@
 import { FOUNDER_TOOL_CATALOG } from '../config/founderToolCatalog.ts';
 import { workspaceCapabilityById } from './workspaceCapabilities.ts';
+import { projectImportRouteById } from './projectImportRoutes.ts';
 import { rankMentorsForContext, type MentorRecommendationContext } from './mentorDemand.ts';
 import { getMentorProfileUrl } from '../utils/mentorSlug.ts';
 import type { Mentor } from '../types/mentor.ts';
 import type { PulseHomeAction } from './pulseHome.ts';
 import { ANGEL_SECTOR_OPTIONS, type AngelSector } from '../data/angelSectors.ts';
 
+// Opened by a next action but not workspace tools: the Builder path's first
+// step and the ways to bring an existing project in (projectImportRoutes.ts).
+const JOURNEY_TOOLS: Record<string, { name: string; purpose: string; route: string }> = {
+  decision_sprint: { name: 'Decision Sprint', purpose: 'Compare your ideas and pick the one to test first.', route: '/decision-sprint' },
+};
+
 export function homeToolActions(keys: unknown): PulseHomeAction[] {
   if (!Array.isArray(keys)) return [];
   return [...new Set(keys)].flatMap(key => {
-    const tool = typeof key === 'string' ? (FOUNDER_TOOL_CATALOG.find(tool => tool.key === key) ?? workspaceCapabilityById(key)) : undefined;
-    return tool ? [{ kind: 'tool' as const, id: 'key' in tool ? tool.key : tool.id, title: tool.name, reason: tool.purpose, route: tool.route }] : [];
+    if (typeof key !== 'string') return [];
+    const tool = FOUNDER_TOOL_CATALOG.find(tool => tool.key === key) ?? workspaceCapabilityById(key);
+    if (tool) return [{ kind: 'tool' as const, id: 'key' in tool ? tool.key : tool.id, title: tool.name, reason: tool.purpose, route: tool.route }];
+    const extra = JOURNEY_TOOLS[key];
+    if (extra) return [{ kind: 'tool' as const, id: key, title: extra.name, reason: extra.purpose, route: extra.route }];
+    const route = projectImportRouteById(key);
+    return route ? [{ kind: 'tool' as const, id: route.id, title: route.title, reason: `Bring in ${route.brings}.`, route: route.route }] : [];
   }).slice(0, 3);
 }
 

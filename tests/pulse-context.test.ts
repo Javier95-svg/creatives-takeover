@@ -106,7 +106,8 @@ test('each account type gets explicit verified context; non-founders never load 
     // Founders and builders also read their own Pulse memory, customer research and
     // the next actions Pulse suggested (daily_tasks); nobody reads a project without one.
     const founderLike = userType === 'founder' || userType === 'builder';
-    assert.deepEqual([...db.reads].sort(), founderLike ? ['daily_tasks', 'gtm_research_runs', 'journey_assumptions', 'profiles', 'pulse_memories'] : ['profiles']);
+    // ...and where they are in their journey (stages completed, Founder ID updates).
+    assert.deepEqual([...db.reads].sort(), founderLike ? ['daily_tasks', 'gtm_research_runs', 'journey_assumptions', 'journey_outcomes', 'profile_posts', 'profiles', 'pulse_memories'] : ['profiles']);
     assert.equal(context.memory === undefined, !founderLike);
     assert.match(pulseRoleGuidance(context), new RegExp(userType === 'marketplace' ? 'service provider' : userType));
     if (userType === 'mentor') {

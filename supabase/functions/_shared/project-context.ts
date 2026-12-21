@@ -148,6 +148,9 @@ function buildProjectContext(context: PulseContext, purpose: ProjectContextPurpo
   if (project.statedFocus) {
     lines.push(`Stated focus (basis: ${project.statedFocus.provenance}): ${json({ answers: project.statedFocus.answers, stage: project.statedFocus.stage }, Math.floor(budget * 0.15))}`);
   }
+  if (project.imported) {
+    lines.push(`Imported project details (basis: ${project.imported.provenance}): ${json(project.imported.fields, Math.floor(budget * 0.12))}`);
+  }
   for (const [key, source] of available) {
     lines.push('', `${LABEL[key]} (basis: ${source.basis ?? 'saved result'}):`, json(source.data, stageBudget));
   }
@@ -177,7 +180,7 @@ function buildProjectContext(context: PulseContext, purpose: ProjectContextPurpo
       lines.push(line);
     }
   }
-  const sources = [...available.map(([key]) => key), ...(notes.length ? ['memory'] : []), ...(assumptions.length ? ['assumptions'] : [])];
+  const sources = [...(project.imported ? ['import'] : []), ...available.map(([key]) => key), ...(notes.length ? ['memory'] : []), ...(assumptions.length ? ['assumptions'] : [])];
   if (!sources.length && !project.statedFocus && !project.ideaSummary) return null;
   return { text: lines.join('\n'), sources };
 }
@@ -186,7 +189,8 @@ export async function loadProjectContext(db: Db, userId: string, purpose: Projec
   try {
     const projectId = await resolveProjectId(db, userId, hints);
     if (!projectId) return null;
-    const context = await resolvePulseContext(db as unknown as SupabaseClient, userId, projectId);
+    // Tools need the project, not where the founder is in their journey.
+    const context = await resolvePulseContext(db as unknown as SupabaseClient, userId, projectId, false, { journey: false });
     const formatted = formatProjectContext(context, purpose);
     if (!formatted) return null;
     console.log('[project-context]', JSON.stringify({ purpose, projectId, sources: formatted.sources, chars: formatted.text.length }));

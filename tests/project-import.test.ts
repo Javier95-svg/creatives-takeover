@@ -96,6 +96,7 @@ test('the project keeps its other context and stores the import with its sources
   assert.equal(record.title, 'Ledgerly');
   assert.equal(record.idea_summary, 'Chases invoices');
   assert.deepEqual(record.context.pulse, { memory: 1 });
+  assert.equal(record.context.source, 'import');
   assert.deepEqual((record.context.import as { sources: unknown }).sources, { name: 'deck.pdf' });
 });
 

@@ -33,6 +33,7 @@ import { asksHowTo, findPulseGuide, guideEvidence, pulseGuideForCapability, refe
 import { withPilotPlan, type Plan } from '../../../src/config/planPermissions.ts';
 import { createNextActionFilter, parseNextActionBlock, readNextAction, splitNextAction, type PulseNextAction } from '../../../src/lib/pulseNextAction.ts';
 import type { PulseActionItem } from './pulse-context.ts';
+import { FOUNDER_COLD_START_RULE, importRoutesRule, JOURNEY_RULE, journeyNextActionTools } from './pulse-journey.ts';
 
 const headers = { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -240,6 +241,8 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
     ...(contextData.memory?.items.length ? ['memory'] : []),
     ...(contextData.pulseActions?.items.length ? ['pulseActions'] : []),
     ...(contextData.activeProject?.ideaSummary?.trim() ? ['activeProject'] : []),
+    ...(contextData.activeProject?.imported ? ['import'] : []),
+    ...(contextData.journey ? ['journey'] : []),
   ];
   // A Pulse next action the founder marked done in the last 14 days and was not
   // yet asked about, in any of their Pulse conversations: asked once, never again.
@@ -553,12 +556,12 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         // A founder Pulse knows nothing about yet: no idea summary, no ICP, no
         // saved description or customer. It still answers first, then asks once.
         const coldStart = founderToolsAllowed && !clarify && !followUp && !contextData.activeProject?.ideaSummary?.trim()
-          && contextData.outcomes.icp?.state !== 'available'
+          && !contextData.activeProject?.imported && contextData.outcomes.icp?.state !== 'available'
           && !(contextData.memory?.items ?? []).some(item => /^(idea|target_customer)\b/.test(item.topic ?? ''));
         // A founder's advice turn may end in a structured next action; lookups,
         // guides and clarifications never do.
         const nextActionAllowed = founderToolsAllowed && !clarify && !lookup;
-        const nextActionTools = allowedTools.filter(tool => homeToolActions([tool.id]).length).map(tool => tool.id);
+        const nextActionTools = [...allowedTools.filter(tool => homeToolActions([tool.id]).length).map(tool => tool.id), ...journeyNextActionTools(contextData)];
         // One follow-up per turn: a due commitment first, else a finished next action.
         const actionCheck = !clarify && !followUp ? await actionCheckReady : null;
         // The previous answer asked what a finished action showed: this message is
@@ -590,7 +593,9 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
            { role: 'system', content: contextData.memory ? MEMORY_RULE : '' },
            { role: 'system', content: followUp ? commitmentFollowUpRule(followUp) : '' },
            { role: 'system', content: actionCheck ? actionFollowUpRule(actionCheck) : '' },
-           { role: 'system', content: coldStart ? COLD_START_RULE : '' },
+           { role: 'system', content: coldStart ? (contextData.journey?.userType === 'founder' && contextData.journey.projectImport === 'not_started' ? FOUNDER_COLD_START_RULE : COLD_START_RULE) : '' },
+           { role: 'system', content: contextData.journey ? JOURNEY_RULE : '' },
+           { role: 'system', content: founderToolsAllowed ? importRoutesRule(contextData.outcomes) : '' },
            { role: 'system', content: PROJECT_SCOPE_RULE },
            { role: 'system', content: PLATFORM_FACTS },
            { role: 'system', content: describeUserPlan(userPlan) },

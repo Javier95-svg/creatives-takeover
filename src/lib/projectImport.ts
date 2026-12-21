@@ -182,7 +182,11 @@ export function buildFounderIdUpdate(
   return Object.keys(update).length ? update : null;
 }
 
-/** The project row: title and summary, with everything else under context.import. */
+/**
+ * The project row: title and summary, with everything else under context.import.
+ * context.source 'import' makes the decision ledger record the idea as the
+ * founder's own (from their files), not as an onboarding answer.
+ */
 export function buildProjectRecord(
   project: ImportedProject,
   sources: ImportedSources,
@@ -195,7 +199,7 @@ export function buildProjectRecord(
   return {
     title: project.name || 'My project',
     idea_summary: project.pitch || project.description.slice(0, 280) || null,
-    context: { ...context, import: { ...project, sources, importedAt } },
+    context: { ...context, source: 'import', import: { ...project, sources, importedAt } },
   };
 }
 

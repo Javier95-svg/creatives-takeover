@@ -237,6 +237,7 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
   return <PulseHomeView concept={concept} name={String(displayName).trim().split(/\s+/)[0] || undefined} stage={persona ? undefined : dashboard.snapshot?.journey.currentStage}
     persona={persona} personaChips={chips} personaInterest={personaInterest}
     projectName={persona ? null : projects.activeProject?.title} assignedStage={persona ? null : assignedStage} priorities={priorities} messages={messages}
+    accountType={userType === 'founder' || userType === 'builder' ? userType : null}
     loading={loading || dashboard.isLoading || startup.loading} streaming={streaming} error={error}
     unavailable={!loading && !historyReady ? 'Conversation history is unavailable. Retry before continuing.' : undefined}
     contextNotice={contextNotice || (startup.error || dashboard.error ? 'Some saved context is unavailable. Pulse will ask rather than guess.' : undefined)}

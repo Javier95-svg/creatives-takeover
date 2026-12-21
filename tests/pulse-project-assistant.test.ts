@@ -115,8 +115,17 @@ test('statements about the business are worth remembering; questions are not', (
 test('with nothing known about the business Pulse answers, then may ask one question; once known it stops', async () => {
   const cold = withProject();
   const first = await turn(cold, { message: 'How do I find my first customers?', projectId: project });
-  assert.match(first.prompt, /Nothing saved yet says what this founder is building/);
-  assert.match(first.prompt, /Ask at most one question/);
+  // A Founder (existing project) who never imported it is offered Project Setup instead of a question.
+  assert.match(first.prompt, /Nothing saved yet says what this Founder's existing project is/);
+  assert.match(first.prompt, /offering Project Setup/);
+  assert.match(first.prompt, /Offer it at most once/);
+  // A Builder (from an idea) gets the one question.
+  const builder = withProject();
+  builder.tables.profiles[0].user_type = 'builder';
+  builder.tables.chatbot_conversations[0].business_context = { pulseScope: pulseScope('builder', project) };
+  const builderTurn = await turn(builder, { message: 'How do I find my first customers?', projectId: project });
+  assert.match(builderTurn.prompt, /Nothing saved yet says what this founder is building/);
+  assert.match(builderTurn.prompt, /Ask at most one question/);
   const known = withProject(new PulseDatabase(), { idea_summary: 'A booking app for dental clinics' });
   assert.doesNotMatch((await turn(known, { message: 'How do I find my first customers?', projectId: project })).prompt, /Nothing saved yet says/);
 });

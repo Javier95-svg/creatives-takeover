@@ -1,4 +1,4 @@
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Check, ExternalLink } from 'lucide-react';
@@ -100,6 +100,13 @@ export default function GTMWorkspace({
   const quickLogRef = useRef<HTMLDivElement>(null);
   const requested = searchParams.get('view');
   const view: GTMView = requested === 'plan' || requested === 'review' ? requested : 'week';
+  // A deep link from Pulse's import routes opens one section and scrolls to it:
+  // ?view=plan&open=evidence (import files) or ?view=review&open=pipeline (import a CSV).
+  const [openSection] = useState(() => searchParams.get('open'));
+  const openRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (openSection) window.setTimeout(() => openRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
+  }, [openSection]);
   const setView = (next: GTMView) => setSearchParams((params) => {
     if (next === 'week') params.delete('view');
     else params.set('view', next);
@@ -309,7 +316,8 @@ export default function GTMWorkspace({
               <GTMDraftsPanel plan={plan} planId={planId} onUpdatePlan={onUpdatePlan} />
             </DashboardDisclosure>
 
-            <DashboardDisclosure title="Research and evidence" summary={plan.researchStatus === 'complete' ? 'Sources behind this plan' : 'Research was limited, so some points are still guesses'}>
+            <div ref={openSection === 'evidence' ? openRef : undefined} className="scroll-mt-24">
+            <DashboardDisclosure title="Research and evidence" summary={plan.researchStatus === 'complete' ? 'Sources behind this plan' : 'Research was limited, so some points are still guesses'} defaultOpen={openSection === 'evidence'}>
               <div className="space-y-5 text-sm">
                 <GTMEvidenceManager plan={plan} onUpdatePlan={onUpdatePlan} />
                 {plan.researchSources.length > 0 ? (
@@ -349,6 +357,7 @@ export default function GTMWorkspace({
                 ) : null}
               </div>
             </DashboardDisclosure>
+            </div>
           </div>
         </div>
       ) : null}
@@ -364,7 +373,8 @@ export default function GTMWorkspace({
             onApply={onApplyReview}
             onDismiss={onDismissReview}
           />
-          <DashboardDisclosure title="Pipeline and funnel" summary={plan.metrics.primaryOutcome}>
+          <div ref={openSection === 'pipeline' ? openRef : undefined} className="scroll-mt-24">
+          <DashboardDisclosure title="Pipeline and funnel" summary={plan.metrics.primaryOutcome} defaultOpen={openSection === 'pipeline'}>
             <div className="space-y-5 text-sm">
               <ol className="space-y-2">
                 {plan.funnel.map((stage, index) => (
@@ -383,6 +393,7 @@ export default function GTMWorkspace({
               <GTMPipelineBoard plan={plan} onUpdatePlan={onUpdatePlan} />
             </div>
           </DashboardDisclosure>
+          </div>
         </div>
       ) : null}
     </div>

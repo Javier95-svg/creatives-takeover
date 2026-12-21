@@ -4,6 +4,7 @@ import { sanitizeRoleProfile } from '../../../src/lib/roleProfileSchema.ts';
 import { pulseScope, type PulseScope } from '../../../src/lib/pulseScope.ts';
 import { stageEvidence } from './pulse-evidence.ts';
 import { researchSummary, type FitTier } from '../../../src/lib/gtmResearch.ts';
+import { buildPulseJourney, type PulseJourney } from '../../../src/lib/pulseJourney.ts';
 
 const RESEARCH_BASIS = 'Customer research from GTM Strategist (Find customers): companies found by web search and checked against the founder\'s criteria on their own websites. Shortlisted, contacted and replied are the founder\'s own marks, not verified outcomes. Point to /go-to-market?workspace=find-customers for details.';
 
@@ -32,6 +33,8 @@ export interface PulseContext {
     ideaSummary: string | null;
     /** The founder's stated focus for this project, from onboarding or a focus edit. */
     statedFocus: { provenance: string; answers: unknown; stage: unknown } | null;
+    /** What the founder brought in through Project Setup (their deck, one-pager or site), reviewed before saving. */
+    imported?: PulseImportedProject | null;
   } | null;
   outcomes: Record<string, PulseSource>;
   unavailableSources: string[];
@@ -39,6 +42,40 @@ export interface PulseContext {
   memory?: PulseMemoryContext | null;
   /** Next actions Pulse suggested that the founder put on their task list, for this project (founders/builders only). */
   pulseActions?: PulseActionHistory | null;
+  /** Where this founder or builder is in their journey: account type, answers already given, Builder path, Founder ID (founders/builders only). */
+  journey?: PulseJourney | null;
+}
+
+export interface PulseImportedProject {
+  provenance: string;
+  importedOn: string | null;
+  /** Problem, customer, model, stage, customers, traction, team and links, as the founder saved them. */
+  fields: unknown;
+  /** Which file or page each field was drafted from. */
+  sources: Record<string, string>;
+}
+
+const IMPORT_FIELDS = ['description', 'problem', 'customer', 'businessModel', 'stage', 'customers', 'traction', 'team', 'industry', 'website', 'demo', 'pitchDeck'] as const;
+
+/** projects.context.import, compact; null when the founder never imported this project. */
+export function importedProject(value: unknown): PulseImportedProject | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const record = value as Data;
+  const fields = Object.fromEntries(IMPORT_FIELDS
+    .map(key => [key, record[key]] as const)
+    .filter(([, field]) => Array.isArray(field) ? field.length > 0 : typeof field === 'string' && field.trim() !== ''));
+  if (!Object.keys(fields).length) return null;
+  const importedOn = typeof record.importedAt === 'string' ? record.importedAt.slice(0, 10) : null;
+  const rawSources = record.sources && typeof record.sources === 'object' && !Array.isArray(record.sources) ? record.sources as Data : {};
+  const sources = Object.fromEntries(Object.entries(rawSources)
+    .filter(([key, source]) => key in fields && typeof source === 'string' && source.trim() !== '')
+    .map(([key, source]) => [key, String(source).slice(0, 80)]));
+  return {
+    provenance: `Reviewed and saved by the founder in Project Setup${importedOn ? ` on ${importedOn}` : ''}, drafted from their own files or website. Founder-reported, not verified. A newer CT tool result or a decision in memory outranks it when they differ.`,
+    importedOn,
+    fields: compactPulseData(fields, 1500),
+    sources,
+  };
 }
 
 export interface PulseActionItem {
@@ -166,9 +203,9 @@ const STAGES = [
   { key: 'traction', table: 'traction_engine_sprints', owner: 'user_id', fields: 'channel,status,summary_recommendation' },
 ] as const;
 
-export async function resolvePulseContext(db: SupabaseClient, userId: string, projectId: string | null, includeTasks = false): Promise<PulseContext> {
+export async function resolvePulseContext(db: SupabaseClient, userId: string, projectId: string | null, includeTasks = false, options: { journey?: boolean } = {}): Promise<PulseContext> {
   const { data: profile, error } = await db.from('profiles')
-    .select('user_type,approval_status,role_profile,assigned_stage,business_stage,quiz_answers_v2,quiz_biggest_challenge,quiz_launch_timeline')
+    .select('user_type,approval_status,role_profile,assigned_stage,business_stage,quiz_answers_v2,quiz_biggest_challenge,quiz_launch_timeline,created_at,country,username,startup_name,startup_tagline,startup_description,startup_links,website_url,user_preferences')
     .eq('id', userId).maybeSingle();
   if (error || !profile) throw new PulseContextError(503, 'Your account context is unavailable. Please retry.');
   const userType = profile.user_type ?? 'founder';
@@ -270,7 +307,35 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
       context.unavailableSources.push('research');
     }
   };
-  if (!projectId) { await Promise.all([loadTasks(), loadMemory(), loadResearch(), loadPulseActions()]); return context; }
+  // Where this person is in their journey, so Pulse never asks again what they
+  // answered, follows a Builder's next step and knows when a Founder ID update
+  // is timely. Two light reads; a failure leaves the rest of the context intact.
+  let projectAnswers: unknown = null;
+  const loadJourney = async () => {
+    if (!founder || options.journey === false) return;
+    try {
+      const [outcomes, posts] = await Promise.all([
+        db.from('journey_outcomes').select('tool,artifact_type,quality_checks,status,completed_at,verified_at,reviewed_at,updated_at')
+          .eq('user_id', userId).in('status', ['ready', 'verified', 'reviewed']).order('updated_at', { ascending: false }).limit(100),
+        db.from('profile_posts').select('created_at', { count: 'exact' }).eq('user_id', userId).order('created_at', { ascending: false }).limit(1),
+      ]);
+      if (outcomes.error || posts.error) throw new Error('Journey unavailable');
+      const quiz = profile.quiz_answers_v2 && typeof profile.quiz_answers_v2 === 'object' ? (profile.quiz_answers_v2 as Data).answers : null;
+      const lastPost = ((posts.data ?? []) as Data[])[0];
+      context.journey = buildPulseJourney({
+        userType: userType as 'founder' | 'builder',
+        profile: profile as Parameters<typeof buildPulseJourney>[0]['profile'],
+        answers: [projectAnswers, quiz, { startupBrief: context.activeProject?.ideaSummary ?? null, country: profile.country ?? null }],
+        projectImported: context.activeProject ? Boolean(context.activeProject.imported) : null,
+        outcomes: (outcomes.data ?? []) as Parameters<typeof buildPulseJourney>[0]['outcomes'],
+        posts: { count: posts.count ?? (lastPost ? 1 : 0), lastAt: typeof lastPost?.created_at === 'string' ? lastPost.created_at : null },
+      });
+    } catch {
+      context.journey = null;
+      context.unavailableSources.push('journey');
+    }
+  };
+  if (!projectId) { await Promise.all([loadTasks(), loadMemory(), loadResearch(), loadPulseActions(), loadJourney()]); return context; }
   const { data: project, error: projectError } = await db.from('projects')
     .select('id,title,idea_summary,context').eq('id', projectId).eq('user_id', userId).is('archived_at', null).maybeSingle();
   if (projectError) throw new PulseContextError(503, 'The selected project could not be loaded.');
@@ -289,7 +354,9 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
         founderLoop: derived.founderLoop, urgencyBand: derived.urgencyBand, capitalMotion: derived.capitalMotion,
       }, 400) : null,
     } : null,
+    imported: importedProject(projectContext?.import),
   };
+  projectAnswers = projectContext?.answers ?? null;
 
   // These are the same owner/project/current-outcome predicates used by
   // project_outcomes, but read the actual records instead of only their IDs.
@@ -323,7 +390,7 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
   }));
   context.outcomes = Object.fromEntries(results);
   context.unavailableSources = results.filter(([, source]) => source.state === 'unavailable').map(([key]) => key);
-  await Promise.all([loadTasks(), loadMemory(), loadResearch(), loadPulseActions(), (async () => {
+  await Promise.all([loadTasks(), loadMemory(), loadResearch(), loadPulseActions(), loadJourney(), (async () => {
     const traction = context.outcomes.traction;
     if (traction.state !== 'available' || !traction.id) return;
     try {
@@ -346,8 +413,8 @@ export async function resolvePulseContext(db: SupabaseClient, userId: string, pr
 }
 
 const ROLE_GUIDANCE: Record<UserType, string> = {
-  founder: 'Help this founder use customer evidence, validate assumptions, execute and grow the selected project.',
-  builder: 'Help this builder define and deliver a practical implementation using the selected project, technical constraints and prior evidence. Do not assume fundraising is their goal.',
+  founder: 'This founder already has a project (a Founder account): build on what exists (imported details, saved tool results, memory) and never ask them to recreate it. Help them find the bottleneck, test assumptions with customer evidence, execute and grow. When the context about their project is thin, offering to bring it in (Project Setup) beats a round of questions.',
+  builder: 'This builder is starting from an idea or still choosing one (a Builder account), not running a product. Guide them one step at a time on the Builder path (pick the idea, define who it is for, test it with real people) and say why each step comes next. Do not assume they have a product, customers, a team or a technical build, and do not raise fundraising unless they do.',
   mentor: 'Help this mentor with expertise, mentoring work and bookings. Do not treat them as a founder building a startup or claim access to client work or booking details not provided.',
   marketplace: 'Help this service provider with their offering, positioning, capacity and enquiries. Do not treat them as a founder or invent listing/enquiry details.',
   investor: 'Help this investor using their investment focus, geography, stages and activity. Do not treat them as a founder or claim access to private founder records or match details.',

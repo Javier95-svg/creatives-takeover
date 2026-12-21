@@ -17,6 +17,13 @@ import { PulseRetrievedSources, PulseSources } from './PulseSources';
 import { PulseFounderHome } from './PulseFounderHome';
 import { PulseGuillocheWallpaper } from './PulseGuillocheWallpaper';
 
+// A Founder brings a project Pulse can read; a Builder starts from an idea.
+const COMPOSER_PLACEHOLDER: Record<'founder' | 'builder' | 'other', string> = {
+  founder: "What's the bottleneck in my project?",
+  builder: 'I have an idea. Where do I start?',
+  other: "What's on your mind?",
+};
+
 export interface PulseHomeViewProps {
   concept: PulseHomeConcept;
   name?: string;
@@ -25,6 +32,8 @@ export interface PulseHomeViewProps {
   projectName?: string | null;
   /** 1 to 7, the Startup Development Cycle stage the onboarding quiz assigned. */
   assignedStage?: number | null;
+  /** Founder (existing project) or Builder (from an idea): sets the composer's prompt. */
+  accountType?: 'founder' | 'builder' | null;
   priorities?: PulseHomePriority[];
   messages?: PulseHomeMessage[];
   loading?: boolean;
@@ -69,7 +78,7 @@ export interface PulseHomeViewProps {
   onSourceClick?: (action: PulseHomeAction) => void;
 }
 
-export function PulseHomeView({ concept, name, stage, projectName, assignedStage, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, saved = false, saveName = '', onSave, onUnsave, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras }: PulseHomeViewProps) {
+export function PulseHomeView({ concept, name, stage, projectName, assignedStage, accountType = null, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, saved = false, saveName = '', onSave, onUnsave, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras }: PulseHomeViewProps) {
   const [input, setInput] = useState('');
   const [showPriorities, setShowPriorities] = useState(false);
   const [headline, setHeadline] = useState(0);
@@ -139,7 +148,7 @@ export function PulseHomeView({ concept, name, stage, projectName, assignedStage
     <div className="pulse-home-input-row">
       <span aria-hidden="true" className={cn('pulse-home-wave', streaming && !unavailable && 'pulse-home-wave--active')}>{[0, 1, 2, 3, 4].map(bar => <span key={bar} />)}</span>
       <div className="min-w-0 flex-1">
-        <textarea ref={textarea} aria-label="Message Pulse" aria-describedby="pulse-composer-hint" placeholder="What's on your mind?" rows={1} maxLength={4000} value={input} onChange={event => setInput(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(input); } }} className="block w-full resize-none bg-transparent text-foreground outline-none placeholder:text-muted-foreground" />
+        <textarea ref={textarea} aria-label="Message Pulse" aria-describedby="pulse-composer-hint" placeholder={COMPOSER_PLACEHOLDER[active ? 'other' : accountType ?? 'other']} rows={1} maxLength={4000} value={input} onChange={event => setInput(event.target.value)} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); send(input); } }} className="block w-full resize-none bg-transparent text-foreground outline-none placeholder:text-muted-foreground" />
         <p id="pulse-composer-hint" className="pulse-home-input-hint">{exampleQuestion && !persona ? <>Try: “{exampleQuestion}”</> : 'Ask a question, explore an idea, or find your next step.'}</p>
       </div>
     </div>
