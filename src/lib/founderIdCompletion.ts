@@ -60,6 +60,34 @@ export function founderIdCompletion(
 /** "Not now" hides the card for two weeks. */
 export const FOUNDER_ID_CARD_SNOOZE_DAYS = 14;
 
+/**
+ * A Founder's first week belongs to Project Setup's card while it waits (not
+ * saved, not dismissed). After it the Founder ID card may take the slot, so a
+ * founder who never answers Project Setup still meets their Founder ID.
+ */
+export const PROJECT_SETUP_FIRST_DAYS = 7;
+
+/** Whether the account is still in that first week; an unknown signup date counts as yes. */
+export function inProjectSetupWeek(createdAt: string | null, now: Date = new Date()): boolean {
+  const created = createdAt ? Date.parse(createdAt) : NaN;
+  return !Number.isFinite(created) || now.getTime() - created < PROJECT_SETUP_FIRST_DAYS * 86_400_000;
+}
+
+/** What the Founder ID card decided on this visit to Pulse Home. */
+export type FounderIdCardSlot = 'loading' | 'shown' | 'hidden';
+
+/**
+ * Project Setup's card on Pulse Home, one card per visit: while Project Setup
+ * waits, always in the founder's first week; after it only when the Founder ID
+ * card has settled on showing nothing this visit (never while it is loading,
+ * so the two never swap on screen).
+ */
+export function projectSetupCardVisible(input: { pending: boolean; createdAt: string | null; founderIdCard: FounderIdCardSlot; now?: Date }): boolean {
+  if (!input.pending) return false;
+  if (inProjectSetupWeek(input.createdAt, input.now)) return true;
+  return input.founderIdCard === 'hidden';
+}
+
 export type FounderIdCardReason = 'stage' | 'import' | 'day2';
 
 export interface FounderIdCardInput {
@@ -70,7 +98,7 @@ export interface FounderIdCardInput {
   completedStages: number;
   /** The active project was brought in through Project Setup. */
   projectImported: boolean;
-  /** Project Setup's own card is still waiting for this founder: one card per visit. */
+  /** Project Setup is still waiting (not saved, not dismissed): its card has a founder's first week. */
   projectSetupPending: boolean;
   createdAt: string | null;
   dismissedAt: string | null;
@@ -80,14 +108,16 @@ export interface FounderIdCardInput {
 /**
  * Shown to Founders and Builders who never posted, once there is something to
  * say: a completed stage, an imported project, or from their second day.
- * Never beside the Project Setup card, and not for two weeks after "Not now".
+ * Never beside the Project Setup card (a founder's first week is Project Setup's
+ * while it waits), and not for two weeks after "Not now".
  */
 export function founderIdCardState(input: FounderIdCardInput): { show: boolean; reason: FounderIdCardReason | null } {
   const hidden = { show: false, reason: null };
   if (input.userType !== 'founder' && input.userType !== 'builder') return hidden;
   if (input.updates > 0) return hidden;
-  if (input.userType === 'founder' && input.projectSetupPending) return hidden;
-  const now = (input.now ?? new Date()).getTime();
+  const at = input.now ?? new Date();
+  if (input.userType === 'founder' && input.projectSetupPending && inProjectSetupWeek(input.createdAt, at)) return hidden;
+  const now = at.getTime();
   const dismissed = input.dismissedAt ? Date.parse(input.dismissedAt) : NaN;
   if (Number.isFinite(dismissed) && now - dismissed < FOUNDER_ID_CARD_SNOOZE_DAYS * 86_400_000) return hidden;
   if (input.completedStages > 0) return { show: true, reason: 'stage' };

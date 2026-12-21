@@ -5,12 +5,15 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { captureEvent } from '@/lib/analytics';
 import { updateUserPreferences } from '@/lib/retentionSystem';
+import { projectSetupCardVisible, type FounderIdCardSlot } from '@/lib/founderIdCompletion';
 
 /**
  * Founders' counterpart to the Builder path: bring the project in from a deck
- * or the website once. Shown until Project setup is saved or dismissed.
+ * or the website once. Shown until Project setup is saved or dismissed: always
+ * in the founder's first week, after it only on visits where the Founder ID
+ * card shows nothing (one card per visit, see projectSetupCardVisible).
  */
-export function ProjectSetupCard({ navigate }: { navigate: (path: string) => void }) {
+export function ProjectSetupCard({ navigate, founderIdCard }: { navigate: (path: string) => void; founderIdCard: FounderIdCardSlot }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const queryKey = ['project-setup-card', user?.id];
@@ -18,17 +21,21 @@ export function ProjectSetupCard({ navigate }: { navigate: (path: string) => voi
     queryKey,
     enabled: Boolean(user?.id),
     queryFn: async () => {
-      const { data } = await supabase.schema('public').from('profiles').select('user_preferences').eq('id', user!.id).maybeSingle();
+      const { data } = await supabase.schema('public').from('profiles').select('user_preferences,created_at').eq('id', user!.id).maybeSingle();
       const preferences = (data?.user_preferences ?? {}) as Record<string, unknown>;
-      return Boolean(preferences.project_import_completed_at || preferences.project_import_dismissed_at);
+      return {
+        pending: !(preferences.project_import_completed_at || preferences.project_import_dismissed_at),
+        createdAt: typeof data?.created_at === 'string' ? data.created_at : null,
+      };
     },
   });
 
-  if (status.isPending || status.data !== false) return null;
+  const current = status.data;
+  if (!current || !projectSetupCardVisible({ ...current, founderIdCard })) return null;
 
   const dismiss = () => {
     captureEvent('project_setup_card_dismissed');
-    queryClient.setQueryData(queryKey, true);
+    queryClient.setQueryData(queryKey, { ...current, pending: false });
     if (user) void updateUserPreferences(user.id, { project_import_dismissed_at: new Date().toISOString() }).catch(() => undefined);
   };
 

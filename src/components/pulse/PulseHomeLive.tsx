@@ -22,6 +22,7 @@ import { PulseInsights } from './PulseInsights';
 import { BuilderPath } from './BuilderPath';
 import { ProjectSetupCard } from './ProjectSetupCard';
 import { FounderIdStartCard } from './FounderIdStartCard';
+import type { FounderIdCardSlot } from '@/lib/founderIdCompletion';
 import { PulseMemoryChips } from './PulseMemoryChips';
 import { PulseTaskChips } from './PulseTaskChips';
 import { PulseNextActionCard } from './PulseNextActionCard';
@@ -72,6 +73,9 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
   const [contextNotice, setContextNotice] = useState('');
   // Bumped when a turn finishes, so the Conversations count follows along.
   const [historyVersion, setHistoryVersion] = useState(0);
+  // One card per visit: once the Founder ID card shows, Project Setup's card waits until the next visit.
+  const [founderIdCard, setFounderIdCard] = useState<FounderIdCardSlot>('loading');
+  const holdFounderIdSlot = useCallback((slot: 'shown' | 'hidden') => setFounderIdCard(current => (current === 'shown' ? current : slot)), []);
   const pending = useRef<{ text: string; turnId: string } | null>(null);
   const retryAction = useRef<'restore' | 'send' | 'new'>('restore');
   const controller = useRef<AbortController | null>(null);
@@ -258,10 +262,10 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
     homeExtras={founderHome && historyReady ? <>
       {/* Builders see which three tools matter first, and the next one. */}
       {userType === 'builder' && <BuilderPath navigate={enterWorkspaceRoute} />}
-      {/* Founders bring their existing project in once. */}
-      {userType === 'founder' && <ProjectSetupCard navigate={enterWorkspaceRoute} />}
+      {/* Founders bring their existing project in once: their first week, then visits the Founder ID card leaves free. */}
+      {userType === 'founder' && <ProjectSetupCard navigate={enterWorkspaceRoute} founderIdCard={founderIdCard} />}
       {/* Both, once there is something to say: the first Founder ID update. */}
-      <FounderIdStartCard userType={userType} projectId={scope.projectId} navigate={enterWorkspaceRoute} />
+      <FounderIdStartCard userType={userType} projectId={scope.projectId} navigate={enterWorkspaceRoute} onSlot={holdFounderIdSlot} />
       <PulseInsights projectId={scope.projectId} onAsk={text => { void send(text); }} navigate={enterWorkspaceRoute} />
     </> : undefined}
     onInvestorClick={(action, rank) => trackPulseInvestorProfileClicked({ surface: 'home', investor_id: action.id, rank, is_pro: !action.locked })}

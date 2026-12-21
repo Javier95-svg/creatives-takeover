@@ -25,10 +25,12 @@ const text = (value: unknown) => (typeof value === 'string' ? value : null);
  * Either way the draft waits in the composer; nothing is published until the
  * founder posts it.
  */
-export function FounderIdStartCard({ userType, projectId, navigate }: {
+export function FounderIdStartCard({ userType, projectId, navigate, onSlot }: {
   userType: string | null;
   projectId: string | null;
   navigate: (path: string) => void;
+  /** Whether this card shows anything this visit, once known: Project Setup's card waits for it. */
+  onSlot?: (slot: 'shown' | 'hidden') => void;
 }) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -70,10 +72,11 @@ export function FounderIdStartCard({ userType, projectId, navigate }: {
       posts: { count: updates, lastAt: lastPostAt }, projectImported: project ? Boolean(context.import) : null,
     });
     const username = text(profile.username);
+    const setupPending = !(preferences.project_import_completed_at || preferences.project_import_dismissed_at);
     const start = founderIdCardState({
       userType: journeyType, updates, completedStages: journey.completedStages.length,
       projectImported: Boolean(context.import),
-      projectSetupPending: !(preferences.project_import_completed_at || preferences.project_import_dismissed_at),
+      projectSetupPending: setupPending,
       createdAt: text(profile.created_at), dismissedAt: text(preferences.founder_id_card_dismissed_at),
     });
     if (start.show) {
@@ -81,7 +84,7 @@ export function FounderIdStartCard({ userType, projectId, navigate }: {
         ? GOAL_PHRASE[String(record(context.answers).primaryGoal ?? '')] ?? null
         : journey.builderPath?.next?.title ?? null;
       return {
-        kind: 'start' as const, reason: start.reason, username,
+        kind: 'start' as const, reason: start.reason, username, setupPending: journeyType === 'founder' && setupPending,
         profileIncomplete: journey.founderId.missing.some(item => item !== 'update'),
         draft: introUpdateDraft(journeyType, {
           name: usableProjectName(text(profile.startup_name)) ?? usableProjectName(text(imported.name)) ?? usableProjectName(text(project?.title)),
@@ -100,12 +103,22 @@ export function FounderIdStartCard({ userType, projectId, navigate }: {
     return { kind: 'milestone' as const, reason: null, username, stage, label, draft: stageUpdateDraft(label, STAGE_OUTPUT[stage]) };
   }, [data.data, journeyType, user]);
 
+  // Pulse Home keeps one card per visit: report whether this one takes the slot.
+  const reported = useRef<string | null>(null);
+  useEffect(() => {
+    if (!onSlot || (journeyType && user && data.isPending)) return;
+    const slot = view ? 'shown' : 'hidden';
+    if (reported.current === slot) return;
+    reported.current = slot;
+    onSlot(slot);
+  }, [onSlot, journeyType, user, data.isPending, view]);
+
   // Counted once per visit, not on every render.
   const counted = useRef(false);
   useEffect(() => {
     if (!view || counted.current) return;
     counted.current = true;
-    if (view.kind === 'start') captureEvent('founder_id_card_shown', { user_type: journeyType, reason: view.reason });
+    if (view.kind === 'start') captureEvent('founder_id_card_shown', { user_type: journeyType, reason: view.reason, project_setup_pending: view.setupPending });
     else captureEvent('milestone_share_prompt_shown', { user_type: journeyType, stage: view.stage, surface: 'pulse_home' });
   }, [view, journeyType]);
 

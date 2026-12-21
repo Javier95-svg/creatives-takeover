@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
-import { founderIdCardState, GOAL_PHRASE, introUpdateDraft, type FounderIdCardInput } from '../src/lib/founderIdCompletion.ts';
+import { founderIdCardState, GOAL_PHRASE, introUpdateDraft, projectSetupCardVisible, type FounderIdCardInput, type FounderIdCardSlot } from '../src/lib/founderIdCompletion.ts';
 import { POST_MAX_LENGTH } from '../src/lib/profilePosts.ts';
 
 // The Founder ID start card on Pulse Home and the first update it prepares.
@@ -27,6 +27,36 @@ test('never after the first update, never beside Project Setup, never for other 
   // Builders have no Project Setup card, so it never blocks them.
   assert.equal(founderIdCardState({ ...ready, userType: 'builder', projectSetupPending: true }).show, true);
   for (const userType of ['mentor', 'marketplace', 'investor', null]) assert.equal(founderIdCardState({ ...ready, userType }).show, false);
+});
+
+test("a founder's first week is Project Setup's; after it the Founder ID card can take the slot", () => {
+  const waiting = { ...base, projectSetupPending: true };
+  assert.equal(founderIdCardState({ ...waiting, createdAt: '2026-12-15T13:00:00Z' }).show, false, 'day 6: Project Setup still has the slot');
+  assert.deepEqual(founderIdCardState({ ...waiting, createdAt: '2026-12-14T11:00:00Z' }), { show: true, reason: 'day2' }, 'past day 7 the card shows');
+  assert.deepEqual(founderIdCardState({ ...waiting, completedStages: 1, createdAt: '2026-12-01T00:00:00Z' }), { show: true, reason: 'stage' });
+  assert.equal(founderIdCardState({ ...waiting, createdAt: null }).show, false, 'unknown signup date: Project Setup keeps it');
+  assert.equal(founderIdCardState({ ...waiting, createdAt: '2026-12-01T00:00:00Z', dismissedAt: '2026-12-19T00:00:00Z' }).show, false, '"Not now" still holds');
+
+  const setupCard = (founderIdCard: FounderIdCardSlot, createdAt: string | null, pending = true) => projectSetupCardVisible({ pending, createdAt, founderIdCard, now: NOW });
+  assert.equal(setupCard('loading', '2026-12-18T00:00:00Z'), true, 'first week: shown without waiting');
+  assert.equal(setupCard('loading', null), true, 'unknown signup date counts as the first week');
+  assert.equal(setupCard('loading', '2026-12-01T00:00:00Z'), false, 'later: waits for the Founder ID card, so nothing swaps on screen');
+  assert.equal(setupCard('shown', '2026-12-01T00:00:00Z'), false, 'later: never beside the Founder ID card');
+  assert.equal(setupCard('hidden', '2026-12-01T00:00:00Z'), true, 'later: back when the Founder ID card shows nothing');
+  assert.equal(setupCard('hidden', '2026-12-01T00:00:00Z', false), false, 'never once saved or dismissed');
+});
+
+test('Pulse Home wires one card per visit', () => {
+  const live = readFileSync(new URL('../src/components/pulse/PulseHomeLive.tsx', import.meta.url), 'utf8');
+  const setup = readFileSync(new URL('../src/components/pulse/ProjectSetupCard.tsx', import.meta.url), 'utf8');
+  const card = readFileSync(new URL('../src/components/pulse/FounderIdStartCard.tsx', import.meta.url), 'utf8');
+  assert.match(live, /<ProjectSetupCard navigate=\{enterWorkspaceRoute\} founderIdCard=\{founderIdCard\} \/>/);
+  assert.match(live, /onSlot=\{holdFounderIdSlot\}/);
+  assert.match(live, /current === 'shown' \? current : slot/, 'once shown, the slot is kept for the visit');
+  assert.match(setup, /projectSetupCardVisible\(\{ \.\.\.current, founderIdCard \}\)/);
+  assert.match(setup, /select\('user_preferences,created_at'\)/);
+  assert.match(card, /if \(!onSlot \|\| \(journeyType && user && data\.isPending\)\) return;/, 'reports only once the card has decided');
+  assert.match(card, /project_setup_pending: view\.setupPending/);
 });
 
 test('"Not now" hides it for 14 days, then it can come back', () => {
