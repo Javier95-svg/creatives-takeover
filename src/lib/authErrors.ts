@@ -46,7 +46,9 @@ export function mapSignUpError(error: AuthError | null): string {
 
   const message = normalizeMessage(error.message);
 
-  if ((error as { code?: string }).code === SIGNUP_EMAIL_BLOCKED_CODE) {
+  // The code comes from the form's own check; the message from the auth.users
+  // trigger when that check could not run (Auth returns it with status 500).
+  if ((error as { code?: string }).code === SIGNUP_EMAIL_BLOCKED_CODE || message.includes("signup_email_domain_blocked")) {
     return SIGNUP_EMAIL_BLOCKED;
   }
 

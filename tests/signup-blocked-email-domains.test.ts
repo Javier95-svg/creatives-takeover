@@ -12,6 +12,9 @@ const migration = readFileSync(
 test("a refused throwaway domain explains itself instead of a generic failure", () => {
   const error = { name: "AuthApiError", message: SIGNUP_EMAIL_BLOCKED, status: 422, code: SIGNUP_EMAIL_BLOCKED_CODE };
   assert.equal(mapSignUpError(error as never), SIGNUP_EMAIL_BLOCKED);
+  // What Auth returns when the auth.users trigger refuses the row (seen live on 2026-12-24).
+  const fromTrigger = { name: "AuthApiError", message: "signup_email_domain_blocked", status: 500, code: "23514" };
+  assert.equal(mapSignUpError(fromTrigger as never), SIGNUP_EMAIL_BLOCKED);
   // Its wording must not trip the "already registered" branch.
   assert.doesNotMatch(SIGNUP_EMAIL_BLOCKED.toLowerCase(), /already|registered|exists/);
 });
