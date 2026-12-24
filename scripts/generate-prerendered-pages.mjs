@@ -195,7 +195,7 @@ ${routeConfig.quickAnswer.items
     : "";
   const sections = (routeConfig.sections || [])
     .map(
-      (section) => `        <section>
+      (section) => `        <section${section.id ? ` id="${section.id}"` : ""}>
           <h2>${section.heading}</h2>
           <p>${section.copy}</p>
         </section>`

@@ -15,3 +15,14 @@
 3. In Search Console inspect Build and Demo Studio after recrawl. Record the user canonical and Google selected canonical. Compare 28 day query groups for comparison, validator, USP definition, and USP example searches. Include impressions, clicks, position band and assessment starts from the corresponding landing pages.
 4. In edge logs sample the priority product pages and a Startup Pedia guide. Record verified provider, path, HTTP status, challenge response and date. A user agent string alone cannot establish a provider visit. Track providers with no observed requests separately. Compare approved publishable project records against the project sitemap. The daily live check flags an unavailable upstream list.
 5. For an independent founder case, use the ICP Builder workflow described in the public HackerNoon interview as a lead. Obtain permission from the founder before identifying them. Request the dated input, anonymized customer profile, interview count, resulting decision and limitations. Give the partner the evidence for their own account. Record their published URL, the tool link and any assistant citations. No customer outcome or endorsement has been assumed.
+
+
+## Follow up implementation
+
+**High.** The Pitch Deck Analyzer now includes a full illustrative report at /pitch-deck-analyzer#sample-report with seven slide excerpts, six dimension scores and three ordered fixes. The report identifies its fictional input and manually authored scores. Both the initial HTML and rendered page read the same report data. This demonstrates the format without claiming a measured customer outcome.
+
+**Medium.** The repeated mobile Edge runs used the same viewport, network and CPU settings recorded above. Build LCP was 8616, 6268 and 6236 ms, with median 6268 ms against 5792 ms previously. Demo Studio LCP was 5252, 5248 and 5096 ms, with median 5248 ms against 6544 ms previously. The H1 was the LCP element in every run. Demo Studio improved by about 20%. These small lab samples show no Build improvement and do not establish a field performance trend.
+
+**Medium.** The project sitemap endpoint now uses a public RPC returning only approved project subdomains and update dates. It retains the owner request, deployment, metadata and smoke test gates used by public serving. It fetches multiple pages and returns an uncached 503 with a retry interval on upstream failure. Successful empty results remain valid XML. Before recovery can be verified, apply only supabase/migrations/20261223180000_public_project_search_listing.sql in production, then confirm x-sitemap-source is available. Existing unrelated migrations are outside this change.
+
+**High.** Search Console and PostHog are not connected in this session. The Google selected canonical, completed signup attribution and field LCP remain unverified. No permissioned customer evidence was found in the repository. The user chose to keep the customer case pending.

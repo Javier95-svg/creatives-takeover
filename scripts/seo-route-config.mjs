@@ -1,3 +1,4 @@
+import { pitchDeckSample } from "../src/data/pitchDeckSample.ts";
 import { productExamples } from "../src/data/productExamples.ts";
 // Node 22.18+ strips TypeScript types natively, so the build scripts can import
 // the app's Startup Pedia content directly. Single source of truth: the same
@@ -1069,7 +1070,8 @@ export const INDEXABLE_ROUTES = [
       "Upload your deck and get an investor-style score in minutes: six scored areas, findings for each slide and a prioritized plan of what to fix first.",
     updatedLabel: "November 2026",
     sections: [
-      productExamples.pitch,
+      { id: "sample-report", heading: pitchDeckSample.title, copy: pitchDeckSample.intro },
+      ...pitchDeckSample.sections,
       {
         heading: "What the pitch deck analyzer scores",
         copy: "It scores your deck across six areas investors look at: the story, the market, traction, the business model, the team and overall fundraising readiness.",

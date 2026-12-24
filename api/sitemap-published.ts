@@ -1,37 +1,70 @@
-import { xmlEscape } from './_seo';
+﻿import { xmlEscape } from './_seo';
 
 export const config = { runtime: 'edge' };
 
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'https://rcjlaybjnozqbsoxzboa.supabase.co';
-const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+const SUPABASE_KEY = process.env.VITE_SUPABASE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
+const PAGE_SIZE = 500;
+
+interface PublishedSite {
+  subdomain_slug: string;
+  updated_at: string | null;
+}
 
 export default async function handler(): Promise<Response> {
-  let rows: any[] = [];
-  let sourceAvailable = false;
-  if (SERVICE_ROLE_KEY) {
-    try {
+  const rows: PublishedSite[] = [];
+  try {
+    if (!SUPABASE_KEY) throw new Error('Missing public database credential');
+    let page: PublishedSite[];
+    do {
       const response = await fetch(
-        `${SUPABASE_URL}/rest/v1/mvp_projects?deployment_status=eq.deployed&project_type=eq.html_single&search_indexing_requested=eq.true&search_indexing_review_status=eq.approved&select=subdomain_slug,seo_title,seo_description,metadata,updated_at`,
-        { headers: { apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}` } },
+        `${SUPABASE_URL}/rest/v1/rpc/list_search_indexable_mvp_sites`,
+        {
+          method: 'POST',
+          headers: {
+            apikey: SUPABASE_KEY,
+            Authorization: `Bearer ${SUPABASE_KEY}`,
+            'Content-Type': 'application/json',
+            'Range-Unit': 'items',
+            Range: `${rows.length}-${rows.length + PAGE_SIZE - 1}`,
+          },
+          body: '{}',
+          signal: AbortSignal.timeout(10000),
+        },
       );
-      const data = response.ok ? await response.json() : [];
-      sourceAvailable = response.ok && Array.isArray(data);
-      rows = sourceAvailable ? data : [];
-    } catch {
-      rows = [];
-    }
+      if (!response.ok) throw new Error('Public project listing unavailable');
+      const data = await response.json();
+      if (!Array.isArray(data)) throw new Error('Invalid public project listing');
+      page = data;
+      rows.push(...page);
+    } while (page.length === PAGE_SIZE);
+  } catch {
+    // A temporary source failure must not replace indexed URLs with an empty list.
+    return new Response('Published project sitemap temporarily unavailable', {
+      status: 503,
+      headers: {
+        'content-type': 'text/plain; charset=utf-8',
+        'cache-control': 'no-store',
+        'retry-after': '300',
+        'x-sitemap-source': 'unavailable',
+        'x-robots-tag': 'noindex',
+      },
+    });
   }
 
-  const urls = rows
-    .filter((row) => {
-      const validation = row?.metadata?.lastPublishValidation;
-      return row?.subdomain_slug
-        && String(row.seo_title || '').trim().length >= 10
-        && String(row.seo_description || '').trim().length >= 50
-        && validation?.smokeTest?.passed === true;
-    })
-    .map((row) => `  <url>\n    <loc>${xmlEscape(`https://${row.subdomain_slug}.creatives-takeover.com/`)}</loc>${row.updated_at ? `\n    <lastmod>${xmlEscape(new Date(row.updated_at).toISOString())}</lastmod>` : ''}\n  </url>`)
-    .join('\n');
+  const urls = rows.map((row) => {
+    const lastmod = row.updated_at && Number.isFinite(Date.parse(row.updated_at))
+      ? `\n    <lastmod>${xmlEscape(new Date(row.updated_at).toISOString())}</lastmod>`
+      : '';
+    return `  <url>\n    <loc>${xmlEscape(`https://${row.subdomain_slug}.creatives-takeover.com/`)}</loc>${lastmod}\n  </url>`;
+  }).join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
-  return new Response(xml, { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, s-maxage=300, stale-while-revalidate=3600', 'x-robots-tag': 'noindex', 'x-sitemap-source': sourceAvailable ? 'available' : 'unavailable' } });
+  return new Response(xml, {
+    headers: {
+      'content-type': 'application/xml; charset=utf-8',
+      'cache-control': 'public, s-maxage=300, stale-while-revalidate=3600',
+      'x-robots-tag': 'noindex',
+      'x-sitemap-source': 'available',
+    },
+  });
 }

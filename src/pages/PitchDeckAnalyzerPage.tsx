@@ -1,4 +1,4 @@
-import { productExamples } from "@/data/productExamples";
+import { PitchDeckSampleReport } from "@/components/pitch-deck-analyzer/PitchDeckSampleReport";
 import SEO, { createBreadcrumbSchema } from "@/components/SEO";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
@@ -342,7 +342,7 @@ export default function PitchDeckAnalyzerPage() {
           />
         </div>
 
-        <section className="relative z-10 px-4 pt-28 pb-20 md:pt-32 lg:pt-36" data-section="pitch-deck-analyzer">
+        <section id="deck-upload" className="relative z-10 px-4 pt-28 pb-20 md:pt-32 lg:pt-36" data-section="pitch-deck-analyzer">
           <div className="container mx-auto max-w-5xl">
             {showHero && (
               <div className="text-center mb-12 sm:mb-16">
@@ -352,6 +352,8 @@ export default function PitchDeckAnalyzerPage() {
                 <p className="text-lg sm:text-xl md:text-2xl text-muted-foreground max-w-3xl mx-auto leading-relaxed animate-fade-in px-4" style={{ animationDelay: '0.3s' }}>
                   Upload your deck, get <span className="gradient-text font-semibold">a real investor score</span> in minutes.
                 </p>
+
+                <a href="#sample-report" className="mt-4 inline-block font-medium text-primary underline">Read a sample pitch deck report</a>
 
                 <div className="grid md:grid-cols-3 gap-6 mt-12 text-left">
                   <div className="flex items-start gap-3">
@@ -506,10 +508,7 @@ export default function PitchDeckAnalyzerPage() {
             )}
           </div>
         </section>
-        <section className="container mx-auto max-w-3xl px-4 py-8">
-          <h2 className="text-xl font-semibold">{productExamples.pitch.heading}</h2>
-          <p className="mt-2 text-muted-foreground">{productExamples.pitch.copy}</p>
-        </section>
+        <PitchDeckSampleReport />
       </main>
 
       <Footer />
