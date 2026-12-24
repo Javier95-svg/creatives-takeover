@@ -81,7 +81,7 @@ test('fixed hero copy and server rendered pricing remain available without JavaS
   const fallback = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const prerender = readFileSync(new URL('../scripts/generate-prerendered-pages.mjs', import.meta.url), 'utf8');
   const paragraphs = [
-    'Customized workspace for startup founders, product managers and indie builders.',
+    'The workspace for anyone building something new.',
     'Identify what’s worth building, validate demand with reliable evidence, and turn insights into products and go-to-market strategies.',
     'Free to start. No equity.',
   ];

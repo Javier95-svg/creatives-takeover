@@ -84,7 +84,7 @@ const DEFAULT_STATS: HeroStat[] = [
 const DEFAULT_LEDE = (
   <>
     <span className="ct-hero__lede-block">
-      Customized workspace for startup founders, product managers and indie builders.
+      The workspace for anyone building something new.
     </span>
     <span className="ct-hero__lede-block">
       Identify what’s worth building, validate demand with reliable evidence, and turn insights into products and go-to-market strategies.

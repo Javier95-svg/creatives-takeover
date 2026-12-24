@@ -38,7 +38,11 @@ const frozenFiles = {
   // Rehashed 2026-11-07 (approved by Javier, option B): signed-out visitors see
   // an "Account Types" row of five cards (HeroRoleCards) instead of the moving
   // industry-stats strip; signed-in visitors keep the stats. The rest is unchanged.
-  '../src/components/Hero.tsx': '189391c8cd1f8042159e5adf68aa65549a44af5e8e2fa72ffdf900b3deba7ea3',
+  // Rehashed 2026-12-24 (approved by Javier): the first lede line reads "The
+  // workspace for anyone building something new." The pin also takes in the
+  // 2026-12-17 homepage-health change (bc4c0c7a, one H1 and one set of SEO
+  // tags), which had left it stale. Nothing else in the hero changed.
+  '../src/components/Hero.tsx': 'f78a0d940f246ee63baa34097ef1bfd802e28d4a0dbee83e1fed7bfb40b41a29',
   // Rehashed 2026-07-28 for the performance audit: mobile and desktop journey
   // branches are now mutually exclusive, preventing duplicate 147 MB GIF loads.
   // Content, visual order, actions, and responsive layout remain unchanged.

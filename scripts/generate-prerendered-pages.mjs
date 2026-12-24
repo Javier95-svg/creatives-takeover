@@ -164,7 +164,7 @@ function buildFallbackHtml(routeConfig, hubChildren = {}) {
     .join(" | ");
   const heroContent = routeConfig.path === "/"
     ? `<p>Creatives Takeover &middot; Founders Compass</p>
-          <p>Customized workspace for startup founders, product managers and indie builders.</p>
+          <p>The workspace for anyone building something new.</p>
           <p>Identify what’s worth building, validate demand with reliable evidence, and turn insights into products and go-to-market strategies.</p>
           <p><strong>Free to start. No equity.</strong></p>
           <form action="/icp-builder" method="get">
