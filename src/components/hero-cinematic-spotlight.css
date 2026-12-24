@@ -954,7 +954,7 @@
    on mobile and would move the LCP element. */
 
 .ct-hero__idea {
-  width: min(720px, 100%);
+  width: min(900px, 100%);
   margin: 0 auto;
 }
 
@@ -1658,7 +1658,7 @@
 
 .ct-start-help__chip {
   max-width: 100%;
-  padding: 6px 12px;
+  padding: 6px 11px;
   border: 1px solid var(--ct-line);
   border-radius: 999px;
   background: var(--ct-idea-tag-bg);
