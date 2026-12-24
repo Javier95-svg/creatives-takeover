@@ -167,6 +167,9 @@ const FAKE_SESSION = {
 const IDEA =
   "I am building a research workspace for small B2B SaaS product teams. They interview customers but keep evidence across call notes, spreadsheets, and Slack. Roadmap decisions are debated from memory and research gets repeated. The workspace links every customer signal to a product decision and its evidence.";
 
+const GUEST_TOKEN = "e2e-guest-resume-token";
+const GUEST_ARTIFACT_ID = "00000000-0000-4000-8000-0000000000aa";
+
 const json = (body: unknown, status = 200) => ({
   status,
   contentType: "application/json",
@@ -180,6 +183,8 @@ const json = (body: unknown, status = 200) => ({
  */
 async function mockBackend(context: BrowserContext, { confirmEmail = false } = {}) {
   const saves: string[] = [];
+  const claims: string[] = [];
+  const signupRedirects: string[] = [];
   // Keep unrelated authenticated workspace hydration deterministic. The
   // specific handlers below are registered later and take priority.
   await context.route("**/rest/v1/**", (route) =>
@@ -214,9 +219,28 @@ async function mockBackend(context: BrowserContext, { confirmEmail = false } = {
   );
   await context.route("**/auth/v1/logout**", (route) => route.fulfill({ status: 204, body: "" }));
   await context.route("**/functions/v1/icp-analyzer", async (route) => {
-    const body = route.request().postDataJSON() as { operation?: string };
+    const body = route.request().postDataJSON() as { operation?: string; resumeToken?: string };
     if (body.operation === "save_existing_artifact") saves.push(route.request().url());
+    // The server copy every preview is stored as (guest_activation_artifacts).
+    if (body.operation === "load_guest_artifact" || body.operation === "claim_guest_artifact") {
+      if (body.resumeToken !== GUEST_TOKEN) return route.fulfill(json({ success: false, errorCode: "NOT_FOUND" }, 404));
+      if (body.operation === "claim_guest_artifact") claims.push(body.resumeToken);
+      return route.fulfill(json({
+        success: true,
+        artifactId: GUEST_ARTIFACT_ID,
+        artifactType: "icp",
+        source: "icp_builder_preview",
+        compact: null,
+        artifact: ARTIFACT,
+        generationStatus: "deep_ready",
+        expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+        ...(body.operation === "claim_guest_artifact" ? { status: "claimed", analysisId: "icp-e2e-activation" } : {}),
+      }));
+    }
     await route.fulfill(json({
+      ...(body.operation === "save_existing_artifact"
+        ? {}
+        : { resumeToken: GUEST_TOKEN, guestArtifactId: GUEST_ARTIFACT_ID, expiresAt: new Date(Date.now() + 86_400_000).toISOString() }),
       success: true,
       status: "draft_ready",
       artifact: ARTIFACT,
@@ -275,10 +299,11 @@ async function mockBackend(context: BrowserContext, { confirmEmail = false } = {
   );
   // The SDK adds ?redirect_to=..., so match any query string. With "Confirm
   // email" on, Supabase answers with the user and no session.
-  await context.route("**/auth/v1/signup**", (route) =>
-    route.fulfill(json(confirmEmail ? { ...FAKE_USER, confirmation_sent_at: new Date().toISOString() } : FAKE_SESSION)),
-  );
-  return { saves };
+  await context.route("**/auth/v1/signup**", (route) => {
+    signupRedirects.push(new URL(route.request().url()).searchParams.get("redirect_to") ?? "");
+    return route.fulfill(json(confirmEmail ? { ...FAKE_USER, confirmation_sent_at: new Date().toISOString() } : FAKE_SESSION));
+  });
+  return { saves, claims, signupRedirects };
 }
 
 async function generateGuestDraft(page: Page) {
@@ -353,6 +378,41 @@ test("an email sign-up confirmed in a new tab saves the guest draft there", asyn
   expect(saves).toHaveLength(1);
   // Single use: nothing is left for another tab or account to claim.
   expect(await confirmedTab.evaluate((key) => window.localStorage.getItem(key), HANDOFF_KEY)).toBeNull();
+});
+
+test("an email sign-up confirmed on another device still saves the draft", async ({ browser }) => {
+  test.slow();
+  // Device 1: the guest drafts and signs up by email.
+  const laptop = await browser.newContext();
+  const { signupRedirects } = await mockBackend(laptop, { confirmEmail: true });
+  const guestTab = await laptop.newPage();
+  await generateGuestDraft(guestTab);
+  await guestTab
+    .getByRole("region", { name: "Unlock your full report" })
+    .getByRole("button", { name: "Unlock the full report" })
+    .click();
+  await guestTab.getByRole("button", { name: /Use email instead/i }).click();
+  await guestTab.getByPlaceholder("you@company.com").fill(FAKE_USER.email);
+  await guestTab.getByPlaceholder("Create a password").fill("a-long-e2e-password-1");
+  await guestTab.getByRole("button", { name: /Continue with email/i }).click();
+  await expect(guestTab).toHaveURL(/\/login/);
+  // The confirmation link carries the server copy's token, not just the browser copy.
+  expect(signupRedirects).toHaveLength(1);
+  expect(decodeURIComponent(signupRedirects[0])).toContain(`guest=${GUEST_TOKEN}`);
+  await laptop.close();
+
+  // Device 2: nothing in storage but the session the link created.
+  const phone = await browser.newContext();
+  const { saves, claims } = await mockBackend(phone, { confirmEmail: true });
+  const confirmedTab = await phone.newPage();
+  await confirmedTab.addInitScript((session) => {
+    window.localStorage.setItem("sb-dummy-auth-token", JSON.stringify(session));
+  }, FAKE_SESSION);
+  await confirmedTab.goto(`/icp-builder?unlock=1&guest=${GUEST_TOKEN}`, { waitUntil: "commit" });
+  await expect(confirmedTab).toHaveURL(/\/icp\/draft\/icp-e2e-activation/, { timeout: 45_000 });
+  expect(claims).toEqual([GUEST_TOKEN]);
+  expect(saves).toHaveLength(0);
+  await phone.close();
 });
 
 test("a different account on the same browser cannot take the draft", async ({ context }) => {

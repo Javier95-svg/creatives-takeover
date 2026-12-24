@@ -29,6 +29,11 @@ export interface HeroGuestArtifactRef {
   artifactId: string;
   resumeToken: string;
   expiresAt: string;
+  /**
+   * The draft's generatedAt, written by the ICP Builder so its unlock only
+   * carries this token when it belongs to the draft on screen.
+   */
+  generatedAt?: string;
 }
 
 export interface HeroGuestArtifactSnapshot {

@@ -45,6 +45,7 @@ import {
   buildIcpUnlockReturnPath,
   authorizeIcpBuilderSession,
   buildEmptyGuidedAnswers,
+  clearIcpBuilderEmailHandoff,
   clearIcpBuilderSession,
   createEmptyIcpBuilderSession,
   persistIcpBuilderSession,
@@ -91,7 +92,14 @@ import { evaluateIcpArtifact } from "@/lib/icpOutcome";
 import { publishPulseToolState } from "@/lib/pulseToolState";
 import { icpBuilderPulseState } from "@/lib/pulseToolStates";
 import { ensurePrebuildContext } from "@/lib/prebuildContext";
-import { claimHeroGuestArtifact, loadHeroGuestArtifact, persistHeroGuestArtifact, type HeroDecisionBrief } from "@/lib/heroIcpGeneration";
+import {
+  buildHeroClaimReturnPath,
+  claimHeroGuestArtifact,
+  loadHeroGuestArtifact,
+  persistHeroGuestArtifact,
+  readHeroGuestArtifact,
+  type HeroDecisionBrief,
+} from "@/lib/heroIcpGeneration";
 
 const ICP_RESULTS_TABLE = "icp_analysis_results";
 const SEED_TIMEOUT_MS = 25000;
@@ -524,6 +532,20 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
   const autoModeAppliedRef = useRef(false);
 
   const unlockPath = buildIcpUnlockReturnPath();
+  /*
+   * Where the guest lands after signing up to unlock. With the server copy's
+   * token in it, the confirmation link finds the draft on any device: the
+   * browser copy (persistIcpBuilderEmailHandoff) only exists where they
+   * signed up, so confirming on a phone used to land on an empty builder.
+   * Only the token of the draft on screen; without one (the guest insert
+   * failed) the browser copy is the fallback, as before.
+   */
+  const draftGeneratedAt = session.draftPreview?.generatedAt;
+  const guestUnlockPath = useMemo(() => {
+    if (!draftGeneratedAt) return unlockPath;
+    const guest = readHeroGuestArtifact();
+    return guest?.generatedAt === draftGeneratedAt ? buildHeroClaimReturnPath(guest.resumeToken) : unlockPath;
+  }, [draftGeneratedAt, unlockPath]);
   const editDraftId = searchParams.get("edit");
   const resumeToken = searchParams.get("resume");
   const guestArtifactToken = searchParams.get("guest");
@@ -1294,6 +1316,7 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
           artifactId: data.guestArtifactId,
           resumeToken: data.resumeToken,
           expiresAt: data.expiresAt,
+          generatedAt: artifact.generatedAt,
         });
       }
 
@@ -1568,23 +1591,31 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
     if (!guestArtifactToken || !user || isHydratingResume || showCelebration) return;
     let cancelled = false;
 
+    // Builder drafts come back here too since 2026-12-24 (the unlock carries
+    // their token so an email confirmed on another device still finds the
+    // draft); keep them out of the homepage hero's numbers.
+    let fromBuilder = false;
     const claim = async () => {
       setIsHydratingResume(true);
       setGuestClaimError(null);
       try {
         const snapshot = await loadHeroGuestArtifact(guestArtifactToken);
         if (cancelled) return;
+        fromBuilder = (snapshot.source ?? "").startsWith("icp_builder");
         setGuestCompact(snapshot.compact);
         const deadline = Date.now() + 90_000;
         while (!cancelled && Date.now() < deadline) {
           const result = await claimHeroGuestArtifact(guestArtifactToken);
           if (cancelled) return;
           if (result.success && result.analysisId && result.artifact) {
+            // The draft is saved from the server copy; the browser copy kept for
+            // email confirmation must not be saved again later.
+            clearIcpBuilderEmailHandoff();
             await unlockSavedDraft({
               analysisId: result.analysisId,
               artifact: result.artifact,
-              mode: "fast",
-              source: "guest_claim",
+              mode: fromBuilder ? session.mode : "fast",
+              source: fromBuilder ? "unlock_gate" : "guest_claim",
             });
             return;
           }
@@ -1600,7 +1631,7 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
         setGuestClaimError(message);
         captureEvent("artifact_claim_failed", {
           tool: "icp_builder",
-          source: "hero-icp-output",
+          source: fromBuilder ? "icp-draft-save" : "hero-icp-output",
           failure_stage: "claim",
           error_code: /timed out|still finishing/i.test(message) ? "TIMEOUT" : "API_ERROR",
         });
@@ -2439,10 +2470,10 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
             <IcpGuestResultView
               artifact={session.draftPreview}
               seed={session.mode === "fast" ? session.fastDescription : session.guided.seed}
-              returnPath={unlockPath}
+              returnPath={guestUnlockPath}
               onBeforeAuthContinue={() => {
                 persistIcpBuilderSession(session);
-                persistIcpBuilderAuthHandoff(session, unlockPath);
+                persistIcpBuilderAuthHandoff(session, guestUnlockPath);
               }}
               onEmailConfirmationPending={(email) => persistIcpBuilderEmailHandoff(session, email)}
             />
