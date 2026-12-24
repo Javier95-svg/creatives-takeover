@@ -1,20 +1,34 @@
 import { Suspense, lazy, useState, type MouseEvent } from "react";
 import { captureEvent } from "@/lib/analytics";
-import { HERO_MODES, type HeroMode } from "@/lib/heroFunnelRules";
+import { type HeroMode } from "@/lib/heroFunnelRules";
 
 // The samples and the report layout are heavy: load them only on click.
 const SampleReportDialog = lazy(() => import("./HeroSampleReportDialog"));
 
 /**
- * Short labels for HERO_MODES[mode].placeholders, in the same order. The full
- * placeholder sentence is what goes into the box; the label is what shows.
+ * Common or currently trending business ideas (researched 2026-12-24): the
+ * label shows on the chip, the sentence goes into the box. Idea mode mixes the
+ * most-searched business types (cleaning tops Google search interest) with the
+ * 2026 trends (AI agencies, UGC, social commerce). Product mode lists what
+ * builders are shipping now (AI agents, vertical booking and invoicing apps,
+ * content repurposing, AI-search visibility). Refresh when the trends move.
  */
-const HERO_EXAMPLE_LABELS: Record<HeroMode, readonly string[]> = {
-  idea: ["Barber no-shows", "Client revisions", "Law firm bookings", "Crew expenses", "Lapsed gym members"],
-  product: ["Hairdresser scheduling", "Photographer invoicing", "Detailer CRM", "Dog groomer bookings", "Crew expense tracker"],
+const HERO_EXAMPLES: Record<HeroMode, readonly { label: string; text: string }[]> = {
+  idea: [
+    { label: "AI marketing agency", text: "an AI marketing agency that runs ads and social media for local businesses" },
+    { label: "UGC video studio", text: "a studio that makes creator-style UGC videos for online brands" },
+    { label: "Cleaning company", text: "a home and office cleaning company with online booking" },
+    { label: "TikTok Shop brand", text: "a beauty brand that sells mainly through TikTok Shop and Instagram" },
+    { label: "Online tutoring", text: "an online tutoring service that matches students with vetted tutors" },
+  ],
+  product: [
+    { label: "AI support agent", text: "an AI agent that answers support chats and emails for online stores" },
+    { label: "Podcast-to-posts tool", text: "a tool that turns one podcast episode into a week of social posts" },
+    { label: "Clinic booking app", text: "a booking app with reminders that cuts no-shows for dental and physio clinics" },
+    { label: "Trades invoicing app", text: "a quote-to-invoice app for plumbers, electricians and other trades" },
+    { label: "AI search tracker", text: "a tool that shows brands how often ChatGPT and other AI assistants recommend them" },
+  ],
 };
-
-const EXAMPLE_COUNT = 3;
 
 function useSampleReport(mode: HeroMode) {
   const [open, setOpen] = useState(false);
@@ -38,25 +52,26 @@ function useSampleReport(mode: HeroMode) {
  */
 export function HeroStartExamples({ mode, onPick }: { mode: HeroMode; onPick: (text: string) => void }) {
   const sample = useSampleReport(mode);
-  const texts = HERO_MODES[mode].placeholders.slice(0, EXAMPLE_COUNT);
   return (
     <div className="ct-start-help">
       <span className="ct-start-help__lead">Or start from one:</span>
-      {texts.map((text, index) => (
-        <button
-          key={text}
-          type="button"
-          className="ct-start-help__chip"
-          title={text}
-          onClick={(event) => {
-            event.stopPropagation();
-            captureEvent("hero_example_clicked", { mode, index });
-            onPick(text);
-          }}
-        >
-          {HERO_EXAMPLE_LABELS[mode][index]}
-        </button>
-      ))}
+      <div className="ct-start-help__chips">
+        {HERO_EXAMPLES[mode].map((example, index) => (
+          <button
+            key={example.label}
+            type="button"
+            className="ct-start-help__chip"
+            title={example.text}
+            onClick={(event) => {
+              event.stopPropagation();
+              captureEvent("hero_example_clicked", { mode, index, example: example.label });
+              onPick(example.text);
+            }}
+          >
+            {example.label}
+          </button>
+        ))}
+      </div>
       {mode === "idea" ? (
         <button type="button" className="ct-start-help__link ct-start-help__link--phone" onClick={sample.show}>
           Sample report

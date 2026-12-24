@@ -128,4 +128,8 @@ test('an example idea fills the hero box but never sends it', () => {
   // The sample report stays out of the homepage bundle.
   assert.match(helpers, /lazy\(\(\) => import\("\.\/HeroSampleReportDialog"\)\)/);
   assert.doesNotMatch(helpers, /from "\.\/HeroSampleReportDialog"/);
+  // Five ready-to-click examples per mode (2026-12-24: common or trending ideas).
+  const block = (m: string) => helpers.split(`  ${m}: [`)[1]?.split("],")[0] ?? "";
+  assert.equal(block("idea").match(/label: /g)?.length, 5);
+  assert.equal(block("product").match(/label: /g)?.length, 5);
 });

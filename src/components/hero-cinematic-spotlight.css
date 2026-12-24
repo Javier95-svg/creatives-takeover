@@ -1637,9 +1637,23 @@
 }
 
 .ct-start-help__lead {
+  flex: none;
+  align-self: flex-start;
+  padding-top: 7px;
+  white-space: nowrap;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ct-muted-2);
+}
+
+/* Five examples: they wrap beside the lead on wide screens and scroll
+   sideways in one line on phones, so the card never grows three rows. */
+.ct-start-help__chips {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
 }
 
 .ct-start-help__chip {
@@ -1699,6 +1713,27 @@
   }
   .ct-start-help__link--phone {
     display: inline-block;
+  }
+  .ct-start-help__chips {
+    flex: 1 1 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin: 0 -2px;
+    padding: 2px;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .ct-start-help__lead {
+    padding-top: 0;
+  }
+  .ct-start-help__chips::-webkit-scrollbar {
+    display: none;
+  }
+  .ct-start-help__chip {
+    flex: none;
+    scroll-snap-align: start;
   }
 }
 
