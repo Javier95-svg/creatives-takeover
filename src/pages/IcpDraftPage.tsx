@@ -21,6 +21,7 @@ import { trackActivationFunnelEvent } from "@/lib/activationEntry";
 import { trackJourneyEvent } from "@/lib/journeyOutcomes";
 import { buildIcpScoreCard } from "@/lib/icpScoreCard";
 import { isCompletionChainEnabled } from '@/lib/completionChain';
+import { ICP_DRAFT_PULSE_QUESTION, writePulseComposerSeed } from '@/lib/pulseComposerSeed';
 import { PmfDecisionBanner, readIcpRevisionDecision } from '@/components/icp/PmfDecisionBanner';
 
 function slugifyFileName(value: string) {
@@ -166,6 +167,16 @@ export default function IcpDraftPage() {
       action: "open_pmf_conversations",
     });
     navigate(`/pmf-lab?icp=${draftId ?? ""}&step=interviews`);
+  };
+
+  /**
+   * Opens Pulse Home with a question about this draft in the composer, unsent.
+   * Pulse already reads the project's current ICP draft, which is this one.
+   */
+  const handleAskPulseClick = () => {
+    if (user?.id) writePulseComposerSeed(user.id, ICP_DRAFT_PULSE_QUESTION);
+    captureEvent("icp_draft_pulse_opened", { draft_id: draftId });
+    navigate("/");
   };
 
   const dismissUnlockBanner = () => {
@@ -351,7 +362,7 @@ export default function IcpDraftPage() {
               <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
-          <div className={`relative mt-5 grid gap-3 border-t border-white/10 pt-5 ${sprintEnabled ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          <div className={`relative mt-5 grid gap-3 border-t border-white/10 pt-5 ${sprintEnabled ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"}`}>
             <button
               type="button"
               onClick={handleDemoStudioClick}
@@ -386,6 +397,14 @@ export default function IcpDraftPage() {
                 <span className="mt-1 block text-white/60">Carry this segment, offer, and pain straight into a 30-day first-customer sprint.</span>
               </Link>
             ) : null}
+            <button
+              type="button"
+              onClick={handleAskPulseClick}
+              className="flex flex-col justify-start rounded-xl border border-white/10 bg-white/5 p-4 text-left text-sm text-white transition hover:bg-white/10"
+            >
+              <span className="font-semibold">Ask Pulse about this draft</span>
+              <span className="mt-1 block text-white/60">Find the weakest assumption in it and a way to test it this week.</span>
+            </button>
           </div>
         </div>
       </div>

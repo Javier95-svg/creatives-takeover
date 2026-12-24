@@ -73,13 +73,15 @@ export interface PulseHomeViewProps {
   composerExtras?: ReactNode;
   /** After Today's Focus on the home view ("Pulse noticed"). */
   homeExtras?: ReactNode;
+  /** A question handed over by another page; placed in the composer, never sent. */
+  composerSeed?: string | null;
   /** Called before following an investor card; rank is its 1-based position. */
   onInvestorClick?: (action: PulseHomeAction, rank: number) => void;
   onMentorClick?: (action: PulseHomeAction, rank: number, turnId: string) => void;
   onSourceClick?: (action: PulseHomeAction) => void;
 }
 
-export function PulseHomeView({ concept, name, stage, projectName, assignedStage, accountType = null, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, saved = false, saveName = '', onSave, onUnsave, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras }: PulseHomeViewProps) {
+export function PulseHomeView({ concept, name, stage, projectName, assignedStage, accountType = null, priorities = [], messages = [], loading, streaming, unavailable, contextNotice, error, onSend, onNew, saved = false, saveName = '', onSave, onUnsave, onRetry, navigate = enterWorkspaceRoute, persona = null, personaChips = [], personaInterest = null, onInvestorClick, onMentorClick, onSourceClick, renderAnswerFooter, renderNextAction, composerExtras, homeExtras, composerSeed = null }: PulseHomeViewProps) {
   const [input, setInput] = useState('');
   const [showPriorities, setShowPriorities] = useState(false);
   const [headline, setHeadline] = useState(0);
@@ -87,6 +89,11 @@ export function PulseHomeView({ concept, name, stage, projectName, assignedStage
   const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const end = useRef<HTMLDivElement>(null);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!composerSeed) return;
+    setInput(current => current || composerSeed);
+    textarea.current?.focus();
+  }, [composerSeed]);
   const active = messages.length > 0;
   const responding = streaming && messages[messages.length - 1]?.role === 'assistant' && Boolean(messages[messages.length - 1]?.content);
   const composerStatus = unavailable ? 'Preview · not connected' : loading ? 'Loading workspace…' : streaming ? responding ? 'Responding…' : messages[messages.length - 1]?.status ?? 'Thinking…' : error ? 'Response interrupted · retry above' : contextNotice ? 'Ready · limited saved context' : 'Ready · using your workspace context';

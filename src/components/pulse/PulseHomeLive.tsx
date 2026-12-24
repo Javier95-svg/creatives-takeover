@@ -28,6 +28,7 @@ import { PulseTaskChips } from './PulseTaskChips';
 import { PulseNextActionCard } from './PulseNextActionCard';
 import { PulseMemoryPanel } from './PulseMemoryPanel';
 import { parseTaskSuggestions } from '@/lib/pulseActions';
+import { takePulseComposerSeed } from '@/lib/pulseComposerSeed';
 import { readNextAction } from '@/lib/pulseNextAction';
 import { PulseConversations, type PulseConversationSummary } from './PulseConversations';
 import { parseCommitmentCheck, parseMemorySuggestions } from '@/lib/pulseMemory';
@@ -43,6 +44,12 @@ const homeDb = supabase.schema('public');
 function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope: PulseScope }) {
   const { user } = useAuth();
   const userId = user!.id;
+  // A question another page handed over (e.g. the saved ICP draft): read once.
+  const [composerSeed, setComposerSeed] = useState<string | null>(null);
+  useEffect(() => {
+    const seed = takePulseComposerSeed(userId);
+    if (seed) setComposerSeed(seed);
+  }, [userId]);
   const dashboard = useDashboardData();
   const startup = useStartupCommandCenter();
   const projects = useProjects();
@@ -268,6 +275,7 @@ function LiveConversation({ concept, scope }: { concept: PulseHomeConcept; scope
       {message.taskSuggestions?.length && founderHome ? <PulseTaskChips suggestions={message.taskSuggestions} turnId={turnId} surface="home" /> : null}
       {sessionId && <PulseAnswerFeedback sessionId={sessionId} turnId={turnId} surface="home" />}
     </>}
+    composerSeed={composerSeed}
     composerExtras={<>
       <PulseConversations userId={userId} scope={scope} currentSessionId={sessionId} refreshKey={historyVersion} disabled={streaming}
         onOpen={openConversation} onDeleted={conversationDeleted} />

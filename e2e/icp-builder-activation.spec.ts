@@ -415,6 +415,33 @@ test("an email sign-up confirmed on another device still saves the draft", async
   await phone.close();
 });
 
+test("the saved draft opens Pulse with a question about it, unsent", async ({ context }) => {
+  test.slow();
+  await mockBackend(context);
+  // A finished onboarding, so Pulse Home renders instead of the onboarding gate.
+  await context.route("**/rest/v1/profiles**", (route) => {
+    if (route.request().method() !== "GET") return route.fulfill(json([]));
+    const profile = { id: FAKE_USER.id, onboarding_completed: true, onboarding_steps_completed: null, quiz_completed: true, subscription_tier: "free", user_preferences: {} };
+    const wantsObject = route.request().headers().accept?.includes("application/vnd.pgrst.object+json");
+    return route.fulfill(json(wantsObject ? profile : [profile]));
+  });
+  // Pulse Home makes its own background calls; none may carry the handed-over question.
+  const sentQuestion: string[] = [];
+  context.on("request", (request) => {
+    if (request.url().includes("/functions/v1/") && (request.postData() ?? "").includes("weakest")) sentQuestion.push(request.url());
+  });
+  const page = await context.newPage();
+  await page.addInitScript((session) => {
+    window.localStorage.setItem("sb-dummy-auth-token", JSON.stringify(session));
+  }, FAKE_SESSION);
+  await page.goto("/icp/draft/icp-e2e-activation", { waitUntil: "commit" });
+  await page.getByRole("button", { name: /Ask Pulse about this draft/ }).click();
+  const composer = page.getByRole("textbox", { name: "Message Pulse" });
+  await expect(composer).toHaveValue(/weakest/, { timeout: 45_000 });
+  await page.waitForTimeout(1_000);
+  expect(sentQuestion).toEqual([]);
+});
+
 test("a different account on the same browser cannot take the draft", async ({ context }) => {
   test.slow();
   const { saves } = await mockBackend(context);
