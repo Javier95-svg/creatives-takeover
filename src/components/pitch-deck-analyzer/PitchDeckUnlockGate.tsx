@@ -10,6 +10,7 @@ import { getPendingReferralCode, persistPendingReferralCode } from '@/lib/referr
 import { beginAttributedOAuthSignup } from '@/lib/signupAttribution';
 import { trackActivationFunnelEvent } from '@/lib/activationEntry';
 import SoftGateModal from '@/components/auth/SoftGateModal';
+import { buildAuthCallbackUrl } from '@/lib/attribution';
 
 interface PitchDeckUnlockGateProps {
   returnPath: string;
@@ -50,7 +51,7 @@ export function PitchDeckUnlockGate({ returnPath, onBeforeSignup }: PitchDeckUnl
       const { error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: buildAuthCallbackUrl(),
           queryParams: { access_type: 'offline', prompt: 'select_account' },
         },
       });

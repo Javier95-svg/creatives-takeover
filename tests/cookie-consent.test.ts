@@ -61,8 +61,12 @@ test('first-touch attribution is gated before it writes', () => {
   );
   // Without consent the touch lives in memory only: no storage read or write.
   const unconsented = capture.slice(capture.indexOf('if (!hasAnalyticsConsent())'), capture.indexOf('const existing = safeGet()'));
-  assert.match(unconsented, /visitTouch \?\?= touchFromPage/);
+  assert.match(unconsented, /return resolveVisitTouch\(false\)/);
   assert.doesNotMatch(unconsented, /safeGet|safeSet|localStorage|readLegacyPosthogUtms/);
+  // The in-memory path reads the legacy stored UTMs only when asked to (consent).
+  assert.match(source, /withLegacyUtms \? readLegacyPosthogUtms\(\) : \{\}/);
+  const resolve = source.slice(source.indexOf('const resolveVisitTouch'), source.indexOf('export function captureFirstTouch'));
+  assert.doesNotMatch(resolve, /safeGet|safeSet|localStorage/);
 });
 
 test('the CSP allows only the analytics we actually load', () => {

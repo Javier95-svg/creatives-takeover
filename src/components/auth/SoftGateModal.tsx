@@ -35,6 +35,7 @@ import {
 } from "@/lib/signupAttribution";
 import { applySignupActivationSource } from "@/lib/retentionSystem";
 import { trackJourneyEvent, type JourneyTool } from "@/lib/journeyOutcomes";
+import { buildAuthCallbackUrl } from "@/lib/attribution";
 import {
   trackActivationEntry,
   trackActivationFunnelEvent,
@@ -180,7 +181,7 @@ const SoftGateModal = ({
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/auth/callback`,
+          redirectTo: buildAuthCallbackUrl(),
           queryParams: {
             access_type: "offline",
             prompt: "select_account",

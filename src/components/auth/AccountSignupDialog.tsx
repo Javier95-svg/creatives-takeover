@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { BrandLogo } from '@/components/BrandLogo';
 import { startSocialOAuth } from '@/lib/socialAuth';
 import { supabase } from '@/integrations/supabase/client';
+import { buildAuthCallbackUrl } from '@/lib/attribution';
 
 /**
  * The three-way signup dialog: email, Google, GitHub.
@@ -66,7 +67,7 @@ export function AccountSignupDialog({
     setLoading('github');
     await supabase.auth.signInWithOAuth({
       provider: 'github',
-      options: { redirectTo: `${window.location.origin}/auth/callback` },
+      options: { redirectTo: buildAuthCallbackUrl() },
     });
     setLoading(null);
   };

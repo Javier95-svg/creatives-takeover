@@ -2,6 +2,7 @@ import type { Provider } from '@supabase/supabase-js';
 import { toast } from 'sonner';
 
 import { supabase } from '@/integrations/supabase/client';
+import { buildAuthCallbackUrl } from '@/lib/attribution';
 
 export type SocialAuthProviderId = 'google' | 'linkedin_oidc' | 'x';
 export type SocialAuthIntent = 'login' | 'signup';
@@ -62,7 +63,7 @@ export async function startSocialOAuth({
     const { error } = await supabase.auth.signInWithOAuth({
       provider: provider as Provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback`,
+        redirectTo: buildAuthCallbackUrl(),
         ...(provider === 'google'
           ? {
               queryParams: GOOGLE_OAUTH_QUERY_PARAMS,

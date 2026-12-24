@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
   ATTRIBUTION_STORAGE_KEY,
+  buildAuthCallbackUrl,
   captureFirstTouch,
+  decodeCarriedTouch,
   getSignupMetadata,
   getDiscoveryTouch,
   persistAttributionAfterAuth,
+  resetVisitTouchForTests,
   type AttributionRpcClient,
 } from "../src/lib/attribution.ts";
 
@@ -18,6 +21,8 @@ class MemoryStorage {
 }
 
 const storage = new MemoryStorage();
+const replacedUrls: string[] = [];
+const withoutConsent = () => storage.removeItem("ct_cookie_consent_v1");
 
 const installBrowser = ({
   href,
@@ -32,10 +37,17 @@ const installBrowser = ({
     value: {
       localStorage: storage,
       location: {
+        href: url.href,
+        origin: url.origin,
         host: url.host,
         hostname: url.hostname,
         pathname: url.pathname,
         search: url.search,
+        hash: url.hash,
+      },
+      history: {
+        state: null,
+        replaceState: (_state: unknown, _title: string, next: string) => { replacedUrls.push(next); },
       },
     },
   });
@@ -51,7 +63,12 @@ const installBrowser = ({
   );
 };
 
-beforeEach(() => storage.clear());
+beforeEach(() => {
+  storage.clear();
+  replacedUrls.length = 0;
+  // Each test is a fresh page load.
+  resetVisitTouchForTests();
+});
 afterEach(() => {
   Reflect.deleteProperty(globalThis, "window");
   Reflect.deleteProperty(globalThis, "document");
@@ -135,8 +152,67 @@ test("persists direct attribution and never rejects authentication", async () =>
   }));
 });
 
-// Runs last: the in-memory visit touch lasts for the module's lifetime, as it
-// does for one page load in the browser.
+test("a Google sign-in keeps the page the visitor arrived on, without storing it", async () => {
+  // Landing: a visitor from a LinkedIn post, no cookie consent.
+  installBrowser({ href: "https://creatives-takeover.com/icp-builder?utm_campaign=dec", referrer: "https://www.linkedin.com/" });
+  withoutConsent();
+  const redirectTo = buildAuthCallbackUrl();
+  assert.match(redirectTo, /^https:\/\/creatives-takeover\.com\/auth\/callback\?ft=[A-Za-z0-9_-]+$/);
+
+  // Back from Google: a new page load whose referrer is Google's sign-in page.
+  resetVisitTouchForTests();
+  installBrowser({ href: `${redirectTo}&code=abc`, referrer: "https://accounts.google.com/" });
+  withoutConsent();
+  const calls: Array<Record<string, unknown>> = [];
+  await persistAttributionAfterAuth({ rpc: async (_fn, args) => { calls.push(args); return { error: null }; } });
+  assert.equal(calls[0]?.p_landing_page, "/icp-builder?utm_campaign=dec");
+  assert.equal(calls[0]?.p_referrer, "https://www.linkedin.com/");
+  assert.equal(calls[0]?.p_utm_campaign, "dec");
+  // The carried value leaves the address bar; the auth code stays.
+  assert.deepEqual(replacedUrls, ["/auth/callback?code=abc"]);
+  assert.equal(storage.getItem(ATTRIBUTION_STORAGE_KEY), null);
+});
+
+test("a callback without a carried touch records nothing rather than the sign-in page", async () => {
+  installBrowser({ href: "https://creatives-takeover.com/auth/callback?code=abc", referrer: "https://www.linkedin.com/" });
+  withoutConsent();
+  assert.equal(captureFirstTouch(), null);
+  // Later pages of the same load do not invent a landing page either.
+  installBrowser({ href: "https://creatives-takeover.com/onboarding" });
+  withoutConsent();
+  const calls: Array<Record<string, unknown>> = [];
+  await persistAttributionAfterAuth({ rpc: async (_fn, args) => { calls.push(args); return { error: null }; } });
+  assert.equal(calls.length, 0);
+});
+
+test("with consent, the callback stores the carried touch, never /auth/callback", () => {
+  installBrowser({ href: "https://creatives-takeover.com/pricing", referrer: "https://news.ycombinator.com/item?id=1" });
+  const redirectTo = buildAuthCallbackUrl();
+  // A different browser profile could have no stored touch; the carried one fills it.
+  storage.removeItem(ATTRIBUTION_STORAGE_KEY);
+  resetVisitTouchForTests();
+  installBrowser({ href: redirectTo, referrer: "https://accounts.google.com/" });
+  const touch = captureFirstTouch();
+  assert.equal(touch?.landing_page, "/pricing");
+  assert.equal(touch?.referrer, "https://news.ycombinator.com/item");
+  assert.equal(JSON.parse(storage.getItem(ATTRIBUTION_STORAGE_KEY) as string).landing_page, "/pricing");
+});
+
+test("sign-in pages are never a referrer, on any page", () => {
+  installBrowser({ href: "https://creatives-takeover.com/", referrer: "https://accounts.google.com/" });
+  assert.equal(captureFirstTouch()?.referrer, undefined);
+});
+
+test("a tampered, oversized or callback-only carried touch is ignored", () => {
+  assert.equal(decodeCarriedTouch("not-base64!!"), null);
+  assert.equal(decodeCarriedTouch("e30"), null); // {}
+  assert.equal(decodeCarriedTouch("a".repeat(2_001)), null);
+  const callbackOnly = Buffer.from(JSON.stringify({ landing_page: "/auth/callback" })).toString("base64url");
+  assert.equal(decodeCarriedTouch(callbackOnly), null);
+  const injected = Buffer.from(JSON.stringify({ landing_page: "/x", referrer: 42, evil: "<script>" })).toString("base64url");
+  assert.deepEqual(decodeCarriedTouch(injected), { landing_page: "/x" });
+});
+
 test("without consent, a sign-up is still credited to its channel and nothing is stored", async () => {
   installBrowser({
     href: "https://creatives-takeover.com/?utm_source=x&utm_medium=social",

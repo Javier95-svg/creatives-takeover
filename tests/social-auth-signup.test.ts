@@ -40,8 +40,9 @@ test('all three signup CTAs map to the provider ids Supabase has identities for'
   assert.match(socialAuthSource, /google:\s*\{\s*providerName: 'Google',\s*signupMethod: 'google',/);
   assert.match(socialAuthSource, /linkedin_oidc:\s*\{\s*providerName: 'LinkedIn',\s*signupMethod: 'linkedin',/);
   assert.match(socialAuthSource, /x:\s*\{\s*providerName: 'X',\s*signupMethod: 'x',/);
-  // Every CTA must return to the app's own callback route.
-  assert.match(socialAuthSource, /redirectTo: `\$\{window\.location\.origin\}\/auth\/callback`/);
+  // Every CTA must return to the app's own callback route, carrying the first
+  // touch (buildAuthCallbackUrl in src/lib/attribution.ts, tested there).
+  assert.match(socialAuthSource, /redirectTo: buildAuthCallbackUrl\(\)/);
 });
 
 test('every provider resolves a real display name, not an email prefix', () => {
