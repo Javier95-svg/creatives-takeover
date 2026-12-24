@@ -1638,22 +1638,46 @@
 
 .ct-start-help__lead {
   flex: none;
-  align-self: flex-start;
-  padding-top: 7px;
   white-space: nowrap;
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ct-muted-2);
 }
 
-/* Five examples: they wrap beside the lead on wide screens and scroll
-   sideways in one line on phones, so the card never grows three rows. */
+/* Five examples in one line that drifts sideways (approved 2026-12-24). The
+   track holds the set twice and slides half its width, so the loop has no
+   seam; both edges fade. Hover, keyboard focus or a tap pauses it so a chip
+   is easy to hit. Reduced motion: one still set (see the media query). */
 .ct-start-help__chips {
-  display: flex;
   flex: 1 1 0;
-  flex-wrap: wrap;
-  gap: 8px;
   min-width: 0;
+  overflow: hidden;
+  padding: 3px 0;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
+}
+
+.ct-start-help__track {
+  display: flex;
+  width: max-content;
+  animation: ct-start-help-drift 30s linear infinite;
+}
+
+.ct-start-help__chips:hover .ct-start-help__track,
+.ct-start-help__chips:focus-within .ct-start-help__track,
+.ct-start-help__chips:active .ct-start-help__track {
+  animation-play-state: paused;
+}
+
+.ct-start-help__set {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  padding-right: 8px;
+}
+
+@keyframes ct-start-help-drift {
+  to { transform: translateX(-50%); }
 }
 
 .ct-start-help__chip {
@@ -1716,24 +1740,6 @@
   }
   .ct-start-help__chips {
     flex: 1 1 100%;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    margin: 0 -2px;
-    padding: 2px;
-    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
-    mask-image: linear-gradient(90deg, #000 85%, transparent);
-  }
-  .ct-start-help__lead {
-    padding-top: 0;
-  }
-  .ct-start-help__chips::-webkit-scrollbar {
-    display: none;
-  }
-  .ct-start-help__chip {
-    flex: none;
-    scroll-snap-align: start;
   }
 }
 
@@ -1743,5 +1749,33 @@
   }
   .ct-start-help__chip:hover {
     transform: none;
+  }
+  /* No drift: one set, wrapping on wide screens, swiped sideways on phones. */
+  .ct-start-help__track {
+    width: auto;
+    animation: none;
+  }
+  .ct-start-help__set[aria-hidden] {
+    display: none;
+  }
+  .ct-start-help__set {
+    flex-wrap: wrap;
+    padding-right: 0;
+  }
+  .ct-start-help__chips {
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) and (max-width: 640px) {
+  .ct-start-help__chips {
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent);
+    mask-image: linear-gradient(90deg, #000 85%, transparent);
+  }
+  .ct-start-help__set {
+    flex-wrap: nowrap;
   }
 }

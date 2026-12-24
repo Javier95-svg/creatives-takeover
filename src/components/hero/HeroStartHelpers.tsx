@@ -55,22 +55,33 @@ export function HeroStartExamples({ mode, onPick }: { mode: HeroMode; onPick: (t
   return (
     <div className="ct-start-help">
       <span className="ct-start-help__lead">Or start from one:</span>
+      {/* A slow sideways loop: the set is drawn twice so the track can slide
+          half its width and start over seamlessly. The copy is hidden from
+          screen readers and the tab order; hover, focus or a tap pauses it,
+          and reduced motion shows one still set. */}
       <div className="ct-start-help__chips">
-        {HERO_EXAMPLES[mode].map((example, index) => (
-          <button
-            key={example.label}
-            type="button"
-            className="ct-start-help__chip"
-            title={example.text}
-            onClick={(event) => {
-              event.stopPropagation();
-              captureEvent("hero_example_clicked", { mode, index, example: example.label });
-              onPick(example.text);
-            }}
-          >
-            {example.label}
-          </button>
-        ))}
+        <div className="ct-start-help__track">
+          {[0, 1].map((copy) => (
+            <div key={copy} className="ct-start-help__set" aria-hidden={copy === 1 ? true : undefined}>
+              {HERO_EXAMPLES[mode].map((example, index) => (
+                <button
+                  key={example.label}
+                  type="button"
+                  className="ct-start-help__chip"
+                  title={example.text}
+                  tabIndex={copy === 1 ? -1 : undefined}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    captureEvent("hero_example_clicked", { mode, index, example: example.label });
+                    onPick(example.text);
+                  }}
+                >
+                  {example.label}
+                </button>
+              ))}
+            </div>
+          ))}
+        </div>
       </div>
       {mode === "idea" ? (
         <button type="button" className="ct-start-help__link ct-start-help__link--phone" onClick={sample.show}>
