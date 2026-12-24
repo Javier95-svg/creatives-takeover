@@ -633,11 +633,21 @@ export function renderAppShell(template) {
 // entry. Only on /, the page most visitors land on; marked so the initial
 // bundle budget can count them separately.
 export function homeRoutePreloads(manifest) {
-  // Keyed by source path when the chunk is the route alone, or by chunk name
+  return routePreloads(manifest, ["src/pages/Index.tsx"]);
+}
+
+// A lazy chunk's static imports are only discovered once the chunk itself has
+// run, so preloading the route chunk alone still left a second round of ~50
+// small requests (Navigation, Footer, icons) before /build could paint its H1.
+// This returns every chunk in the static import graph of the given sources.
+export function routePreloads(manifest, sources) {
+  // Keyed by source path when the chunk is the module alone, or by chunk name
   // (_Index.<hash>.js) when Rollup merged shared code into it.
-  const routeKey = manifest["src/pages/Index.tsx"]
-    ? "src/pages/Index.tsx"
-    : Object.keys(manifest).find((key) => manifest[key].name === "Index" && manifest[key].isDynamicEntry);
+  const keyFor = (source) => {
+    if (manifest[source]) return source;
+    const name = source.split("/").pop().replace(/\.[jt]sx?$/, "");
+    return Object.keys(manifest).find((key) => manifest[key].name === name && manifest[key].isDynamicEntry);
+  };
   const files = new Set();
   const visit = (key) => {
     const chunk = manifest[key];
@@ -645,7 +655,10 @@ export function homeRoutePreloads(manifest) {
     files.add(chunk.file);
     for (const dependency of chunk.imports ?? []) visit(dependency);
   };
-  if (routeKey) visit(routeKey);
+  for (const source of sources) {
+    const key = keyFor(source);
+    if (key) visit(key);
+  }
   const shell = new Set([manifest["index.html"]?.file, ...(manifest["index.html"]?.imports ?? []).map((key) => manifest[key]?.file)]);
   return [...files].filter((file) => file.endsWith(".js") && !shell.has(file));
 }
@@ -708,11 +721,13 @@ async function main() {
     const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
     preloads["/"] = homeRoutePreloads(manifest);
     // These routes paint a text hero after the application loads its lazy page.
+    // Every route renders inside the lazy WorkspaceRouteFrame, which has to load
+    // before the page's own import() even starts, so its graph is preloaded too.
     for (const [route, source] of Object.entries({
       "/build": "src/pages/BuildPage.tsx",
       "/demo-studio": "src/pages/demo-studio/TryPage.tsx",
     })) {
-      if (manifest[source]) preloads[route] = [manifest[source].file];
+      if (manifest[source]) preloads[route] = routePreloads(manifest, [source, "src/components/WorkspaceRouteFrame.tsx"]);
     }
     await fs.rm(path.join(DIST_DIR, ".vite"), { recursive: true, force: true });
   } catch {
