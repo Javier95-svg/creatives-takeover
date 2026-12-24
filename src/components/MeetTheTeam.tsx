@@ -21,7 +21,7 @@ const teamMembers: TeamMember[] = [
   {
     id: "founder",
     name: "Javier Alonso",
-    role: "Founder (CEO & CTO)",
+    role: "Founder and CEO",
     linkedin: "https://www.linkedin.com/in/javier-digital-marketing/",
     x: "https://x.com/JavierForge",
     email: "javier@creatives-takeover.com",

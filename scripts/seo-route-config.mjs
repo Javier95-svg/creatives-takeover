@@ -1,3 +1,4 @@
+import { productExamples } from "../src/data/productExamples.ts";
 // Node 22.18+ strips TypeScript types natively, so the build scripts can import
 // the app's Startup Pedia content directly. Single source of truth: the same
 // data renders the React pages (StartupPedia*.tsx) and the prerendered HTML.
@@ -867,7 +868,7 @@ export const INDEXABLE_ROUTES = [
       "Build an interactive product demo, record a founder VSL, and publish one proof page with signup capture.",
     changefreq: "weekly",
     priority: 0.75,
-    heroHeading: "Demo Studio for Startup Founders",
+    heroHeading: "Create an interactive product demo",
     heroCopy:
       "Turn a rough product idea into something people can actually see: a click-through demo, a founder pitch video, and a public launch page.",
     updatedLabel: "June 2026",
@@ -995,6 +996,7 @@ export const INDEXABLE_ROUTES = [
   },
   {
     path: "/insighta",
+    sections: [productExamples.insighta],
     title: "Fundraising Tools For Startups | Insighta | Creatives Takeover",
     description:
       "Explore fundraising tools for startups, including investor search, accelerator research, outreach templates, pitch deck analysis, and readiness assessment.",
@@ -1067,6 +1069,7 @@ export const INDEXABLE_ROUTES = [
       "Upload your deck and get an investor-style score in minutes: six scored areas, findings for each slide and a prioritized plan of what to fix first.",
     updatedLabel: "November 2026",
     sections: [
+      productExamples.pitch,
       {
         heading: "What the pitch deck analyzer scores",
         copy: "It scores your deck across six areas investors look at: the story, the market, traction, the business model, the team and overall fundraising readiness.",

@@ -186,7 +186,7 @@ test('articles by the founder are credited to him and link to his Founder ID; ot
   };
 
   const byFounder = await render(FOUNDER_AUTHOR.profileId);
-  assert.match(byFounder, /By <a href="\/profile\/javier" rel="author">Javier Alonso<\/a>, Founder \(CEO &amp; CTO\)/);
+  assert.match(byFounder, /By <a href="\/profile\/javier" rel="author">Javier Alonso<\/a>, Founder and CEO/);
   assert.match(byFounder, /"author":\{"@type":"Person","@id":"https:\/\/creatives-takeover\.com\/about#founder","name":"Javier Alonso"/);
 
   const viaTable = await render(undefined, FOUNDER_AUTHOR.profileId);

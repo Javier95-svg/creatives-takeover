@@ -1,3 +1,4 @@
+import { productExamples } from "@/data/productExamples";
 import SEO, { createBreadcrumbSchema } from "@/components/SEO";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
@@ -104,6 +105,10 @@ const Blog = () => {
             />
           )}
 
+          <section className="container mx-auto max-w-3xl px-4 py-8">
+            <h2 className="text-xl font-semibold">{productExamples.insighta.heading}</h2>
+            <p className="mt-2 text-muted-foreground">{productExamples.insighta.copy}</p>
+          </section>
           <VCSearchTab />
         </section>
       </main>

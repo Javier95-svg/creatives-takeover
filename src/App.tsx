@@ -261,6 +261,12 @@ const LegacyFirstCustomerProofRedirect = () => {
   return <Navigate to={`/go-to-market?${params.toString()}${location.hash}`} replace />;
 };
 
+function DemoStudioEntry() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  return user ? <DemoStudioProjectsPage /> : <DemoStudioTryPage />;
+}
+
 const PulseWidgetWrapper = () => {
   const location = useLocation();
   const { enabled, pending } = useWorkspaceRollout();
@@ -527,7 +533,7 @@ function App() {
                         <Route path="/project-setup" element={<RouteErrorBoundary routeName="Project setup"><ProjectSetupPage /></RouteErrorBoundary>} />
                         <Route path="/validate" element={<ToolRouteWithCreditGate><ValidateJourney /></ToolRouteWithCreditGate>} />
                         {/* Demo Studio = the new interactive demo builder (front door) */}
-                        <Route path="/demo-studio" element={<RouteErrorBoundary routeName="Demo Studio"><DemoStudioProjectsPage /></RouteErrorBoundary>} />
+                        <Route path="/demo-studio" element={<RouteErrorBoundary routeName="Demo Studio"><DemoStudioEntry /></RouteErrorBoundary>} />
                         <Route path="/demo-studio/projects" element={<RouteErrorBoundary routeName="Demo Studio"><DemoStudioProjectsPage /></RouteErrorBoundary>} />
                         {/* Legacy waitlist builder, preserved until the Launch Page replaces it */}
                         <Route path="/demo-studio/classic" element={<ToolRouteWithCreditGate><WaitlistMakerPage /></ToolRouteWithCreditGate>} />

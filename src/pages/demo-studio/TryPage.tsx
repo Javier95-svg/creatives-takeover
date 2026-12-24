@@ -1181,10 +1181,11 @@ export default function TryPage() {
       <SEO
         title="Try Demo Studio - turn your screenshots into an interactive demo"
         description="Add your product URL and a few screenshots, and turn them into an interactive click-through prototype with AI-written captions. Finish and publish it in Demo Studio."
+        url="/demo-studio"
         type="product"
       />
       <DemoStudioWallpaper animated />
-      <div className="relative z-10 mx-auto w-full max-w-3xl px-4">
+      <main className="relative z-10 mx-auto w-full max-w-3xl px-4">
         <Link
           to="/"
           className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-sm font-medium text-white shadow-sm backdrop-blur transition hover:border-white/35 hover:bg-white/20"
@@ -1197,7 +1198,7 @@ export default function TryPage() {
             <Sparkles className="h-3.5 w-3.5" /> Demo Studio
           </p>
           <h1 className="text-3xl font-semibold sm:text-4xl [text-shadow:0_0_18px_rgba(99,102,241,0.55)]">
-            Turn your product into an interactive story
+            Create an interactive product demo
           </h1>
         </div>
 
@@ -1528,7 +1529,7 @@ export default function TryPage() {
             </button>
           </p>
         )}
-      </div>
+      </main>
       <SoftGateModal
         open={showSignupGate}
         onOpenChange={setShowSignupGate}

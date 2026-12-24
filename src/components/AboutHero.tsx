@@ -17,7 +17,7 @@ const AboutHero = () => {
                 <span className="block lg:whitespace-nowrap">The Future Belongs</span>
                 <span className="block lg:whitespace-nowrap">to Creators</span>
               </h1>
-              <p className="text-sm sm:text-base font-medium tracking-[-0.01em] text-foreground/90 leading-relaxed">Building software has never been easier. AI can turn a prompt into research, design, code, and a working product in days. As the cost of building falls, output becomes less valuable as a competitive advantage. What matters more is judgment: knowing who you're building for, what they actually need, and what they'll pay for.</p>
+              <p className="text-sm sm:text-base font-medium tracking-[-0.01em] text-foreground/90 leading-relaxed">Creatives Takeover Ltd helps first time founders test demand, define their first customer, choose what to build and prepare to raise funding.</p>
             </div>
               
             <div className="space-y-3 sm:space-y-4">

@@ -15,6 +15,11 @@ export const validationEntries: PediaEntry[] = [
       "The main options split into four groups: AI idea scorers such as ValidatorAI, Preuve AI and IdeaProof, guided idea-to-launch workspaces such as Buildpad and Creatives Takeover, business-plan tools such as IdeaBuddy and Upmetrics, and general tools such as Notion and ChatGPT. Pick the group that matches your next step: a quick score, structured customer evidence, a written plan, or a flexible place to organise your own process.",
     sections: [
       {
+        id: "try-an-assessment",
+        heading: "Get a first assessment of your idea",
+        body: "Describe your idea in [ICP Builder](/icp-builder) to identify a possible buyer and a problem to test. For example, a reminder service for repair shops could start with shop owners who spend Fridays chasing uncollected bikes. Ask how often that happens and what each delay costs.",
+      },
+      {
         id: "how-we-compared",
         heading: "How this comparison was made",
         body: "Creatives Takeover publishes this page, so we have tried to be fair. Each product is described from its own public website as of October and November 2026, not from hands-on testing, and we avoid scoring competitors. Features and prices change, so check each site before you decide. If you spot something out of date, contact us and we will correct it.",
@@ -79,7 +84,7 @@ export const validationEntries: PediaEntry[] = [
       description: "ICP Builder turns your idea into a saved customer profile, the first step of validating it. Included in the free plan.",
     },
     publishedAt: "2026-10-25",
-    modifiedAt: "2026-11-19",
+    modifiedAt: "2026-12-23",
   },
   {
     slug: "startup-idea-validation-tools",

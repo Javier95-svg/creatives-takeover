@@ -8,7 +8,7 @@ export const FOUNDER_AUTHOR = {
   /** profiles.id of the `javier` account, which wrote every Newspaper article (checked 2026-11-19). */
   profileId: "b87c3c91-de0e-404b-b321-6dc918c0eb91",
   name: "Javier Alonso",
-  jobTitle: "Founder (CEO & CTO)",
+  jobTitle: "Founder and CEO",
   /** His Founder ID inside the platform (/@javier redirects here). */
   profilePath: "/profile/javier",
   sameAs: ["https://www.linkedin.com/in/javier-digital-marketing/", "https://x.com/JavierForge"],

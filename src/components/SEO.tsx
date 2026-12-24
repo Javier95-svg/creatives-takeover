@@ -43,7 +43,8 @@ const SEO = ({
   // engines do not use meta keywords, so the component deliberately omits it.
   void keywords;
   const baseUrl = 'https://creatives-takeover.com';
-  const fullUrl = url ? `${baseUrl}${url}` : baseUrl;
+  const pathname = url ?? (typeof window === 'undefined' ? '/' : window.location.pathname);
+  const fullUrl = `${baseUrl}${pathname}`;
   const canonicalUrl = canonical || fullUrl;
   const fullImageUrl = image.startsWith('http') ? image : `${baseUrl}${image}`;
 
@@ -126,7 +127,7 @@ export const createOrganizationSchema = () => ({
     "@type": "Person",
     "@id": "https://creatives-takeover.com/about#founder",
     "name": "Javier Alonso",
-    "jobTitle": "Founder (CEO & CTO)",
+    "jobTitle": "Founder and CEO",
     "url": "https://creatives-takeover.com/about#founder",
     "sameAs": FOUNDER_SAME_AS
   },
@@ -436,7 +437,7 @@ export const createAboutPageSchema = () => ({
       "@type": "Person",
       "@id": "https://creatives-takeover.com/about#founder",
       "name": "Javier Alonso",
-      "jobTitle": "Founder (CEO & CTO)",
+      "jobTitle": "Founder and CEO",
       "url": "https://creatives-takeover.com/about#founder",
       "sameAs": FOUNDER_SAME_AS
     },

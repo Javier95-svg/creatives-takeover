@@ -4,6 +4,7 @@ import {
   ATTRIBUTION_STORAGE_KEY,
   captureFirstTouch,
   getSignupMetadata,
+  getDiscoveryTouch,
   persistAttributionAfterAuth,
   type AttributionRpcClient,
 } from "../src/lib/attribution.ts";
@@ -73,6 +74,18 @@ test("captures and preserves the first campaign touch", () => {
 
   installBrowser({ href: "https://creatives-takeover.com/?utm_source=google" });
   assert.equal(captureFirstTouch()?.utm_source, "twitter");
+});
+
+test("signup keeps the organic landing page and strips the referral path", () => {
+  installBrowser({ href: "https://creatives-takeover.com/build?draft=private", referrer: "https://www.google.co.uk/search?q=private" });
+  captureFirstTouch();
+  installBrowser({ href: "https://creatives-takeover.com/signup" });
+  assert.deepEqual(getDiscoveryTouch(), { first_landing_path: "/build", first_referring_host: "www.google.co.uk", first_touch_channel: "google_organic" });
+});
+
+test("an assistant referral stays separate from Google organic", () => {
+  installBrowser({ href: "https://creatives-takeover.com/insighta", referrer: "https://gemini.google.com/app/example" });
+  assert.equal(getDiscoveryTouch().first_touch_channel, "ai_referral");
 });
 
 test("maps ad click identifiers and excludes internal referrers", () => {

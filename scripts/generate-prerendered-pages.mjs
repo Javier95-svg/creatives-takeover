@@ -175,7 +175,7 @@ function buildFallbackHtml(routeConfig, hubChildren = {}) {
           <p>I have a product: <a href="/#get-started">Build my demo</a>. One sentence to start; see your result before signup.</p>`
     : `<p>${routeConfig.heroCopy || routeConfig.description}</p>`;
   const authorByline = routeConfig.pediaEntry
-    ? `<p>By <a href="/profile/javier">Javier Alonso, Founder (CEO &amp; CTO)</a>. Updated <time datetime="${routeConfig.modifiedAt}">${routeConfig.modifiedAt}</time>.</p>`
+    ? `<p>By <a href="/profile/javier">Javier Alonso, Founder and CEO</a>. Updated <time datetime="${routeConfig.modifiedAt}">${routeConfig.modifiedAt}</time>.</p>`
     : "";
   // Startup Pedia ships its full article body as HTML (built from the same data
   // as the React page), so crawlers read the whole entry without JavaScript.
@@ -388,7 +388,7 @@ const ORGANIZATION_SCHEMA = {
     "@type": "Person",
     "@id": `${BASE_URL}/about#founder`,
     name: "Javier Alonso",
-    jobTitle: "Founder (CEO & CTO)",
+    jobTitle: "Founder and CEO",
     url: `${BASE_URL}/about#founder`,
     sameAs: FOUNDER_SAME_AS,
   },
@@ -513,7 +513,7 @@ function buildStructuredData(routeConfig) {
         "@type": "Person",
         "@id": `${BASE_URL}/about#founder`,
         name: "Javier Alonso",
-        jobTitle: "Founder (CEO & CTO)",
+        jobTitle: "Founder and CEO",
         // Mirrors StartupPediaEntry.tsx: the byline links to the Founder ID profile.
         url: `${BASE_URL}/profile/javier`,
         sameAs: FOUNDER_SAME_AS,
@@ -650,9 +650,9 @@ export function homeRoutePreloads(manifest) {
   return [...files].filter((file) => file.endsWith(".js") && !shell.has(file));
 }
 
-function addHomeRoutePreloads(html, files) {
+function addRoutePreloads(html, files, label) {
   if (!files.length) return html;
-  const links = files.map((file) => `    <link rel="modulepreload" crossorigin href="/${file}" data-route-preload="home">`).join("\n");
+  const links = files.map((file) => `    <link rel="modulepreload" crossorigin href="/${file}" data-route-preload="${label}">`).join("\n");
   return html.replace("</head>", `${links}\n  </head>`);
 }
 
@@ -666,9 +666,10 @@ export function renderNotFoundPage(template) {
   return replaceMetaByName(html, "robots", "noindex");
 }
 
-async function writeRoute(template, routeConfig, hubChildren, homePreloads = []) {
+async function writeRoute(template, routeConfig, hubChildren, preloads = {}) {
   let html = renderRoute(template, routeConfig, hubChildren);
-  if (routeConfig.path === "/") html = addHomeRoutePreloads(html, homePreloads);
+  const hints = preloads[routeConfig.path];
+  if (hints) html = addRoutePreloads(html, hints, routeConfig.path.slice(1) || "home");
   const outputFile = path.join(DIST_DIR, toOutputPath(routeConfig));
   await fs.mkdir(path.dirname(outputFile), { recursive: true });
   await fs.writeFile(outputFile, html, "utf8");
@@ -702,16 +703,24 @@ async function main() {
   await fs.writeFile(path.join(DIST_DIR, "404.html"), renderNotFoundPage(template), "utf8");
 
   const manifestPath = path.join(DIST_DIR, ".vite", "manifest.json");
-  let homePreloads = [];
+  const preloads = {};
   try {
-    homePreloads = homeRoutePreloads(JSON.parse(await fs.readFile(manifestPath, "utf8")));
+    const manifest = JSON.parse(await fs.readFile(manifestPath, "utf8"));
+    preloads["/"] = homeRoutePreloads(manifest);
+    // These routes paint a text hero after the application loads its lazy page.
+    for (const [route, source] of Object.entries({
+      "/build": "src/pages/BuildPage.tsx",
+      "/demo-studio": "src/pages/demo-studio/TryPage.tsx",
+    })) {
+      if (manifest[source]) preloads[route] = [manifest[source].file];
+    }
     await fs.rm(path.join(DIST_DIR, ".vite"), { recursive: true, force: true });
   } catch {
     console.warn("No Vite manifest; the homepage ships without route preloads.");
   }
 
   await Promise.all(
-    INDEXABLE_ROUTES.map((routeConfig) => writeRoute(template, routeConfig, hubChildren, homePreloads)),
+    INDEXABLE_ROUTES.map((routeConfig) => writeRoute(template, routeConfig, hubChildren, preloads)),
   );
   console.log(
     `Prerendered ${INDEXABLE_ROUTES.length} public route shells with route-specific metadata.`

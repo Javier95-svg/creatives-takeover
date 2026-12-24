@@ -1,3 +1,4 @@
+import { productExamples } from "@/data/productExamples";
 import { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -679,7 +680,7 @@ const BuildWhatYouCanBuild = () => (
               </span>
             </div>
             <div className="p-4">
-              <h4 className="font-space-grotesk text-base font-bold tracking-[-0.01em]">{card.title}</h4>
+              <h3 className="font-space-grotesk text-base font-bold tracking-[-0.01em]">{card.title}</h3>
               <p className="mt-1.5 text-xs leading-[1.5] text-muted-foreground">{card.body}</p>
             </div>
           </div>
@@ -1042,18 +1043,25 @@ const BuildPage = () => {
       <SEO
         title="Evidence-Backed MVP Builder for Founders | Creatives Takeover"
         description="Turn saved ICP and PMF evidence into a focused, deployable MVP. Build around one customer, one job, and the smallest testable feature set."
+        url="/build"
         keywords="evidence-backed MVP builder, MVP builder for founders, validated startup idea, build from customer research, ICP product builder, PMF app builder, AI web app builder"
       />
       <div className="relative min-h-screen">
         <HomeWallpaper />
         <div className="relative z-10">
           <Navigation />
-          <BuildHero onOpen={openModal} />
-          <BuildHowItWorks />
-          <BuildWhatYouCanBuild />
-          <BuildEvidenceContext onOpen={openModal} />
-          <BuildFocusSection />
-          <BuildStageSelector />
+          <main>
+            <BuildHero onOpen={openModal} />
+            <BuildHowItWorks />
+            <BuildWhatYouCanBuild />
+            <BuildEvidenceContext onOpen={openModal} />
+            <BuildFocusSection />
+            <section className="container mx-auto max-w-3xl px-4 py-8">
+              <h2 className="text-xl font-semibold">{productExamples.build.heading}</h2>
+              <p className="mt-2 text-muted-foreground">{productExamples.build.copy}</p>
+            </section>
+            <BuildStageSelector />
+          </main>
           <Footer />
         </div>
       </div>

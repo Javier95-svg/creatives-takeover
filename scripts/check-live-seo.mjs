@@ -12,7 +12,7 @@ const robotsOf = (html) => html.match(/<meta\s+name="robots"\s+content="([^"]*)"
 
 async function get(pathname, { redirect = "follow" } = {}) {
   const response = await fetch(`${BASE_URL}${pathname}`, { headers: { "user-agent": UA }, redirect });
-  return { status: response.status, location: response.headers.get("location"), body: redirect === "manual" ? "" : await response.text() };
+  return { status: response.status, headers: response.headers, location: response.headers.get("location"), body: redirect === "manual" ? "" : await response.text() };
 }
 
 export async function checkLiveSeo() {
@@ -33,7 +33,7 @@ export async function checkLiveSeo() {
   if (/"@type":\s*"WebSite"/.test(unknown.body)) problems.push(`unknown URL ${random} carries the homepage's WebSite markup`);
   if (titleOf(unknown.body) === titleOf(home.body)) problems.push(`unknown URL ${random} has the homepage title`);
 
-  for (const pathname of ["/about", "/pricing", "/build", "/demo", "/mentorship"]) {
+  for (const pathname of ["/about", "/pricing", "/build", "/demo-studio", "/pitch-deck-analyzer", "/insighta", "/demo", "/mentorship"]) {
     if (!routeByPath.has(pathname)) continue;
     const page = await get(pathname);
     if (page.status !== 200) problems.push(`${pathname} returned ${page.status}`);
@@ -54,6 +54,11 @@ export async function checkLiveSeo() {
   const pages = await get("/sitemap-pages.xml");
   const first = pages.body.match(/<loc>([^<]*)<\/loc>/)?.[1];
   if (first !== `${BASE_URL}/`) problems.push(`sitemap-pages.xml does not start with the homepage (starts with ${first})`);
+
+  const published = await get("/sitemap-published.xml");
+  if (published.status !== 200 || published.headers.get("x-sitemap-source") !== "available") {
+    problems.push("Published project sitemap could not confirm its upstream project list.");
+  }
 
   return problems;
 }

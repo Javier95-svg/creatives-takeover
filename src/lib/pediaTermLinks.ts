@@ -183,6 +183,10 @@ export const STORY_PEDIA_READING: Record<string, PediaReading[]> = {
     { slug: "startup-positioning-examples", title: "Startup Positioning: A Simple Formula and Examples" },
     { slug: "go-to-market-strategy", title: "Go-to-Market (GTM) Strategy: What It Is and How to Build One" },
   ],
+  "how-to-find-willingness-to-pay-before-you-build-anything": [
+    { slug: "customer-interview-questions", title: "Customer Interview Questions That Reveal Real Demand" },
+    { slug: "pre-sales-and-letters-of-intent", title: "Pre-Sales and Letters of Intent: Validation That Pays" },
+  ],
   "cold-email-2026-startup-client-acquisition": [
     { slug: "how-to-get-your-first-100-users", title: "How to Get Your First 100 Users" },
   ],

@@ -7,6 +7,7 @@ const SERVICE_ROLE_KEY = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
 
 export default async function handler(): Promise<Response> {
   let rows: any[] = [];
+  let sourceAvailable = false;
   if (SERVICE_ROLE_KEY) {
     try {
       const response = await fetch(
@@ -14,7 +15,8 @@ export default async function handler(): Promise<Response> {
         { headers: { apikey: SERVICE_ROLE_KEY, Authorization: `Bearer ${SERVICE_ROLE_KEY}` } },
       );
       const data = response.ok ? await response.json() : [];
-      rows = Array.isArray(data) ? data : [];
+      sourceAvailable = response.ok && Array.isArray(data);
+      rows = sourceAvailable ? data : [];
     } catch {
       rows = [];
     }
@@ -31,5 +33,5 @@ export default async function handler(): Promise<Response> {
     .map((row) => `  <url>\n    <loc>${xmlEscape(`https://${row.subdomain_slug}.creatives-takeover.com/`)}</loc>${row.updated_at ? `\n    <lastmod>${xmlEscape(new Date(row.updated_at).toISOString())}</lastmod>` : ''}\n  </url>`)
     .join('\n');
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n</urlset>\n`;
-  return new Response(xml, { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, s-maxage=300, stale-while-revalidate=3600', 'x-robots-tag': 'noindex' } });
+  return new Response(xml, { status: 200, headers: { 'content-type': 'application/xml; charset=utf-8', 'cache-control': 'public, s-maxage=300, stale-while-revalidate=3600', 'x-robots-tag': 'noindex', 'x-sitemap-source': sourceAvailable ? 'available' : 'unavailable' } });
 }

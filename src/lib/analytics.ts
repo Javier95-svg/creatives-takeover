@@ -1,7 +1,7 @@
 import type * as AmplitudeBrowser from '@amplitude/analytics-browser';
 import { getSafeSessionStorage, getSafeLocalStorage } from '@/lib/safeStorage';
 import { logWarn } from '@/lib/logger';
-import { captureFirstTouch } from '@/lib/attribution';
+import { captureFirstTouch, getDiscoveryTouch } from '@/lib/attribution';
 import { sanitizeAnalyticsValue } from '@/lib/analyticsSanitization';
 import { hasAnalyticsConsent, onConsentChange } from '@/lib/consent';
 
@@ -495,7 +495,11 @@ export const initPosthog = () => {
             if (!hasAnalyticsConsent() && CONSENT_ONLY_EVENTS.has(captureResult.event)) return null;
             return {
               ...captureResult,
-              properties: sanitizeAnalyticsValue(captureResult.properties) as Record<string, unknown>,
+              properties: sanitizeAnalyticsValue(
+                captureResult.event === '$pageview'
+                  ? { ...captureResult.properties, ...getDiscoveryTouch() }
+                  : captureResult.properties,
+              ) as Record<string, unknown>,
             };
           },
           persistence: 'localStorage',
@@ -778,7 +782,7 @@ export const trackSignupStarted = ({ method }: { method: StoredAuthMethod }) =>
   captureEvent('signup_started', { method });
 
 export const trackSignupCompleted = (properties: SignupCompletedProps) =>
-  captureEvent('signup_completed', properties);
+  captureEvent('signup_completed', { ...properties, ...getDiscoveryTouch() });
 
 export const persistAuthMethod = (method: StoredAuthMethod) => {
   if (typeof window === 'undefined') {

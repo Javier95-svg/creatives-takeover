@@ -196,6 +196,25 @@ export function captureFirstTouch(): FirstTouch | null {
 const currentTouch = (): FirstTouch | null =>
   hasAnalyticsConsent() ? safeGet() ?? captureFirstTouch() : captureFirstTouch();
 
+/** Report first acquisition on signup without sending referral paths or query strings. */
+export function getDiscoveryTouch() {
+  const touch = currentTouch();
+  let host = "";
+  if (touch?.referrer) {
+    try { host = new URL(touch.referrer).hostname.toLowerCase(); } catch { /* Legacy malformed URL. */ }
+  }
+  const medium = touch?.utm_medium?.toLowerCase();
+  const source = touch?.utm_source?.toLowerCase();
+  let channel = "unknown";
+  if (medium && /^(cpc|ppc|paid.*|display|cpm)$/.test(medium)) channel = "paid";
+  else if (/^(chatgpt\.com|chat\.openai\.com|claude\.ai|(?:www\.)?perplexity\.ai|gemini\.google\.com)$/.test(host)) channel = "ai_referral";
+  else if (medium === "organic" && source === "google") channel = "google_organic";
+  else if (!source && !medium && /^(?:www\.)?google\.(?:com|[a-z]{2}|com\.[a-z]{2}|co\.[a-z]{2})$/.test(host)) channel = "google_organic";
+  else if (source || medium) channel = "campaign";
+  else if (host) channel = "other_referral";
+  return { first_landing_path: touch?.landing_page?.split("?")[0], first_referring_host: host || undefined, first_touch_channel: channel };
+}
+
 export function getSignupMetadata(): Record<string, string> {
   const touch = currentTouch() ?? {};
   const data: Record<string, string> = {};

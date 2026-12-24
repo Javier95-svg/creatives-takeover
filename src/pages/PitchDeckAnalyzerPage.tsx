@@ -1,3 +1,4 @@
+import { productExamples } from "@/data/productExamples";
 import SEO, { createBreadcrumbSchema } from "@/components/SEO";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
@@ -504,6 +505,10 @@ export default function PitchDeckAnalyzerPage() {
               </>
             )}
           </div>
+        </section>
+        <section className="container mx-auto max-w-3xl px-4 py-8">
+          <h2 className="text-xl font-semibold">{productExamples.pitch.heading}</h2>
+          <p className="mt-2 text-muted-foreground">{productExamples.pitch.copy}</p>
         </section>
       </main>
 

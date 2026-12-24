@@ -214,7 +214,7 @@ export default function ProjectsDashboardPage() {
       <SEO
         title="Demo Studio | Creatives Takeover"
         description="Turn screenshots of your product into a click-through demo you can share as a link or embed on your site."
-        url="/demo-studio/projects"
+        url="/demo-studio"
       />
       <Navigation />
       <main>
