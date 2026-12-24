@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { authEmailMessages, renderAuthEmail, verifyUrl } from '../supabase/functions/_shared/auth-email-templates.ts';
+import { authEmailMessages, buttonUrl, renderAuthEmail, verifyUrl } from '../supabase/functions/_shared/auth-email-templates.ts';
 import { findVoiceViolations } from '../supabase/functions/_shared/email-voice.ts';
 import { confirmationSentMessage, EMAIL_RATE_LIMITED, mapSignUpError } from '../src/lib/authErrors.ts';
 
@@ -28,6 +28,28 @@ test('email change follows Supabase\'s reversed token naming; everything else go
 test('links are Supabase\'s own verify URL, encoded, so /auth/callback keeps working', () => {
   const url = verifyUrl(`${SUPABASE}/`, { type: 'signup', tokenHash: 'a b&c' }, 'https://creatives-takeover.com/auth/callback?return=/onboarding');
   assert.equal(url, `${SUPABASE}/auth/v1/verify?token=a%20b%26c&type=signup&redirect_to=https%3A%2F%2Fcreatives-takeover.com%2Fauth%2Fcallback%3Freturn%3D%2Fonboarding`);
+});
+
+test('signup confirmations link to our callback with the token hash, so any browser can finish them', () => {
+  const callback = 'https://creatives-takeover.com/auth/callback?return=%2Fonboarding';
+  const url = new URL(buttonUrl(SUPABASE, { type: 'signup', tokenHash: 'pkce_ab&c' }, callback));
+  assert.equal(url.origin + url.pathname, 'https://creatives-takeover.com/auth/callback');
+  assert.equal(url.searchParams.get('return'), '/onboarding');
+  assert.equal(url.searchParams.get('token_hash'), 'pkce_ab&c');
+  assert.equal(url.searchParams.get('type'), 'signup');
+
+  const email = renderAuthEmail({ message: { to: 'a@x.com', type: 'signup', token: '1', tokenHash: 'th123' }, supabaseUrl: SUPABASE, redirectTo: callback });
+  assert.match(email.text, /creatives-takeover\.com\/auth\/callback\?return=%2Fonboarding&token_hash=th123&type=signup/);
+  assert.doesNotMatch(email.html, /auth\/v1\/verify/);
+});
+
+test('everything else keeps Supabase\'s verify link', () => {
+  const callback = 'https://creatives-takeover.com/auth/callback?return=%2Fonboarding';
+  for (const redirect of ['https://preview-abc.vercel.app/auth/callback', 'http://creatives-takeover.com/auth/callback', 'https://creatives-takeover.com/', 'not a url']) {
+    assert.match(buttonUrl(SUPABASE, { type: 'signup', tokenHash: 'th' }, redirect), /\/auth\/v1\/verify\?token=th&type=signup/, redirect);
+  }
+  assert.match(buttonUrl(SUPABASE, { type: 'recovery', tokenHash: 'th' }, callback), /\/auth\/v1\/verify\?token=th&type=recovery/);
+  assert.match(buttonUrl(SUPABASE, { type: 'signup', tokenHash: '' }, callback), /\/auth\/v1\/verify/);
 });
 
 test('every auth email is short, in the house voice, and carries its link or code', () => {

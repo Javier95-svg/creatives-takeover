@@ -67,6 +67,39 @@ export function verifyUrl(supabaseUrl: string, message: Pick<AuthEmailMessage, "
   return `${base}/auth/v1/verify?token=${encodeURIComponent(message.tokenHash)}&type=${encodeURIComponent(message.type)}&redirect_to=${encodeURIComponent(redirectTo)}`;
 }
 
+const APP_HOSTS = new Set(["creatives-takeover.com", "www.creatives-takeover.com"]);
+
+/**
+ * The link in the email's button.
+ *
+ * Signup confirmations go to our own /auth/callback with the token hash, and
+ * the page verifies it there (supabase.auth.verifyOtp). Supabase's /verify
+ * link consumed the token on a plain GET and then needed the PKCE code
+ * verifier, which only exists in the browser that signed up. On 2026-12-22 an
+ * account's link was hit about 25 times in five seconds: the first hit
+ * confirmed the email, nothing ever signed in, and every later click saw
+ * "Email link is invalid or has expired". Verified on 2026-12-24 against
+ * production: token_hash on a PKCE signup returns a session, no verifier needed.
+ *
+ * Other emails (password reset, email change...) keep Supabase's link, as do
+ * redirects that are not our callback (preview deployments, local).
+ */
+export function buttonUrl(supabaseUrl: string, message: Pick<AuthEmailMessage, "type" | "tokenHash">, redirectTo: string) {
+  if (message.type === "signup" && message.tokenHash) {
+    try {
+      const target = new URL(redirectTo);
+      if (target.protocol === "https:" && APP_HOSTS.has(target.hostname) && target.pathname === "/auth/callback") {
+        target.searchParams.set("token_hash", message.tokenHash);
+        target.searchParams.set("type", "signup");
+        return target.toString();
+      }
+    } catch {
+      // Not a URL: fall through to Supabase's link.
+    }
+  }
+  return verifyUrl(supabaseUrl, message, redirectTo);
+}
+
 interface Copy {
   subject: string;
   intro: string;
@@ -119,7 +152,7 @@ export function renderAuthEmail(input: {
 }): RenderedAuthEmail {
   const { message } = input;
   const copy = copyFor(message.type, Boolean(input.isCurrentAddressOfChange));
-  const link = copy.button ? verifyUrl(input.supabaseUrl, message, input.redirectTo) : null;
+  const link = copy.button ? buttonUrl(input.supabaseUrl, message, input.redirectTo) : null;
   const code = message.type === "reauthentication" ? message.token : null;
 
   const html = [

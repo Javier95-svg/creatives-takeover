@@ -2,7 +2,23 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { mapSignUpError, SIGNUP_EMAIL_BLOCKED, SIGNUP_EMAIL_BLOCKED_CODE } from "../src/lib/authErrors.ts";
+import {
+  CONFIRMATION_LINK_USED,
+  isUsedOrExpiredLinkError,
+  mapSignUpError,
+  SIGNUP_EMAIL_BLOCKED,
+  SIGNUP_EMAIL_BLOCKED_CODE,
+} from "../src/lib/authErrors.ts";
+
+test("a used or expired confirmation link is recognised in both forms Supabase reports it", () => {
+  // Fragment from /verify after the token was consumed (seen in auth logs 2026-12-22).
+  assert.equal(isUsedOrExpiredLinkError({ code: "otp_expired", message: "Email link is invalid or has expired" }), true);
+  // verifyOtp on our callback with a spent token_hash.
+  assert.equal(isUsedOrExpiredLinkError({ message: "Token has expired or is invalid" }), true);
+  assert.equal(isUsedOrExpiredLinkError({ code: "access_denied", message: "User denied access" }), false);
+  assert.equal(isUsedOrExpiredLinkError({}), false);
+  assert.match(CONFIRMATION_LINK_USED, /sign in/i);
+});
 
 const migration = readFileSync(
   new URL("../supabase/migrations/20261224090000_block_disposable_signup_emails.sql", import.meta.url),

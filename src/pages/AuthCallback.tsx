@@ -18,6 +18,7 @@ import {
   getPendingReferralCode,
 } from '@/lib/referral';
 import { logInfo, logWarn, logError } from '@/lib/logger';
+import { CONFIRMATION_LINK_USED, isUsedOrExpiredLinkError } from '@/lib/authErrors';
 import { applySignupActivationSource } from '@/lib/retentionSystem';
 import { completeAttributedOAuthSignup } from '@/lib/signupAttribution';
 import { trackJourneyEvent } from '@/lib/journeyOutcomes';
@@ -35,6 +36,7 @@ const AuthCallback = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<'loading' | 'error' | 'success'>('loading');
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const callbackStarted = useRef(false);
 
   useEffect(() => {
@@ -50,13 +52,24 @@ const AuthCallback = () => {
           setTimeout(() => navigate(loginPath), delay);
         };
 
-        // Check for error parameters from Google
-        const error = searchParams.get('error');
-        const errorDescription = searchParams.get('error_description');
+        // Errors come in the query (OAuth) or, from Supabase's /verify link, in
+        // the fragment, which this page used to ignore: a used confirmation link
+        // then waited for a session that never came and said "Authentication failed".
+        const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+        const error = searchParams.get('error') || hashParams.get('error');
+        const errorCode = searchParams.get('error_code') || hashParams.get('error_code');
+        const errorDescription = searchParams.get('error_description') || hashParams.get('error_description');
 
         if (error) {
-          logError('OAuth error from URL', undefined, { error, errorDescription });
           setStatus('error');
+          if (isUsedOrExpiredLinkError({ code: errorCode, message: errorDescription })) {
+            logWarn('Used or expired email link', { errorCode });
+            setErrorMessage(CONFIRMATION_LINK_USED);
+            toast.error(CONFIRMATION_LINK_USED, { duration: 10000 });
+            redirectToLogin(6000);
+            return;
+          }
+          logError('OAuth error from URL', undefined, { error, errorDescription });
           toast.error(errorDescription || 'Authentication failed');
           redirectToLogin();
           return;
@@ -81,8 +94,15 @@ const AuthCallback = () => {
             });
 
             if (otpError) {
-              logError('OTP verification error', otpError);
               setStatus('error');
+              if (isUsedOrExpiredLinkError({ code: (otpError as { code?: string }).code, message: otpError.message })) {
+                logWarn('Used or expired email link', { type: otpType });
+                setErrorMessage(CONFIRMATION_LINK_USED);
+                toast.error(CONFIRMATION_LINK_USED, { duration: 10000 });
+                redirectToLogin(6000);
+                return;
+              }
+              logError('OTP verification error', otpError);
               toast.error('Email confirmation failed. Please request a new confirmation email.');
               redirectToLogin();
               return;
@@ -273,7 +293,7 @@ const AuthCallback = () => {
       case 'success':
         return 'Welcome! Redirecting...';
       case 'error':
-        return 'Authentication failed. Redirecting...';
+        return errorMessage ?? 'Authentication failed. Redirecting...';
       default:
         return 'Processing...';
     }

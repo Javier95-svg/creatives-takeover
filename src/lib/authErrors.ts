@@ -19,6 +19,19 @@ export function confirmationSentMessage(email: string): string {
   return `We sent a confirmation link to ${address || "your email"}. It can take a minute, and it may land in spam.`;
 }
 
+/**
+ * A confirmation link that was already used or has expired. Usually the email
+ * is confirmed already (an earlier click, or a mail scanner opening the link
+ * first), so the way forward is signing in, where a new link can be sent too.
+ */
+export const CONFIRMATION_LINK_USED =
+  "This confirmation link was already used or has expired. If you confirmed your email, sign in with your password. If not, you can send yourself a new link from the sign-in page.";
+
+/** Supabase reports it as error_code otp_expired, or with this description. */
+export function isUsedOrExpiredLinkError(details: { code?: string | null; message?: string | null }): boolean {
+  return details.code === "otp_expired" || /invalid or has expired|token has expired|token not found/i.test(details.message ?? "");
+}
+
 /** Auth's project-wide email limit (Authentication > Rate Limits), not this person's fault. */
 export const EMAIL_RATE_LIMITED =
   "A lot of people are signing up right now. Try again in a few minutes, or continue with Google, LinkedIn or X.";
