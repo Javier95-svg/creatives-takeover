@@ -54,7 +54,7 @@ export function HeroStartExamples({ mode, onPick }: { mode: HeroMode; onPick: (t
   const sample = useSampleReport(mode);
   return (
     <div className="ct-start-help">
-      <span className="ct-start-help__lead">Or start with</span>
+      <span className="ct-start-help__lead">Or start with:</span>
       {/* A slow sideways loop: the set is drawn twice so the track can slide
           half its width and start over seamlessly. The copy is hidden from
           screen readers and the tab order; hover, focus or a tap pauses it,
