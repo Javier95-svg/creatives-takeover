@@ -1372,7 +1372,8 @@ export function IcpFolioDocument({
                   <div
                     className={lockedSurfaceClasses}
                     aria-hidden={lockedSurfaceClasses.length > 0}
-                    inert={lockedSurfaceClasses.length > 0 ? true : undefined}
+                    // React 18 drops a boolean inert; the empty string renders the attribute.
+                    inert={lockedSurfaceClasses.length > 0 ? ("" as unknown as boolean) : undefined}
                   >
                     {briefIsLocked ? decisionBriefNode : null}
                     {lockedVisibleSectionKeys.map((sectionKey) => (

@@ -1,7 +1,23 @@
-import type { AuthError } from "@supabase/supabase-js";
+import { AuthError } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { getSignupMetadata } from "@/lib/attribution";
+import { SIGNUP_EMAIL_BLOCKED, SIGNUP_EMAIL_BLOCKED_CODE } from "@/lib/authErrors";
 import { getOnboardingReturn } from "@/lib/authRedirect";
+
+/**
+ * Asks the database whether the address is on a throwaway inbox domain, so the
+ * form can say why. The BEFORE INSERT trigger on auth.users enforces the same
+ * list for anyone calling Auth directly; if this lookup fails, signup goes on
+ * and the trigger still decides.
+ */
+async function isBlockedSignupEmail(email: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.rpc("is_blocked_signup_email" as never, { p_email: email } as never);
+    return !error && data === true;
+  } catch {
+    return false;
+  }
+}
 
 interface SignUpParams {
   email: string;
@@ -25,6 +41,10 @@ export async function signUpWithFallback({
   referralCode,
   stageGuidanceOptIn = false,
 }: SignUpParams): Promise<{ error: AuthError | null; usedDirectSignupFallback: false }> {
+  if (await isBlockedSignupEmail(email)) {
+    return { error: new AuthError(SIGNUP_EMAIL_BLOCKED, 422, SIGNUP_EMAIL_BLOCKED_CODE), usedDirectSignupFallback: false };
+  }
+
   const { error } = await supabase.auth.signUp({
     email,
     password,

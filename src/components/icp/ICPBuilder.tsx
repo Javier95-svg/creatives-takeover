@@ -2444,7 +2444,6 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
                 persistIcpBuilderSession(session);
                 persistIcpBuilderAuthHandoff(session, unlockPath);
               }}
-              onEmailLinkRequest={(email) => requestResumeLink({ email, source: "unlock_gate", includeArtifact: true })}
               onEmailConfirmationPending={(email) => persistIcpBuilderEmailHandoff(session, email)}
             />
           </div>

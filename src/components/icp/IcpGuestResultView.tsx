@@ -18,28 +18,25 @@ interface IcpGuestResultViewProps {
   seed?: string;
   returnPath: string;
   onBeforeAuthContinue?: () => void;
-  onEmailLinkRequest?: (email: string) => Promise<void>;
   onEmailConfirmationPending?: (email: string) => void;
 }
 
 /**
- * Guests read the whole draft, then are asked to save it.
+ * Guests read the customer and the pain, then create an account to unlock the
+ * rest of the report (what to build first, the moat and the decision brief).
  *
- * Until 2026-11-22 "what to build", the moat and the decision brief were
- * blurred behind an account wall; 13 guests saw it in a month and 1 clicked.
- * A draft the founder cannot read gives them no reason to keep it, so nothing
- * is locked now (ICP_GUEST_LOCKED_SECTIONS) and the account buys what comes
- * next. See the history in src/lib/icpUnlockFlow.ts.
+ * The unlock sits where the blur starts and signs up inline (Google or email).
+ * Nothing hands the full draft to a guest: the "email me this draft" link was
+ * removed on 2026-12-23. History of the gate is in src/lib/icpUnlockFlow.ts.
  */
 export function IcpGuestResultView({
   artifact,
   seed = "",
   returnPath,
   onBeforeAuthContinue,
-  onEmailLinkRequest,
   onEmailConfirmationPending,
 }: IcpGuestResultViewProps) {
-  const [saveOpen, setSaveOpen] = useState(false);
+  const [unlockOpen, setUnlockOpen] = useState(false);
   const scoreCard = useMemo(
     () =>
       buildIcpScoreCard(artifact.draftDocument, {
@@ -49,11 +46,15 @@ export function IcpGuestResultView({
     [artifact, seed],
   );
 
+  const openUnlock = () => {
+    onBeforeAuthContinue?.();
+    setUnlockOpen(true);
+  };
+
   /*
    * Minting the link is what makes the loop run, and it has to happen here:
-   * this is the one moment the founder is looking at their own number. Asking
-   * them to create an account first puts the request at the point of least
-   * willingness. Only the card is published.
+   * this is the one moment the founder is looking at their own number. Only
+   * the score card is published, never the draft.
    */
   const handleShare = async (): Promise<string | null> => {
     const guest = readHeroGuestArtifact();
@@ -78,19 +79,23 @@ export function IcpGuestResultView({
         ideaDescription={artifact.founderInputs.fastDescription ?? seed}
         visibleSections={ICP_GUEST_VISIBLE_SECTIONS}
         lockedSections={ICP_GUEST_LOCKED_SECTIONS}
+        lockedSectionBreak={
+          <div id="icp-unlock" className="scroll-mt-24">
+            <IcpSaveDraftCard
+              artifact={artifact}
+              seed={seed}
+              returnPath={returnPath}
+              onBeforeAuthContinue={onBeforeAuthContinue}
+              onEmailConfirmationPending={onEmailConfirmationPending}
+              open={unlockOpen}
+              onOpenChange={setUnlockOpen}
+            />
+          </div>
+        }
         scoreAction={
           <div className="flex flex-col flex-wrap gap-3 sm:flex-row sm:items-center">
-            <Button
-              type="button"
-              size="lg"
-              variant="outline"
-              className="gap-2"
-              onClick={() => {
-                onBeforeAuthContinue?.();
-                setSaveOpen(true);
-              }}
-            >
-              Save my draft
+            <Button type="button" size="lg" variant="outline" className="gap-2" onClick={openUnlock}>
+              Unlock the full report
               <ArrowRight className="h-4 w-4" />
             </Button>
             <IcpScoreShareModal
@@ -101,24 +106,13 @@ export function IcpGuestResultView({
           </div>
         }
       />
-      <div id="icp-save" className="scroll-mt-24 px-4">
-        <IcpSaveDraftCard
-          artifact={artifact}
-          seed={seed}
-          returnPath={returnPath}
-          onBeforeAuthContinue={onBeforeAuthContinue}
-          onEmailLinkRequest={onEmailLinkRequest}
-          onEmailConfirmationPending={onEmailConfirmationPending}
-          open={saveOpen}
-          onOpenChange={setSaveOpen}
-        />
-      </div>
-      <a
-        href="#icp-save"
+      <button
+        type="button"
+        onClick={openUnlock}
         className="fixed inset-x-4 bottom-4 z-40 flex min-h-12 items-center justify-center rounded-xl bg-primary px-4 text-center text-sm font-semibold text-primary-foreground shadow-xl md:hidden"
       >
-        Save this draft
-      </a>
+        Unlock the full report
+      </button>
     </div>
   );
 }

@@ -23,14 +23,21 @@
 //     is to save it and get the next step, in an inline sign-up (Google or
 //     email) rather than a trip to /signup. Gate events carry
 //     layout: "save_card" and locked_after: "none" so this regime is separable.
+//   - from 2026-12-23, build + moat gated again, by Javier's decision: one
+//     guest made two full drafts and left with neither an account nor an
+//     email. The unlock asks inline (Google or email) where the blur starts,
+//     never by sending the reader to /signup, and "email me this draft" is gone
+//     because it handed the whole draft to any address. Gate events carry
+//     layout: "unlock_card" and locked_after: "pain".
 export const ICP_GUEST_VISIBLE_SECTIONS = ["customer", "pain", "build", "moat"] as const;
 
 /**
- * Sections blurred for guests. Empty since 2026-11-22: a draft the founder
- * cannot read gives them no reason to keep it, and the account now buys what
- * comes next (saving it and the first conversations), not the draft itself.
+ * Sections blurred for guests until they create an account. Customer and pain
+ * stay readable so the draft shows it is worth unlocking; what to build first,
+ * the moat and the decision brief open once the account exists (an email
+ * account only gets a session after its confirmation link is clicked).
  */
-export const ICP_GUEST_LOCKED_SECTIONS: readonly (typeof ICP_GUEST_VISIBLE_SECTIONS)[number][] = [];
+export const ICP_GUEST_LOCKED_SECTIONS: readonly (typeof ICP_GUEST_VISIBLE_SECTIONS)[number][] = ["build", "moat"];
 
 export type IcpDraftSaveResult = {
   success?: boolean;

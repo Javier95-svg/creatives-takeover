@@ -4,6 +4,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { getSessionSafely } from '@/integrations/supabase/auth';
 import { logError, logInfo, logWarn } from '@/lib/logger';
 import { signUpWithFallback } from '@/lib/authSignup';
+import { SIGNUP_EMAIL_BLOCKED_CODE } from '@/lib/authErrors';
 import { VALIDATION } from '@/config/constants';
 import {
   requiresGuidedOnboarding,
@@ -660,7 +661,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
     });
 
     if (error) {
-      logError('Auth signUp failed', error, { email });
+      // A refused throwaway domain is the form working, not an app error.
+      if (error.code !== SIGNUP_EMAIL_BLOCKED_CODE) logError('Auth signUp failed', error, { email });
       return { error };
     }
 

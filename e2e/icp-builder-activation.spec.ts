@@ -290,25 +290,27 @@ async function generateGuestDraft(page: Page) {
 
 const HANDOFF_KEY = "ct_icp_builder_email_handoff_v1";
 
-test("a guest reads the whole ICP draft and can sign up to save it without leaving the page", async ({ page }) => {
+test("a guest reads the customer and pain, and unlocks the rest by signing up without leaving the page", async ({ page }) => {
   test.slow();
   await mockBackend(page.context());
   await generateGuestDraft(page);
 
-  // Since 2026-11-22 guests read the whole draft: what to build and the moat
-  // are visible and interactive, not blurred behind the account.
-  await expect(page.getByText("Turn interviews into decision-ready evidence.").first()).toBeVisible();
-  await expect(page.getByText("Decision history compounds.").first()).toBeVisible();
-  await expect(page.locator("[inert]")).toHaveCount(0);
+  // Since 2026-12-23 what to build and the moat are blurred and inert until
+  // the guest has an account; nothing offers to email the draft instead.
+  const locked = page.locator("[inert]");
+  await expect(locked).toHaveCount(1);
+  await expect(locked.getByText("Turn interviews into decision-ready evidence.").first()).toBeAttached();
+  await expect(locked.getByText("Decision history compounds.").first()).toBeAttached();
+  await expect(page.getByRole("button", { name: /Email me this draft/i })).toHaveCount(0);
   await expect(page.getByRole("link", { name: /Product research operations guide/ }).first()).toHaveAttribute(
     "href",
     "https://example.com/research-guide",
   );
 
-  // The ask is to save, and sign-up opens in place rather than on /signup.
-  const saveCard = page.getByRole("region", { name: "Save this draft and get your next step" });
-  await expect(saveCard).toBeVisible();
-  await saveCard.getByRole("button", { name: "Save my draft" }).click();
+  // The unlock sits where the blur starts, and sign-up opens in place rather than on /signup.
+  const unlockCard = page.getByRole("region", { name: "Unlock your full report" });
+  await expect(unlockCard).toBeVisible();
+  await unlockCard.getByRole("button", { name: "Unlock the full report" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   await expect(page).toHaveURL(/\/icp-builder/);
 
@@ -328,8 +330,8 @@ test("an email sign-up confirmed in a new tab saves the guest draft there", asyn
   const guestTab = await context.newPage();
   await generateGuestDraft(guestTab);
   await guestTab
-    .getByRole("region", { name: "Save this draft and get your next step" })
-    .getByRole("button", { name: "Save my draft" })
+    .getByRole("region", { name: "Unlock your full report" })
+    .getByRole("button", { name: "Unlock the full report" })
     .click();
   await guestTab.getByRole("button", { name: /Use email instead/i }).click();
   await guestTab.getByPlaceholder("you@company.com").fill(FAKE_USER.email.toUpperCase());

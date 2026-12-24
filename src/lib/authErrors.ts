@@ -23,6 +23,15 @@ export function confirmationSentMessage(email: string): string {
 export const EMAIL_RATE_LIMITED =
   "A lot of people are signing up right now. Try again in a few minutes, or continue with Google, LinkedIn or X.";
 
+/**
+ * Throwaway inbox domains are refused at signup (public.signup_blocked_email_domains).
+ * On 2026-12-23 two accounts were made 29 seconds apart on one such domain and
+ * never confirmed; an address nobody keeps lets one person open account after account.
+ */
+export const SIGNUP_EMAIL_BLOCKED_CODE = "email_domain_blocked";
+export const SIGNUP_EMAIL_BLOCKED =
+  "Please use an email address you'll keep. Temporary inbox addresses can't be used to create an account.";
+
 export function isEmailRateLimitError(error: Pick<AuthError, "message"> & { code?: string } | null): boolean {
   return error?.code === "over_email_send_rate_limit" || normalizeMessage(error?.message).includes("email rate limit");
 }
@@ -36,6 +45,10 @@ export function mapSignUpError(error: AuthError | null): string {
   if (!error) return "Failed to create account. Please try again.";
 
   const message = normalizeMessage(error.message);
+
+  if ((error as { code?: string }).code === SIGNUP_EMAIL_BLOCKED_CODE) {
+    return SIGNUP_EMAIL_BLOCKED;
+  }
 
   if (message.includes("already") || message.includes("registered") || message.includes("exists")) {
     return "An account with this email already exists. Please sign in instead.";
