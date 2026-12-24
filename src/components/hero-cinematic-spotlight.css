@@ -1621,3 +1621,92 @@
   .ct-story { padding: 20px; }
   .ct-story__actions .ct-hero__cta { width: 100%; justify-content: center; }
 }
+
+/* Idea box start help (variant B of the 2026-12-24 prototypes): example ideas
+   inside the empty card that fill the box without sending it, and a link to a
+   finished sample report in the bottom bar (in the examples row on phones).
+   Built only from the card's own tokens so it follows light and dark mode. */
+.ct-start-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-family: var(--ct-sans);
+  text-align: left;
+}
+
+.ct-start-help__lead {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ct-muted-2);
+}
+
+.ct-start-help__chip {
+  max-width: 100%;
+  padding: 6px 12px;
+  border: 1px solid var(--ct-line);
+  border-radius: 999px;
+  background: var(--ct-idea-tag-bg);
+  color: var(--ct-muted);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.ct-start-help__chip:hover {
+  color: var(--ct-fg);
+  border-color: var(--ct-idea-glow-border);
+  transform: translateY(-1px);
+}
+
+.ct-start-help__link {
+  padding: 4px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--ct-blue);
+  font-size: 12.5px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ct-start-help__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.ct-start-help__link--bar {
+  margin-right: auto;
+}
+
+.ct-start-help__link--phone {
+  display: none;
+}
+
+.ct-start-help__chip:focus-visible,
+.ct-start-help__link:focus-visible {
+  outline: 2px solid var(--ct-blue);
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .ct-start-help__link--bar {
+    display: none;
+  }
+  .ct-start-help__link--phone {
+    display: inline-block;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ct-start-help__chip {
+    transition: none;
+  }
+  .ct-start-help__chip:hover {
+    transform: none;
+  }
+}

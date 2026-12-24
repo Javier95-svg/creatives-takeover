@@ -7,6 +7,7 @@ import { classifyHeroInput, trackHeroInputFocused, trackHeroInputSubmitted } fro
 import { captureEvent } from '@/lib/analytics';
 import { DEFAULT_HERO_MODE, HERO_MODE_ACCOUNT_TYPE } from '@/lib/heroFunnelRules';
 import HeroIdeaInput, { type HeroIdeaInputHandle } from './HeroIdeaInput';
+import { HeroSampleReportLink, HeroStartExamples } from './HeroStartHelpers';
 import { rememberIntendedAccountType } from '@/lib/intendedAccountType';
 import { rememberToolHandoff } from '@/lib/toolHandoff';
 import { buildIcpSeedReturnPath, persistIcpSeed } from '@/lib/icpSeed';
@@ -96,10 +97,18 @@ export default function StartingExperiences() {
     setBusy(value);
   }
 
+  // Fills the box without submitting: the visitor reads it, edits it, sends it.
+  function pickExample(text: string) {
+    setValue(text);
+    inputRef.current?.focus();
+  }
+
   return (
     <div id="get-started" className="ct-start ct-start--chat" aria-label="Start with your idea or product">
       <HeroIdeaInput ref={inputRef} value={value} onChange={setValue} mode={mode} onModeChange={setMode}
-        onSubmit={() => submit(mode)} onFirstFocus={trackHeroInputFocused} busy={busy} />
+        onSubmit={() => submit(mode)} onFirstFocus={trackHeroInputFocused} busy={busy}
+        emptyExtras={<HeroStartExamples mode={mode} onPick={pickExample} />}
+        barExtras={<HeroSampleReportLink mode={mode} />} />
       {run ? <div id="starting-result" className="ct-start__result" key={run.runId} aria-label={run.mode === 'idea' ? 'Your idea brief' : 'Your demo story'}>
         <RouteErrorBoundary routeName="Starting experience">
           <Suspense fallback={<p role="status" className="ct-start__intro">Preparing your result…</p>}>

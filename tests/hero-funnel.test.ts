@@ -115,3 +115,17 @@ test('the hero field never refills a past idea on load', () => {
   assert.match(source, /const \[value, setValue\] = useState\(\(\) => run\?\.description \?\? ''\)/);
   assert.doesNotMatch(source, /useState\(initial\?\.description/);
 });
+
+test('an example idea fills the hero box but never sends it', () => {
+  // 2026-12-24 (idea box variant B): examples help a visitor start; they must
+  // still read, edit and press send themselves.
+  const source = readFileSync(new URL('../src/components/hero/StartingExperiences.tsx', import.meta.url), 'utf8');
+  const pick = source.match(/function pickExample\(text: string\) \{([\s\S]*?)\n  \}/);
+  assert.ok(pick, 'pickExample exists');
+  assert.match(pick[1], /setValue\(text\)/);
+  assert.doesNotMatch(pick[1], /submit\(/);
+  const helpers = readFileSync(new URL('../src/components/hero/HeroStartHelpers.tsx', import.meta.url), 'utf8');
+  // The sample report stays out of the homepage bundle.
+  assert.match(helpers, /lazy\(\(\) => import\("\.\/HeroSampleReportDialog"\)\)/);
+  assert.doesNotMatch(helpers, /from "\.\/HeroSampleReportDialog"/);
+});

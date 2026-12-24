@@ -1,4 +1,4 @@
-import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HERO_MODES, type HeroMode } from "@/lib/heroFunnelRules";
 import { useTypingCarousel } from "@/hooks/useTypingCarousel";
 
@@ -19,6 +19,10 @@ interface HeroIdeaInputProps {
   onModeChange: (mode: HeroMode) => void;
   busy?: boolean;
   disabled?: boolean;
+  /** Rendered under the field while it is empty. */
+  emptyExtras?: ReactNode;
+  /** Rendered in the bottom bar, after the mode switch. */
+  barExtras?: ReactNode;
 }
 
 /**
@@ -40,7 +44,7 @@ interface HeroIdeaInputProps {
  * scroll-jumps on mobile and would move the LCP element.
  */
 export const HeroIdeaInput = forwardRef<HeroIdeaInputHandle, HeroIdeaInputProps>(function HeroIdeaInput(
-  { value, onChange, onSubmit, onFirstFocus, mode, onModeChange, busy = false, disabled = false },
+  { value, onChange, onSubmit, onFirstFocus, mode, onModeChange, busy = false, disabled = false, emptyExtras, barExtras },
   ref,
 ) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -167,6 +171,8 @@ export const HeroIdeaInput = forwardRef<HeroIdeaInputHandle, HeroIdeaInputProps>
           ) : null}
         </div>
 
+        {emptyExtras && !hasValue ? emptyExtras : null}
+
         <div className="ct-hero__idea-bar">
           <div className="ct-hero__idea-modes" role="tablist" aria-label="What stage are you at?">
             {MODE_ORDER.map((option) => (
@@ -187,6 +193,8 @@ export const HeroIdeaInput = forwardRef<HeroIdeaInputHandle, HeroIdeaInputProps>
               </button>
             ))}
           </div>
+
+          {barExtras}
 
           <button
             type="button"
