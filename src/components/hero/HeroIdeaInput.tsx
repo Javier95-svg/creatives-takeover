@@ -1,10 +1,13 @@
 import { forwardRef, useCallback, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { HERO_MODES, type HeroMode } from "@/lib/heroFunnelRules";
 import { useTypingCarousel } from "@/hooks/useTypingCarousel";
+import { BrandLogo } from "@/components/BrandLogo";
 
 const MIN_CHARS = 3;
 const MAX_ROWS = 3;
 const MODE_ORDER: HeroMode[] = ["idea", "product"];
+/** How long the send button shows its progress pill before moving on. */
+const LAUNCH_MS = 650;
 
 export interface HeroIdeaInputHandle {
   focus: () => void;
@@ -51,6 +54,7 @@ export const HeroIdeaInput = forwardRef<HeroIdeaInputHandle, HeroIdeaInputProps>
   const hasFocusedRef = useRef(false);
   const [nudge, setNudge] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
+  const [launching, setLaunching] = useState(false);
   const config = HERO_MODES[mode];
 
   // Paused once the field is focused or has content, so the animation never
@@ -96,7 +100,17 @@ export const HeroIdeaInput = forwardRef<HeroIdeaInputHandle, HeroIdeaInputProps>
    */
   const handleSubmit = useCallback(() => {
     if (canSubmit) {
-      onSubmit();
+      // The button turns into a short progress pill first, so sending reads
+      // as one motion into the next page. Reduced motion skips the pause.
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        onSubmit();
+        return;
+      }
+      setLaunching(true);
+      window.setTimeout(() => {
+        onSubmit();
+        setLaunching(false);
+      }, LAUNCH_MS);
       return;
     }
     setNudge(true);
@@ -129,7 +143,10 @@ export const HeroIdeaInput = forwardRef<HeroIdeaInputHandle, HeroIdeaInputProps>
   };
 
   return (
-    <div className="ct-hero__idea">
+    // data-mode colours the card per mode; data-ready lights the button once
+    // there is something to send (approved design A, 2026-12-24).
+    <div className="ct-hero__idea" data-mode={mode} data-ready={canSubmit || busy ? "" : undefined}
+      data-launching={launching ? "" : undefined}>
       {/* Clicking anywhere on the card focuses the field, as on /build. */}
       <div
         className={`ct-hero__idea-card${nudge ? " is-nudged" : ""}`}
@@ -203,20 +220,29 @@ export const HeroIdeaInput = forwardRef<HeroIdeaInputHandle, HeroIdeaInputProps>
               event.stopPropagation();
               handleSubmit();
             }}
-            disabled={busy || disabled}
+            disabled={busy || disabled || launching}
           >
-            <span className="ct-hero__idea-send-label">{busy ? "Working…" : config.cta}</span>
-            <svg
-              className="ct-hero__idea-send-arrow"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2.5"
-              aria-hidden="true"
-            >
-              <line x1="5" y1="12" x2="18" y2="12" />
-              <polyline points="12 6 18 12 12 18" />
-            </svg>
+            {launching ? (
+              <>
+                <BrandLogo size={20} alt="" className="ct-hero__idea-send-logo" />
+                <span className="ct-hero__idea-send-label">{mode === "idea" ? "Assessing…" : "Building…"}</span>
+              </>
+            ) : (
+              <>
+                <span className="ct-hero__idea-send-label">{busy ? "Working…" : config.cta}</span>
+                <svg
+                  className="ct-hero__idea-send-arrow"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  aria-hidden="true"
+                >
+                  <line x1="5" y1="12" x2="18" y2="12" />
+                  <polyline points="12 6 18 12 12 18" />
+                </svg>
+              </>
+            )}
           </button>
         </div>
       </div>
