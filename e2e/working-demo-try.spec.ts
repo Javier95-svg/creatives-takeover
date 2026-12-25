@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
 import * as fixtures from '../tests/fixtures/working-demos';
 
 const { bookly } = fixtures;
@@ -100,6 +101,57 @@ test('a draft from the older screenshot page opens there, not as an expired link
   await page.route('**/functions/v1/guest-activation-artifacts', (route) => route.fulfill({ status: 200, headers: json, body: JSON.stringify({ success: true, draft: { kind: 'demo_story', productName: 'Old one' } }) }));
   await page.goto(`/e2e/harness/working-demo.html?try=1&to=${encodeURIComponent(`?guest=${'r'.repeat(43)}`)}`);
   await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
+});
+
+const PNG = readFileSync('public/brand/ct-mark-112.png');
+const shot = (name: string) => ({ name, mimeType: 'image/png', buffer: PNG });
+
+test('screenshots are shown beside their screens: one is right, one gets fixed', async ({ page }) => {
+  const last = bookly.screens.at(-1)!;
+  const seen = { ...bookly, screenshots: [{ index: 0, legible: true, note: `${last.label} ${last.title}` }, { index: 1, legible: false, note: 'too dark' }, { index: 2, legible: true, note: bookly.screens[0].title }] };
+  const calls = await serve(page, (body) => lines({ stage: 'designing' }, { success: true, demo: body.change ? { ...body.demo, productName: 'Fixed' } : seen, meta }));
+  await page.goto('/e2e/harness/working-demo.html?try=1');
+  await page.getByLabel('Describe your product').fill('A booking app for hairdressers');
+  await page.locator('input[type=file]').setInputFiles([shot('a.png'), shot('b.png'), shot('c.png')]);
+  await page.getByRole('button', { name: 'Make my demo' }).click();
+
+  const check = page.getByRole('region', { name: 'Does it match your screenshots?' });
+  await expect(check.getByRole('button', { name: 'Screenshot 1' })).toBeVisible();
+  await expect(check.getByRole('button', { name: 'Screenshot 2' })).toHaveCount(0); // It could not be read, so it was not rebuilt.
+  await expect(check.locator('.wd-head h2')).toHaveText(last.title);
+  expect(await check.getByAltText('Your screenshot 1').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
+  await check.getByRole('button', { name: 'Looks right' }).click();
+
+  await expect(check.getByAltText('Your screenshot 3')).toBeVisible();
+  await check.getByRole('button', { name: 'Something is off' }).click();
+  await check.getByRole('textbox', { name: /What should change/ }).fill('The price is missing');
+  await check.getByRole('button', { name: 'Change it' }).click();
+  await expect(page.locator('.wd-brand').first()).toHaveText('Fixed');
+  expect(calls.find((call) => call.body?.change)?.body.change).toContain('The price is missing');
+  await check.getByRole('button', { name: 'Looks right' }).click();
+  await expect(page.getByText('You checked this demo against your screenshots.')).toBeVisible();
+});
+
+test('without screenshots there is nothing to compare', async ({ page }) => {
+  await serve(page, works);
+  await make(page);
+  await expect(page.getByText(/Does it match/)).toHaveCount(0);
+});
+
+test('the emailed link opens the demo, and a reload keeps later changes', async ({ page }) => {
+  await serve(page, works);
+  await page.route('**/functions/v1/load-demo-try-draft', (route) => route.fulfill({ status: 200, headers: json, body: JSON.stringify({ success: true, artifact: { kind: 'working_demo', description: 'A booking app', demo: { ...bookly, productName: 'From email' } } }) }));
+  await page.goto(`/e2e/harness/working-demo.html?try=1&to=${encodeURIComponent('?resume=abc')}`);
+  await expect(page.getByRole('heading', { level: 1, name: 'From email' })).toBeVisible();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('ct_working_demo_draft') ?? '')).toContain('From email');
+});
+
+test('an expired emailed link says so and still lets the visitor start', async ({ page }) => {
+  await serve(page, works);
+  await page.route('**/functions/v1/load-demo-try-draft', (route) => route.fulfill({ status: route.request().method() === 'OPTIONS' ? 200 : 410, headers: json, body: JSON.stringify({ success: false, error: 'This demo link has expired' }) }));
+  await page.goto(`/e2e/harness/working-demo.html?try=1&to=${encodeURIComponent('?resume=abc')}`);
+  await expect(page.getByRole('alert')).toContainText('expired');
+  await expect(page.getByLabel('Describe your product')).toBeEditable();
 });
 
 for (const name of ['bookly', 'mercado']) {

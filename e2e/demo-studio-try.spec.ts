@@ -16,7 +16,10 @@ const PNG_1x1 = Buffer.from(
 
 /** The screenshot page stays for links emailed before the working demo replaced it. */
 async function openOlderPage(page: Page) {
-  await page.route('**/functions/v1/load-demo-try-draft', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"success":false}' }));
+  await page.route('**/functions/v1/load-demo-try-draft', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+    body: JSON.stringify({ success: true, artifact: { v: 2, steps: [] } }),
+  }));
   await page.goto('/demo-studio/try?resume=older', { waitUntil: 'commit' });
 }
 
@@ -177,6 +180,12 @@ test('#2 a mid-save failure rolls back the project (no orphan; retries do not ac
     ({ key, value }) => window.localStorage.setItem(key, value),
     { key: 'sb-dummy-auth-token', value: JSON.stringify(session) },
   );
+
+  // Signed-in visitors get the workspace frame, which waits for the account's details.
+  await page.route('**/rest/v1/rpc/account_context**', (route) => route.fulfill({
+    status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' },
+    body: JSON.stringify({ userType: 'founder', approvalStatus: 'approved', hasCategoryAccess: true, roleProfile: {}, requiresProject: false, hasProject: false, startupName: null, investorMatchVisible: false, investmentStage: null }),
+  }));
 
   let createProjectCount = 0;
   const deletedProjectIds: string[] = [];

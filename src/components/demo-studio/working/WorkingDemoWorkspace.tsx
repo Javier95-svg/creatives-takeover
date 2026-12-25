@@ -24,10 +24,12 @@ interface WorkingDemoWorkspaceProps {
   actions: (demo: WorkingDemoV1) => ReactNode;
   /** Shown beside the demo when not editing, such as the share panel. */
   aside?: (demo: WorkingDemoV1) => ReactNode;
+  /** Shown under the demo. `ask` changes it in the founder's words, with undo. */
+  below?: (tools: { demo: WorkingDemoV1; ask: (request: string) => Promise<void>; asking: boolean }) => ReactNode;
 }
 
 /** Play a demo, or change it. Used right after it is made and later on the saved page. */
-export default function WorkingDemoWorkspace({ initial, description, theme, showWatermark = true, onChange, onComplete, heading, actions, aside }: WorkingDemoWorkspaceProps) {
+export default function WorkingDemoWorkspace({ initial, description, theme, showWatermark = true, onChange, onComplete, heading, actions, aside, below }: WorkingDemoWorkspaceProps) {
   const changer = useWorkingDemoChanges(initial, onChange);
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -70,6 +72,7 @@ export default function WorkingDemoWorkspace({ initial, description, theme, show
         />
         {editing ? <WorkingDemoEditor {...changer} selected={selected} onSelect={setSelected} onAsk={ask} asking={asking} /> : aside?.(demo)}
       </div>
+      {below?.({ demo, ask, asking })}
     </section>
   );
 }

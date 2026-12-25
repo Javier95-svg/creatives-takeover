@@ -6,6 +6,7 @@ import SEO from '@/components/SEO';
 import SoftGateModal from '@/components/auth/SoftGateModal';
 import Navigation from '@/components/Navigation';
 import DemoStudioWallpaper from '@/components/wallpapers/DemoStudioWallpaper';
+import ScreenshotCheck, { type OriginalShot } from '@/components/demo-studio/working/ScreenshotCheck';
 import WorkingDemoPlayer from '@/components/demo-studio/working/WorkingDemoPlayer';
 import WorkingDemoWorkspace from '@/components/demo-studio/working/WorkingDemoWorkspace';
 import { Button } from '@/components/ui/button';
@@ -17,6 +18,7 @@ import { useSubscription } from '@/hooks/useSubscription';
 import { exampleDemos } from '@/data/exampleDemos';
 import { captureEvent } from '@/lib/analytics';
 import { rememberBuildPrompt } from '@/lib/demoStudio/buildHandoff';
+import { openEmailedDemo } from '@/lib/demoStudio/emailDemoLink';
 import { fileToDownscaledDataUrl, readTryDraft } from '@/lib/demoStudio/tryDraft';
 import { generateWorkingDemo, type DemoStage } from '@/lib/demoStudio/workingDemo';
 import { draftPayload, keepDraft, keptDraft, readDraftPayload, type WorkingDemoDraft } from '@/lib/demoStudio/workingDemoDraft';
@@ -45,6 +47,8 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const guest = params.get('guest');
+  /** From the "Email me the link" email. */
+  const emailed = params.get('resume');
   const returning = params.get('hydrate') === '1';
   const seed = (params.get('seed') ?? '').trim().slice(0, 5000);
 
@@ -53,11 +57,14 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
   const [problem, setProblem] = useState('');
   const [fromIcp, setFromIcp] = useState(false);
   const [shots, setShots] = useState<Shot[]>([]);
+  /** The screenshots this demo was made from, to compare it with. */
+  const [originals, setOriginals] = useState<OriginalShot[]>([]);
   const [stage, setStage] = useState<DemoStage | null>(null);
   const [error, setError] = useState('');
-  const [draft, setDraft] = useState<WorkingDemoDraft | null>(() => (guest ? null : keptDraft()));
+  const [draft, setDraft] = useState<WorkingDemoDraft | null>(() => (guest || emailed ? null : keptDraft()));
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(returning);
+  const [opening, setOpening] = useState(Boolean(guest || emailed) && !returning);
   const [stored, setStored] = useState<DemoGuestArtifactRef | null>(null);
   const [gate, setGate] = useState(false);
   const [example, setExample] = useState<number | null>(null);
@@ -82,7 +89,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
 
   // Someone who already described their customer does not do it twice.
   useEffect(() => {
-    if (authLoading || draft || guest) return;
+    if (authLoading || draft || guest || emailed) return;
     let active = true;
     void resolveIcpSource({ userId: user?.id ?? null, draftId: params.get('icp') }).then((icp) => {
       if (!active || !icp) return;
@@ -116,27 +123,41 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
 
   // Back from sign-up, or from the link in an email: open the same demo, and finish the save they asked for.
   useEffect(() => {
-    if (authLoading || (!guest && !returning)) return;
+    if (authLoading || (!guest && !emailed && !returning)) return;
     let active = true;
     void (async () => {
       try {
+        if (emailed && !returning) {
+          const found = await openEmailedDemo(emailed);
+          if (!active) return;
+          if (found.older) { onOlderDraft(); return; }
+          if (!found.draft) throw new Error('We could not open this demo. Describe your product again to make a new one.');
+          captureEvent('demo_try_resume_opened', { tool: 'demo_studio_try', source: 'resume_email', kind: 'working_demo', is_authenticated: Boolean(user) });
+          show(found.draft);
+          setOpening(false);
+          // Kept in this tab from here on, so a reload shows their changes and not the emailed version.
+          navigate(TRY_PATH, { replace: true });
+          return;
+        }
         const older = guest ? (await loadDemoGuestArtifact(guest)).draft : null;
         const item = guest ? readDraftPayload(older) : keptDraft();
         if (!active) return;
         if (!item && ((older && (older as { kind?: string }).kind !== 'working_demo') || (!guest && readTryDraft()))) { onOlderDraft(); return; }
         if (!item) throw new Error('This demo link has expired. Describe your product again to make a new one.');
         show(item);
+        setOpening(false);
         if (returning && user) await save(item, guest ?? undefined);
         else setSaving(false);
       } catch (failure) {
         if (!active) return;
         setSaving(false);
+        setOpening(false);
         setError(failure instanceof Error ? failure.message : 'We could not open this demo.');
       }
     })();
     return () => { active = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [authLoading, user?.id, guest, returning]);
+  }, [authLoading, user?.id, guest, emailed, returning]);
 
   const build = async () => {
     const mine = ++run.current;
@@ -158,6 +179,8 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
       const unread = result.demo.screenshots?.filter((shot) => !shot.legible) ?? [];
       if (unread.length) toast.info(`We could not read screenshot ${unread.map((shot) => shot.index + 1).join(' and ')}, so it is not in the demo.`);
       setStored(null);
+      setOriginals((result.demo.screenshots ?? []).filter((shot, at, all) => shot.legible && shots[shot.index] && all.findIndex((other) => other.index === shot.index) === at)
+        .map((shot) => ({ url: shots[shot.index].url, note: shot.note, number: shot.index + 1 })));
       show({ description, demo: result.demo });
     } catch (failure) {
       if (run.current !== mine) return;
@@ -191,7 +214,9 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
       <Navigation />
       <main className={cn('relative z-10 mx-auto w-full max-w-7xl px-4 pb-14 sm:px-6', framed ? 'pt-8' : 'pt-28 sm:pt-32')}>
       <SEO title="Demo Studio: turn an idea into a clickable demo" description="Describe your product and get a working demo you can click through and share." url="/demo-studio" />
-      {saving && returning ? (
+      {opening ? (
+        <p className="flex min-h-[50vh] items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 className="h-5 w-5 animate-spin" />Opening your demo</p>
+      ) : saving && returning ? (
         <p className="flex min-h-[50vh] items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 className="h-5 w-5 animate-spin" />Saving your demo</p>
       ) : draft && !stage ? (
         <WorkingDemoWorkspace
@@ -210,6 +235,11 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
               <Button variant="outline" onClick={() => { rememberBuildPrompt(demo); captureEvent('working_demo_build_clicked', { surface: 'try' }); navigate('/mvp-builder?source=demo'); }}><Hammer className="mr-2 h-4 w-4" />Build the real thing</Button>
               <Button disabled={saving} onClick={() => void saveOrJoin()}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save and share</Button>
             </>
+          )}
+          below={({ demo, ask, asking }) => originals.length > 0 && (
+            <div className="mt-10 space-y-10">
+              <ScreenshotCheck demo={demo} originals={originals} onAsk={ask} asking={asking} />
+            </div>
           )}
         />
       ) : (
@@ -278,10 +308,8 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
 }
 
 export default function WorkingDemoTryPage() {
-  const [params] = useSearchParams();
-  // Emailed "resume" links belong to the older page. It clears the token from the
-  // address once it has the demo, so this is decided once and then kept.
-  const [older, setOlder] = useState(() => Boolean(params.get('resume')) && params.get('hydrate') !== '1');
+  // Links and drafts from the older page open there; it reads the same address.
+  const [older, setOlder] = useState(false);
   if (older) return <Suspense fallback={null}><OlderTryPage /></Suspense>;
   return <WorkingDemoTry onOlderDraft={() => setOlder(true)} />;
 }
