@@ -38,7 +38,8 @@ test('public evidence can only become authoritative through verified edge ingest
 });
 
 test('Demo completion action follows the selected validation goal', () => {
-  const player = read('src/components/demo-studio/player/DemoPlayer.tsx');
+  const player = read('src/components/demo-studio/player/DemoPlayer.tsx')
+    + read('src/components/demo-studio/player/DemoEndActions.tsx');
   const launch = read('src/pages/demo-studio/PublicLaunchPage.tsx');
   assert.match(player, /demoGoal === 'validate_interest'/);
   assert.match(player, /sendResponse\('interested'\)/);

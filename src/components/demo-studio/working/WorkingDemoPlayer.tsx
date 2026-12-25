@@ -51,12 +51,12 @@ export default function WorkingDemoPlayer({ demo, view = 'stage', showWatermark 
       <Button className={main} onClick={() => send({ type: 'next' })}>{at === demo.tour.length - 1 ? 'Finish' : 'Next'}<ArrowRight className="ml-2 h-4 w-4" /></Button>
     </>
   );
-  const alone = !editing && (
+  const alone = !editing && !state.finished && (
     <>
       <p className="text-sm text-muted-foreground">You're exploring on your own. Every button works.</p>
       <div className="flex shrink-0 gap-2">
         <Button variant="outline" onClick={() => send({ type: 'restart' })}>Take the tour</Button>
-        {!state.finished && <Button className={main} onClick={() => send({ type: 'finish' })}>Finish</Button>}
+        <Button className={main} onClick={() => send({ type: 'finish' })}>Finish</Button>
       </div>
     </>
   );
@@ -76,7 +76,7 @@ export default function WorkingDemoPlayer({ demo, view = 'stage', showWatermark 
         </PointerCard>
       )}
       {state.finished && !editing && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-slate-950/90 p-6 text-center text-white">
+        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-slate-950/[.97] p-6 text-center text-white">
           <h3 className="max-w-md text-2xl font-semibold text-white">{demo.end.headline}</h3>
           {endSlot}
           <div className="flex flex-wrap justify-center gap-2">
@@ -115,7 +115,7 @@ export default function WorkingDemoPlayer({ demo, view = 'stage', showWatermark 
               </li>
             );
           })}
-          {at === null && !editing && <li className="mt-4 space-y-3">{alone}</li>}
+          {at === null && alone && <li className="mt-4 space-y-3">{alone}</li>}
         </ol>
         <div className="min-w-0">{product}{footer}</div>
       </div>
@@ -129,7 +129,7 @@ export default function WorkingDemoPlayer({ demo, view = 'stage', showWatermark 
       <div className={cn('mx-auto w-full max-w-6xl', className)} style={accent}>
         <div className="rounded-3xl bg-[var(--demo)] p-3 text-[var(--demo-ink)] sm:p-8">
           <div className={cn(!phone && 'mx-auto max-w-5xl')}>{product}</div>
-          {!editing && (
+          {!editing && !state.finished && (
             <div className="mx-auto flex min-h-[176px] max-w-2xl flex-col items-center justify-center gap-4 px-2 pt-6 text-center" aria-live="polite">
               {step ? (
                 <>
@@ -148,7 +148,7 @@ export default function WorkingDemoPlayer({ demo, view = 'stage', showWatermark 
                   <p>You're exploring on your own. Every button works.</p>
                   <div className="flex gap-2">
                     <Button variant="ghost" className={quiet} onClick={() => send({ type: 'restart' })}>Take the tour</Button>
-                    {!state.finished && <Button className={onStage} onClick={() => send({ type: 'finish' })}>Finish</Button>}
+                    <Button className={onStage} onClick={() => send({ type: 'finish' })}>Finish</Button>
                   </div>
                 </>
               )}
@@ -163,7 +163,7 @@ export default function WorkingDemoPlayer({ demo, view = 'stage', showWatermark 
   return (
     <div className={cn('mx-auto w-full', phone ? 'max-w-xl' : 'max-w-7xl', className)} style={accent}>
       {product}
-      {view === 'pointer' && !step && !editing && <div className="mt-3 flex flex-wrap items-center justify-between gap-3">{alone}</div>}
+      {view === 'pointer' && !step && alone && <div className="mt-3 flex flex-wrap items-center justify-between gap-3">{alone}</div>}
       {footer}
     </div>
   );

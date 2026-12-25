@@ -25,7 +25,11 @@ function firstRows(prototype: any): Array<{ title: string; meta: string; badge: 
       : block.type === 'form' ? list(block.fields)
       : block.type === 'board' ? list(block.columns).flatMap((column) => list(column.cards))
       : block.type === 'schedule' ? list(block.days).flatMap((day) => list(day.slots)) : [];
-    return rows.map((row) => ({ title: text(row.title ?? row.label, 34), meta: text(row.meta ?? row.time ?? (row.title ? '' : row.value), 44), badge: text(row.badge?.label ?? (row.title ? row.value : ''), 16) }));
+    return rows.map((row) => {
+      const badge = text(row.badge?.label ?? (row.title ? row.value : ''), 14);
+      // A badge takes about a third of the row.
+      return { title: text(row.title ?? row.label, badge ? 20 : 30), meta: text(row.meta ?? row.time ?? (row.title ? '' : row.value), badge ? 26 : 40), badge };
+    });
   }).filter((row) => row.title).slice(0, 4);
 }
 
@@ -70,7 +74,7 @@ export default async function handler(request: Request) {
   const quiet = night ? '#a2a8b6' : '#5c6370';
   const rule = night ? '#2d313c' : '#e4e6eb';
   const rows = firstRows(prototype);
-  const menu = list(prototype?.screens).slice(0, 5).map((screen) => text(screen.label, 14));
+  const menu = list(prototype?.screens).slice(0, 5).map((screen) => text(screen.label, 12));
   const firstStep = list(demo?.demo_studio_demo_steps).sort((a, b) => a.position - b.position)[0];
   const [logo, shot] = await Promise.all([showMark ? mark(url.origin) : null, prototype ? null : loadSafeImageDataUrl(firstStep?.asset_url)]);
 
@@ -94,21 +98,21 @@ export default async function handler(request: Request) {
         {shot ? (
           <img src={shot} width={680} height={470} style={{ position: 'absolute', left: '600px', top: '84px', borderRadius: '18px', objectFit: 'cover', objectPosition: 'left top' }} />
         ) : (
-          <div style={{ display: 'flex', position: 'absolute', left: '600px', top: '84px', width: '680px', height: '600px', borderRadius: '18px', background: paper, color: ink, overflow: 'hidden' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', width: '176px', padding: '26px 16px', borderRight: `1px solid ${rule}`, fontSize: '18px', color: quiet }}>
+          <div style={{ display: 'flex', position: 'absolute', left: '570px', top: '84px', width: '590px', height: '600px', borderRadius: '18px', background: paper, color: ink, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', width: '160px', padding: '26px 12px', borderRight: `1px solid ${rule}`, fontSize: '18px', color: quiet }}>
               {menu.map((label, index) => (
                 <div key={index} style={{ display: 'flex', padding: '11px 14px', borderRadius: '9px', marginBottom: '4px', ...(index === 0 ? { background: color, color: inkOn(color) } : {}) }}>{label}</div>
               ))}
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', width: '504px', padding: '28px 30px' }}>
-              <div style={{ display: 'flex', fontSize: '28px', fontWeight: 700, marginBottom: '14px' }}>{text(list(prototype?.screens)[0]?.title, 30) || name}</div>
+            <div style={{ display: 'flex', flexDirection: 'column', width: '430px', padding: '28px 24px' }}>
+              <div style={{ display: 'flex', fontSize: '28px', fontWeight: 700, marginBottom: '14px' }}>{text(list(prototype?.screens)[0]?.title, 24) || name}</div>
               {rows.map((row, index) => (
                 <div key={index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '17px 0', borderTop: `1px solid ${rule}` }}>
                   <div style={{ display: 'flex', flexDirection: 'column' }}>
                     <div style={{ display: 'flex', fontSize: '21px', fontWeight: 600 }}>{row.title}</div>
                     {row.meta ? <div style={{ display: 'flex', marginTop: '4px', fontSize: '17px', color: quiet }}>{row.meta}</div> : null}
                   </div>
-                  {row.badge ? <div style={{ display: 'flex', padding: '6px 13px', borderRadius: '99px', background: rule, fontSize: '16px' }}>{row.badge}</div> : null}
+                  {row.badge ? <div style={{ display: 'flex', flexShrink: 0, whiteSpace: 'nowrap', padding: '6px 13px', borderRadius: '99px', background: rule, fontSize: '16px' }}>{row.badge}</div> : null}
                 </div>
               ))}
             </div>

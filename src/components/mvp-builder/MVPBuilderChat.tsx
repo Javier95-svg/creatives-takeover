@@ -350,8 +350,12 @@ export const MVPBuilderChat: React.FC<MVPBuilderChatProps> = ({
   onRefreshGitHubCommitHistory,
   isGenerating,
 }) => {
+  const [input, setInput] = useState('');
   // "Build the real thing" on a demo opens the builder with that demo written out.
-  const [input, setInput] = useState(() => takeBuildPrompt() ?? '');
+  useEffect(() => {
+    const prompt = takeBuildPrompt();
+    if (prompt) setInput(prompt);
+  }, []);
   const [builderMode, setBuilderMode] = useState<MVPBuilderResponseMode>('build');
   const [selectedReferences, setSelectedReferences] = useState<BuilderReferenceId[]>([]);
   const [isLoadingEvidence, setIsLoadingEvidence] = useState(false);

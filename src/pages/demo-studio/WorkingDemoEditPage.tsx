@@ -98,7 +98,7 @@ export default function WorkingDemoEditPage() {
     <div className="min-h-screen bg-background">
       <SEO title={`${row.title} | Demo Studio`} description="Edit and share your demo." noindex url="/demo-studio/projects" />
       <Navigation />
-      <main className="mx-auto w-full max-w-7xl px-4 pb-14 pt-28 sm:px-6">
+      <main className="mx-auto w-full max-w-7xl px-4 pb-14 pt-8 sm:px-6">
         <WorkingDemoWorkspace
           initial={row.prototype} description={row.prototype.tagline} theme={row.theme} showWatermark={showWatermark} onChange={changed}
           heading={(
