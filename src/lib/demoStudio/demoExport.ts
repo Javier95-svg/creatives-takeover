@@ -27,7 +27,14 @@ const GIF_W = 640;
 const GIF_H = 360;
 const DEFAULT_PER_STEP_MS = 2500;
 const VIDEO_FPS = 15;
-const WATERMARK_TEXT = 'Made with Creatives Takeover';
+const WATERMARK_TEXT = 'Creatives Takeover';
+const WATERMARK_LOGO_URL = '/brand/ct-mark-112.png';
+
+let watermarkLogo: HTMLImageElement | null = null;
+/** Loaded once before drawing: frames are drawn synchronously. The name is stamped even if the logo fails. */
+async function loadWatermarkLogo(show: boolean): Promise<void> {
+  if (show && !watermarkLogo) watermarkLogo = await loadImage(WATERMARK_LOGO_URL);
+}
 
 export function isExportSupported(): boolean {
   if (typeof document === 'undefined') return false;
@@ -170,19 +177,22 @@ function drawStepFrame(
   }
 
   if (opts.showWatermark) {
-    ctx.font = `500 ${Math.round(16 * scaleText)}px system-ui, sans-serif`;
+    ctx.font = `600 ${Math.round(18 * scaleText)}px system-ui, sans-serif`;
     const tw = ctx.measureText(WATERMARK_TEXT).width;
-    const padX = 12 * scaleText;
-    const wmW = tw + padX * 2;
-    const wmH = 30 * scaleText;
+    const wmH = 40 * scaleText;
+    const logo = watermarkLogo ? 28 * scaleText : 0;
+    const padX = 14 * scaleText;
+    const gap = logo ? 9 * scaleText : 0;
+    const wmW = logo + gap + tw + padX * 2;
     const wmX = width - 16 * scaleText - wmW;
     const wmY = height - 16 * scaleText - wmH;
-    ctx.fillStyle = 'rgba(0,0,0,0.6)';
+    ctx.fillStyle = 'rgba(2,6,23,0.75)';
     roundRect(ctx, wmX, wmY, wmW, wmH, wmH / 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    if (watermarkLogo) ctx.drawImage(watermarkLogo, wmX + padX, wmY + (wmH - logo) / 2, logo, logo);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
     ctx.textBaseline = 'middle';
-    ctx.fillText(WATERMARK_TEXT, wmX + padX, wmY + wmH / 2);
+    ctx.fillText(WATERMARK_TEXT, wmX + padX + logo + gap, wmY + wmH / 2);
     ctx.textBaseline = 'alphabetic';
   }
 }
@@ -293,6 +303,7 @@ export async function exportDemoVideo(
   if (steps.length === 0) throw new Error('Nothing to export — add a step first.');
   const perStepMs = opts.perStepMs ?? DEFAULT_PER_STEP_MS;
   const images = await Promise.all(steps.map((s) => loadImage(s.asset_url)));
+  await loadWatermarkLogo(opts.showWatermark);
 
   const hasWebCodecs =
     typeof (globalThis as { VideoEncoder?: unknown }).VideoEncoder !== 'undefined' &&
@@ -350,6 +361,7 @@ export async function exportNarratedDemoVideo(
   }
 
   const images = await Promise.all(steps.map((s) => loadImage(s.asset_url)));
+  await loadWatermarkLogo(opts.showWatermark);
   const { canvas, ctx } = createCanvas(VIDEO_W, VIDEO_H);
   const destination = audioCtx.createMediaStreamDestination();
 
@@ -405,6 +417,7 @@ export async function exportDemoGif(steps: ExportStep[], opts: DemoExportOptions
   const perStepMs = opts.perStepMs ?? DEFAULT_PER_STEP_MS;
   const { GIFEncoder, quantize, applyPalette } = await import('gifenc');
   const images = await Promise.all(steps.map((s) => loadImage(s.asset_url)));
+  await loadWatermarkLogo(opts.showWatermark);
   const { canvas, ctx } = createCanvas(GIF_W, GIF_H);
 
   const encoder = GIFEncoder();

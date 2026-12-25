@@ -10,7 +10,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { createLaunchSignup, getPublicLaunchPage } from '@/lib/demoStudio/api';
 import { DEFAULT_DEMO_STUDIO_CTA } from '@/lib/demoStudio/brief';
-import { shouldShowWatermark } from '@/lib/demoStudio/plan';
 import { trackDemoEvent } from '@/lib/demoStudio/events';
 import type { PublicLaunchPage as PublicLaunchPageData } from '@/lib/demoStudio/types';
 import { buildArtifactReferralPath, trackArtifactReferralClicked } from '@/lib/artifactReferral';
@@ -346,7 +345,7 @@ export default function PublicLaunchPage() {
               demoId={data.demo.demo.id}
               ctaHref={demoGoal === 'collect_signups' ? '#signup' : undefined}
               ctaLabel={data.launchPage.cta_label}
-              showWatermark={shouldShowWatermark(data.demo.demo.theme?.watermark, data.demo.demo.theme?.ownerPlan)}
+              showWatermark={data.demo.showWatermark}
             />
           </section>
         )}

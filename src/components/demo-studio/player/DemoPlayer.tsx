@@ -7,6 +7,7 @@ import { submitDemoResponse, trackDemoEvent } from '@/lib/demoStudio/events';
 import { createLaunchSignup } from '@/lib/demoStudio/api';
 import { resolveGotoTarget } from '@/lib/demoStudio/readiness';
 import { normalizePostUrl } from '@/lib/postLinks';
+import DemoWatermark from '@/components/demo-studio/player/DemoWatermark';
 import SnapshotFrame from '@/components/demo-studio/SnapshotFrame';
 import type { DemoStepWithHotspots, DemoStudioHotspot, DemoTheme } from '@/lib/demoStudio/types';
 
@@ -384,17 +385,6 @@ export default function DemoPlayer({
               ))}
             </div>
 
-            {showWatermark && (
-              // Top-right on mobile so it never overlaps the bottom caption; bottom-right on sm+ (desktop unchanged).
-              <a
-                href="https://creatives-takeover.com/demo-studio"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="absolute right-2 top-2 rounded-full bg-black/60 px-2.5 py-1 text-caption font-medium text-white/80 backdrop-blur hover:text-white sm:bottom-2 sm:top-auto"
-              >
-                Made with Creatives Takeover
-              </a>
-            )}
             {(current?.title || current?.caption) && (
               <div className="absolute inset-x-2 bottom-2 max-w-xl rounded-lg bg-slate-950/85 p-2.5 text-white shadow-lg backdrop-blur sm:inset-x-3 sm:bottom-3 sm:p-3">
                 {current.title && <h3 className="text-sm font-semibold">{current.title}</h3>}
@@ -403,6 +393,8 @@ export default function DemoPlayer({
             )}
           </div>
         )}
+        {/* Every screen and the end screen. Top right on phones, clear of the caption. */}
+        {showWatermark && <DemoWatermark className="right-2 top-2 sm:bottom-3 sm:right-3 sm:top-auto" />}
       </div>
 
       {/* Controls */}

@@ -458,6 +458,9 @@ export async function publishDemo(
     .eq('id', id)
     .select('*')
     .single();
+  if (/demo_publish_limit/.test(result.error?.message ?? '')) {
+    throw new Error(`Your plan allows ${getPublishedDemoCap('rookie')} published demos. Upgrade to publish more.`);
+  }
   const published = unwrap(result) as unknown as DemoStudioDemo;
   if (existing?.status !== 'published') {
     trackDemoStudioFunnel('demo_published', { demoId: id, projectId: published.project_id });
@@ -1284,7 +1287,12 @@ export async function getPublicDemo(publicId: string): Promise<PublicDemo | null
     hotspots: byStep.get(s.id) ?? [],
   }));
 
-  return { demo, steps: stepsWithHotspots };
+  // The owner's current plan decides, not the copy saved with the demo. Any
+  // doubt (an error, an older database) shows the mark.
+  const { data: showMark, error: markError } = await supabase.rpc('demo_show_watermark_v1' as never, { p_public_id: publicId } as never);
+  const showWatermark = markError ? true : (showMark as unknown) !== false;
+
+  return { demo, steps: stepsWithHotspots, showWatermark };
 }
 
 export interface PublicLaunchSummary {

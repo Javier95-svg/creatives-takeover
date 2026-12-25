@@ -29,6 +29,8 @@ export function captionsFromDraft(
     const index = typeof draft.screenshot_index === 'number' ? draft.screenshot_index : position;
     const target = batch[index];
     const caption = draft.caption?.trim();
+    // Template text, or a screen the AI could not read: leave the gap for the founder.
+    if (draft.isFallback || draft.legible === false) return;
     if (!target || !caption || used.has(target.id)) return;
     used.add(target.id);
     captions.push({ stepId: target.id, caption: caption.slice(0, 280) });

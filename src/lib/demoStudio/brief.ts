@@ -1,3 +1,4 @@
+import { normalizeHotspot } from './hotspotRect.ts';
 import type {
   DemoStudioAiKit,
   DemoStudioBrief,
@@ -111,13 +112,24 @@ export function normalizeStoryboard(raw: unknown): DemoStudioStoryboardStep[] {
     .map((item) => {
       const row = (item ?? {}) as Record<string, unknown>;
       const action = row.suggested_action === 'goto' || row.suggested_action === 'url' ? row.suggested_action : 'next';
+      const hotspot = normalizeHotspot(row.hotspot);
+      const summary = cleanText(row.screen_summary, 300);
       return {
         title: cleanText(row.title, 80),
         caption: cleanText(row.caption, 220),
         speaker_notes: cleanText(row.speaker_notes, 700),
         hotspot_label: cleanText(row.hotspot_label, 80),
         suggested_action: action,
-      };
+        // Present only on drafts made from screenshots. Dropping them here put
+        // every click target in the same place (fixed 2026-12-25).
+        ...(typeof row.screenshot_index === 'number' && Number.isInteger(row.screenshot_index) && row.screenshot_index >= 0
+          ? { screenshot_index: row.screenshot_index }
+          : {}),
+        ...(hotspot ? { hotspot } : {}),
+        ...(summary ? { screen_summary: summary } : {}),
+        ...(row.legible === false ? { legible: false } : {}),
+        ...(row.isFallback === true ? { isFallback: true } : {}),
+      } satisfies DemoStudioStoryboardStep;
     })
     .filter((step) => step.title && step.caption)
     .slice(0, 7);

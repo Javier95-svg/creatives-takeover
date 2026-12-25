@@ -4,7 +4,6 @@ import { Loader2 } from 'lucide-react';
 import SEO from '@/components/SEO';
 import DemoPlayer from '@/components/demo-studio/player/DemoPlayer';
 import { getPublicDemo } from '@/lib/demoStudio/api';
-import { shouldShowWatermark } from '@/lib/demoStudio/plan';
 import type { PublicDemo } from '@/lib/demoStudio/types';
 import { buildArtifactReferralPath, trackArtifactReferralClicked } from '@/lib/artifactReferral';
 
@@ -74,7 +73,7 @@ export default function PublicDemoPage() {
           mode="live"
           projectId={data.demo.project_id}
           demoId={data.demo.id}
-          showWatermark={shouldShowWatermark(data.demo.theme?.watermark, data.demo.theme?.ownerPlan)}
+          showWatermark={data.showWatermark}
           allowExport
         />
         <footer className="mt-6 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-sm sm:flex-row">

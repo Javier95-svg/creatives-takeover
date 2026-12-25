@@ -5,6 +5,8 @@ import { checkAndDeductCredits, getUserFromAuth, refundCredits } from "../_share
 import { CREDIT_COSTS } from "../_shared/credit-constants.ts";
 import { resolveCreditIdempotencyKey } from "../_shared/request-idempotency.ts";
 import { isDemoStoryDraft } from "../_shared/demo-story.ts";
+import { cleanString, forbiddenCopyTerms, placeholderCopyPattern } from "../_shared/demo-copy.ts";
+import { sanitizeDraftSteps } from "../_shared/demo-draft-storyboard.ts";
 import { generateJsonText, hasTextProvider } from "../_shared/json-generation.ts";
 import { loadProjectContext } from "../_shared/project-context.ts";
 import { FAKE_VALUE_TRAP_GUIDE, normalizeFakeValueFlags } from "../_shared/fake-value.ts";
@@ -52,36 +54,6 @@ interface DemoStudioGeneratorRequest {
     product_stage?: string | null;
     demo_goal?: string | null;
   };
-}
-
-const forbiddenCopyTerms = [
-  "revolutionary",
-  "game-changing",
-  "innovative",
-  "powerful",
-  "seamless",
-  "effortless",
-  "cutting-edge",
-  "next-level",
-  "disruptive",
-  "world-class",
-  "best-in-class",
-  "synergy",
-];
-
-// Explicit placeholder forms only. The previous pattern included `\[.*?\]`,
-// which rejected ANY bracketed text (e.g. "[2024]") and threw away otherwise
-// good generations — a major source of template fallbacks on the draft path.
-const placeholderCopyPattern = /\{\{|\[\s*(your|insert|company|product|name|placeholder|tbd|xx?x?|n)\b/i;
-
-function isCleanCopy(text: string): boolean {
-  if (placeholderCopyPattern.test(text)) return false;
-  const lower = text.toLowerCase();
-  return !forbiddenCopyTerms.some((term) => lower.includes(term));
-}
-
-function cleanString(value: unknown, max = 300): string {
-  return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
 function normalizeDraftStepCount(value: unknown): 2 | 3 {
@@ -290,6 +262,8 @@ For storyboard mode, every step MUST additionally return:
   Use each index exactly once. Order the STEPS so they tell a coherent story -
   the upload order is not necessarily the right narrative order.
 - "screen_summary": one sentence stating what is actually visible on that screen.
+- "legible": true if you can read the screen's labels and tell what it is for,
+  false if it is too blurry, small, dark, skewed or cropped to be sure.
 - "hotspot": {"x","y","w","h"} as fractions of the image (0-1, origin top-left),
   placed over the specific element the caption refers to. Omit "hotspot" entirely
   if you cannot identify a specific element - do not guess a position.
@@ -300,8 +274,8 @@ Rules for looking at the screens:
 - If a screenshot is a marketing or landing page rather than product UI, say so
   in its "screen_summary" and place it first if it is an intro, never as the
   payoff step.
-- If a screen is unreadable, say that plainly in "screen_summary" rather than
-  writing a plausible-sounding caption for it.
+- If a screen is unreadable, set "legible" to false and say what is wrong with
+  the image in "screen_summary". Never write a plausible-sounding caption for it.
 ` : ""}
 Mode: ${mode}
 ${draftStoryboardCount ? `For storyboard mode return exactly ${draftStoryboardCount} storyboard steps and no other keys.` : "For storyboard mode return only storyboard."}
@@ -392,37 +366,12 @@ function buildDraftFallbackStoryboard(body: DemoStudioGeneratorRequest, stepCoun
   ];
 }
 
-/**
- * Draft-only leniency: salvage whatever usable copy the model produced instead
- * of discarding the whole kit on a validation nit. Each field falls back
- * individually to the hard-coded storyboard, and the step count is forced to
- * exactly stepCount — so the visitor always gets the best available captions.
- */
-function sanitizeDraftStoryboard(kit: any, body: DemoStudioGeneratorRequest, stepCount: 2 | 3) {
-  const fallback = buildDraftFallbackStoryboard(body, stepCount);
-  const aiSteps = Array.isArray(kit?.storyboard) ? kit.storyboard : [];
-  const storyboard = fallback.map((fallbackStep, index) => {
-    const ai = aiSteps[index] ?? {};
-    const pick = (value: unknown, max: number, fb: string) => {
-      const text = cleanString(value, max);
-      return text && isCleanCopy(text) ? text : fb;
-    };
-    return {
-      title: pick(ai.title, 80, fallbackStep.title),
-      caption: pick(ai.caption, 220, fallbackStep.caption),
-      speaker_notes: pick(ai.speaker_notes, 700, fallbackStep.speaker_notes),
-      hotspot_label: pick(ai.hotspot_label, 80, fallbackStep.hotspot_label),
-      suggested_action: ["next", "goto", "url"].includes(ai?.suggested_action) ? ai.suggested_action : "next",
-    };
-  });
-  return { storyboard };
-}
-
 function draftSuccessResponse(body: DemoStudioGeneratorRequest, stepCount: 2 | 3, fallbackReason?: string): Response {
   return new Response(JSON.stringify({
     success: true,
     mode: "storyboard",
-    kit: { storyboard: buildDraftFallbackStoryboard(body, stepCount) },
+    // Template text only: marked so the client never shows it as narration.
+    kit: { storyboard: sanitizeDraftSteps([], buildDraftFallbackStoryboard(body, stepCount)) },
     draft: true,
     ...(fallbackReason ? { fallbackReason } : {}),
   }), {
@@ -534,7 +483,7 @@ async function handleDraft(req: Request, body: DemoStudioGeneratorRequest): Prom
     return new Response(JSON.stringify({
       success: true,
       mode,
-      kit: sanitizeDraftStoryboard(kit, body, stepCount),
+      kit: { storyboard: sanitizeDraftSteps(kit?.storyboard, buildDraftFallbackStoryboard(body, stepCount)) },
       draft: true,
     }), {
       headers: { ...corsHeaders, "Content-Type": "application/json" },

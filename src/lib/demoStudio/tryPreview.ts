@@ -1,3 +1,4 @@
+import { normalizeHotspot } from './hotspotRect.ts';
 import type { DemoStepWithHotspots, DemoStudioStoryboardStep } from './types';
 
 export const DEMO_STUDIO_TRY_MIN_SCREENSHOTS = 2;
@@ -33,24 +34,6 @@ function cleanText(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-/** A normalized 0-1 rectangle, or null when the model gave us nothing usable. */
-function normalizeHotspot(value: unknown): DemoStudioStoryboardStep['hotspot'] | undefined {
-  const row = value as Partial<Record<'x' | 'y' | 'w' | 'h', unknown>> | null | undefined;
-  if (!row || typeof row !== 'object') return undefined;
-  const nums = (['x', 'y', 'w', 'h'] as const).map((key) => {
-    const raw = row[key];
-    return typeof raw === 'number' && Number.isFinite(raw) ? raw : null;
-  });
-  if (nums.some((n) => n === null)) return undefined;
-  const [x, y, w, h] = nums as number[];
-  // Reject anything outside the frame rather than clamping: a hotspot the model
-  // placed off-screen is a sign it did not find the element, and a clamped
-  // guess pinned to an edge looks deliberate.
-  if (w <= 0 || h <= 0) return undefined;
-  if (x < 0 || y < 0 || x + w > 1 || y + h > 1) return undefined;
-  return { x, y, w, h };
-}
-
 function normalizeStoryboardStep(step: unknown): DemoStudioStoryboardStep | null {
   const row = (step ?? {}) as Partial<DemoStudioStoryboardStep>;
   const title = cleanText(row.title, 80);
@@ -69,6 +52,8 @@ function normalizeStoryboardStep(step: unknown): DemoStudioStoryboardStep | null
     screenshot_index: screenshotIndex,
     hotspot: normalizeHotspot(row.hotspot),
     screen_summary: cleanText(row.screen_summary, 300) || undefined,
+    ...(row.legible === false ? { legible: false } : {}),
+    ...(row.isFallback === true || row.legible === false ? { isFallback: true } : {}),
   };
 }
 
@@ -164,7 +149,12 @@ export function getUsableTryStoryboard(
     .map(normalizeStoryboardStep)
     .filter((step): step is DemoStudioStoryboardStep => Boolean(step))
     .slice(0, desiredCount)
-    .map((step, index) => (isGenericStoryboardStep(step) ? asFallbackStep(fallback[index]) : step));
+    .map((step, index) => {
+      if (!isGenericStoryboardStep(step)) return step;
+      // Swap the words only: which screen it was, and where the button is, still hold.
+      const { screenshot_index, hotspot, screen_summary, legible } = step;
+      return { ...asFallbackStep(fallback[index]), screenshot_index, hotspot, screen_summary, ...(legible === false ? { legible } : {}) };
+    });
 
   while (normalized.length < desiredCount) {
     normalized.push(asFallbackStep(fallback[normalized.length]));
@@ -310,9 +300,12 @@ export function buildTryPreviewSteps(args: {
       asset_url: args.shots[shotIndex].url,
       asset_width: null,
       asset_height: null,
-      title: step.title,
-      caption: step.caption,
-      speaker_notes: step.speaker_notes,
+      // A gap stays a gap: the template text is written to a demo author and
+      // must never play as narration or be published. An empty caption also
+      // blocks publishing until the founder writes one.
+      title: step.isFallback ? `Screen ${index + 1}` : step.title,
+      caption: step.isFallback ? '' : step.caption,
+      speaker_notes: step.isFallback ? '' : step.speaker_notes,
       asset_captured_at: null,
       created_at: createdAt,
       hotspots: step.hotspot_label

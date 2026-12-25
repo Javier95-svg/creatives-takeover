@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 
 /**
  * Live verification of the 2026-06-21 Demo Studio route-audit fixes, run against
@@ -14,6 +14,14 @@ const PNG_1x1 = Buffer.from(
   'base64',
 );
 
+/** The four required answers. Screenshots are added separately. */
+async function fillBrief(page: Page, description: string) {
+  await page.getByLabel(/Describe your product/i).fill(description);
+  await page.getByLabel(/Who is this demo for/i).fill('Independent professionals who work alone');
+  await page.getByLabel(/What does the problem cost them/i).fill('Four hours a week chasing messages');
+  await page.getByLabel(/Product URL/i).fill('https://example.com');
+}
+
 test('#1 the hyphenated /demo-studio-try redirects to /demo-studio/try', async ({ page }) => {
   await page.goto('/demo-studio-try', { waitUntil: 'commit' });
   await expect(page).toHaveURL(/\/demo-studio\/try$/);
@@ -26,7 +34,7 @@ test('#4 no subscription_tiers request fires on the anonymous try route', async 
   });
 
   await page.goto('/demo-studio/try', { waitUntil: 'commit' });
-  await expect(page.getByRole('heading', { name: /Turn your product into an interactive story/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
   // Let any deferred boot queries fire before asserting none touched tiers.
   await page.waitForTimeout(2500);
 
@@ -57,10 +65,8 @@ test('#3 generate -> preview -> start over -> regenerate loop is clean (mocked g
   });
 
   await page.goto('/demo-studio/try', { waitUntil: 'commit' });
-  await expect(page.getByRole('heading', { name: /Turn your product into an interactive story/i })).toBeVisible();
-  await page.getByLabel(/Describe your product/i).fill(
-    'A client feedback app for freelance designers that consolidates revisions and helps them deliver approved work faster.',
-  );
+  await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
+  await fillBrief(page, 'A client feedback app for freelance designers that consolidates revisions and helps them deliver approved work faster.');
 
   const upload = async () =>
     page.locator('input[type="file"]').setInputFiles([
@@ -239,10 +245,8 @@ test('#2 a mid-save failure rolls back the project (no orphan; retries do not ac
   );
 
   await page.goto('/demo-studio/try', { waitUntil: 'commit' });
-  await expect(page.getByRole('heading', { name: /Turn your product into an interactive story/i })).toBeVisible();
-  await page.getByLabel(/Describe your product/i).fill(
-    'A client feedback app for freelance designers that consolidates revisions and helps them deliver approved work faster.',
-  );
+  await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
+  await fillBrief(page, 'A client feedback app for freelance designers that consolidates revisions and helps them deliver approved work faster.');
 
   const upload = () =>
     page.locator('input[type="file"]').setInputFiles([
@@ -269,3 +273,69 @@ test('#2 a mid-save failure rolls back the project (no orphan; retries do not ac
   await expect.poll(() => deletedProjectIds.length).toBe(2);
   expect(deletedProjectIds).toContain('proj-e2e-2');
 });
+
+test('an unreadable screenshot is named and left without a caption', async ({ page }) => {
+  await page.route('**/functions/v1/demo-studio-generator', (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        success: true,
+        mode: 'storyboard',
+        draft: true,
+        kit: {
+          storyboard: [
+            { title: 'Open your bookings', caption: 'Every booking for the week is on one calendar.', speaker_notes: '', hotspot_label: 'Open Tuesday', screenshot_index: 0, hotspot: { x: 0.1, y: 0.2, w: 0.2, h: 0.1 } },
+            { title: 'Growth soars', caption: 'Revenue is climbing fast.', speaker_notes: '', hotspot_label: 'Next', screenshot_index: 1, legible: false },
+          ],
+        },
+      }),
+    }),
+  );
+  await page.goto('/demo-studio/try', { waitUntil: 'commit' });
+  await fillBrief(page, 'A booking app for independent hairdressers who lose track of appointments across three calendars.');
+  await page.locator('input[type="file"]').setInputFiles([
+    { name: 'a.png', mimeType: 'image/png', buffer: PNG_1x1 },
+    { name: 'b.png', mimeType: 'image/png', buffer: PNG_1x1 },
+  ]);
+  await page.getByRole('button', { name: /Build my interactive preview/i }).click();
+  await expect(page.getByText(/We could not read screen 2 clearly/i)).toBeVisible();
+  await expect(page.getByText('Every booking for the week is on one calendar.').first()).toBeVisible();
+  await expect(page.getByText('Revenue is climbing fast.')).toHaveCount(0);
+
+  // Replacing keeps what was typed.
+  await page.getByRole('button', { name: 'Replace screenshots' }).click();
+  await expect(page.getByLabel(/Describe your product/i)).toHaveValue(/independent hairdressers/);
+});
+
+for (const [answer, visible] of [['true', true], ['false', false], ['error', true]] as const) {
+  test(`shared demo: watermark when the database answers ${answer}`, async ({ page }) => {
+    const pixel = `data:image/png;base64,${PNG_1x1.toString('base64')}`;
+    await page.route('**/rest/v1/demo_studio_demos**', (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      // The saved copy claims Pro with no mark; only the database's answer counts.
+      body: JSON.stringify({ id: 'd1', project_id: 'p1', owner_id: 'o1', public_id: 'abc', title: 'Bookly', status: 'published', theme: { watermark: false, ownerPlan: 'pro' } }),
+    }));
+    await page.route('**/rest/v1/demo_studio_demo_steps**', (route) => route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify([{ id: 's1', demo_id: 'd1', position: 0, asset_mode: 'image', asset_url: pixel, title: 'Open', caption: 'One calendar.' }]),
+    }));
+    await page.route('**/rest/v1/demo_studio_demo_hotspots**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
+    await page.route('**/rest/v1/rpc/demo_show_watermark_v1', (route) => route.fulfill(
+      answer === 'error' ? { status: 500, contentType: 'application/json', body: '{"message":"down"}' } : { status: 200, contentType: 'application/json', body: answer },
+    ));
+    for (const path of ['/demo/abc', '/embed/demo/abc']) {
+      await page.goto(path, { waitUntil: 'commit' });
+      await expect(page.getByText('One calendar.').first(), path).toBeVisible();
+      await expect(page.locator('[data-demo-watermark]'), path).toHaveCount(visible ? 1 : 0);
+      if (visible) {
+        // The site's 44px touch rule must not inflate it over a phone-sized demo.
+        await page.setViewportSize({ width: 390, height: 844 });
+        const box = await page.locator('[data-demo-watermark]').boundingBox();
+        expect(box!.height, path).toBeLessThanOrEqual(24);
+        expect(box!.width, path).toBeLessThanOrEqual(150);
+        await page.setViewportSize({ width: 1280, height: 720 });
+      }
+    }
+  });
+}

@@ -122,6 +122,8 @@ export interface DemoStepWithHotspots extends DemoStudioStep {
 export interface PublicDemo {
   demo: DemoStudioDemo;
   steps: DemoStepWithHotspots[];
+  /** Decided by the database from the owner's current plan. */
+  showWatermark: boolean;
 }
 
 export interface DemoStudioStoryboardStep {
@@ -149,6 +151,8 @@ export interface DemoStudioStoryboardStep {
   hotspot?: { x: number; y: number; w: number; h: number };
   /** What the model actually saw. Used to detect unreadable or non-product screens. */
   screen_summary?: string;
+  /** False when the model could not read this screenshot. */
+  legible?: boolean;
   /**
    * True when this step is template filler rather than a description of the
    * screen. Filler must never render as narration - see getUsableTryStoryboard.

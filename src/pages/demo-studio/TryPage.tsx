@@ -40,7 +40,6 @@ import {
   DEMO_STUDIO_TRY_HOTSPOT,
   DEMO_STUDIO_TRY_MAX_SCREENSHOTS,
   DEMO_STUDIO_TRY_MIN_SCREENSHOTS,
-  buildTryFallbackStoryboard,
   buildTryPreviewSteps,
   deriveTryProductName,
   getUsableTryStoryboard,
@@ -97,6 +96,7 @@ interface HydrateStep {
   caption: string;
   speaker_notes: string;
   hotspot_label: string;
+  hotspot?: TryDraftStep['hotspot'];
 }
 
 function inferTryProductName(contextUrl: string, description: string, fallbackTitle?: string) {
@@ -253,6 +253,8 @@ export default function TryPage() {
    * row shape and should not carry presentation state.
    */
   const [fallbackPositions, setFallbackPositions] = useState<Set<number>>(new Set());
+  /** The AI itself did not answer, so the gaps are ours and not the screenshots'. */
+  const [writerUnavailable, setWriterUnavailable] = useState(false);
   useEffect(() => {
     if (icpSeeded || isReturning || resumeToken || authLoading) return;
     if (description.trim() || steps) return;
@@ -330,15 +332,18 @@ export default function TryPage() {
       const currentShots = shotsRef.current;
       const out: TryDraftStep[] = [];
       for (let i = 0; i < built.length; i += 1) {
-        const file = currentShots[i]?.file;
+        // By image, not by position: the story order can differ from the upload order.
+        const file = currentShots.find((shot) => shot.url === built[i].asset_url)?.file;
         if (!file) continue;
+        const target = built[i].hotspots[0];
         const dataUrl = await fileToDownscaledDataUrl(file, maxEdge, quality);
         out.push({
           dataUrl,
           title: built[i].title ?? '',
           caption: built[i].caption ?? '',
           speaker_notes: built[i].speaker_notes ?? '',
-          hotspot_label: built[i].hotspots[0]?.label ?? '',
+          hotspot_label: target?.label ?? '',
+          ...(target ? { hotspot: { x: target.x, y: target.y, w: target.w, h: target.h } } : {}),
         });
       }
       return out;
@@ -590,6 +595,7 @@ export default function TryPage() {
       // is one they cannot correct, and a wrong order looks deliberate.
       const order = resolveScreenshotOrder(usableStoryboard.slice(0, shots.length), shots.length);
       setReordered(Boolean(order && order.some((shotIndex, position) => shotIndex !== position)));
+      setWriterUnavailable(Boolean(draftResult.fallbackReason));
       setFallbackPositions(
         new Set(usableStoryboard.map((step, position) => (step.isFallback ? position : -1)).filter((p) => p >= 0)),
       );
@@ -619,7 +625,8 @@ export default function TryPage() {
 
       try {
         const stepCount: DemoStudioTryStepCount = normalizeTryStepCount(shots.length);
-        const fallbackStoryboard = buildTryFallbackStoryboard({
+        // Every step comes back marked, so the frames show with empty captions.
+        const fallbackStoryboard = getUsableTryStoryboard([], {
           contextUrl,
           productName: inferTryProductName(contextUrl, trimmedDescription),
           stepCount,
@@ -627,6 +634,9 @@ export default function TryPage() {
         if (runId !== runIdRef.current) return;
         const built = buildTryPreviewSteps({ shots, storyboard: fallbackStoryboard });
         if (built.length >= MIN_SCREENSHOTS) {
+          setReordered(false);
+          setWriterUnavailable(true);
+          setFallbackPositions(new Set(built.map((_, position) => position)));
           finalizeGeneratedSteps({ built, runId, fallback: true, mode });
           return;
         }
@@ -691,6 +701,17 @@ export default function TryPage() {
     clearTryDraft();
   };
 
+  // Back to the form with the text and screenshots kept, to swap a bad screen.
+  const editInputs = () => {
+    runIdRef.current += 1;
+    setSteps(null);
+    setFallbackPositions(new Set());
+    persistPromiseRef.current = null;
+    serverPersistPromiseRef.current = null;
+    setGuestArtifactRef(null);
+    clearTryDraft();
+  };
+
   // Rebuild the result view from a TryDraft (resume-email link or sessionStorage).
   const restoreFromDraft = useCallback(async (draft: TryDraft) => {
     const files = await Promise.all(
@@ -709,10 +730,12 @@ export default function TryPage() {
       caption: step.caption,
       speaker_notes: step.speaker_notes,
       hotspot_label: step.hotspot_label,
+      hotspot: step.hotspot,
       suggested_action: 'next' as const,
     }));
     const built = buildTryPreviewSteps({ shots: restoredShots, storyboard });
     if (built.length === 0) throw new Error('This demo draft could not be restored.');
+    setFallbackPositions(new Set(built.flatMap((step, position) => (step.caption?.trim() ? [] : [position]))));
     setSteps(built);
     trackJourneyEvent('journey_artifact_restored', {
       tool: 'demo_studio',
@@ -869,7 +892,7 @@ export default function TryPage() {
           if (step.hotspot_label) {
             try {
               await createHotspot(created.id, {
-                ...DEMO_STUDIO_TRY_HOTSPOT,
+                ...(step.hotspot ?? DEMO_STUDIO_TRY_HOTSPOT),
                 type: 'tooltip',
                 action: 'next',
                 label: step.hotspot_label,
@@ -1002,7 +1025,12 @@ export default function TryPage() {
           toast.success('Your demo is live — grab your share link below.');
           navigate(`/demo-studio/projects/${project.id}?source=demo-try&assetMode=${assetMode}`, { replace: true });
         } else {
-          navigate(`/demo-studio/projects/${project.id}/brief`, { replace: true });
+          // A screen without a caption is what stopped it: open the editor, where it can be written.
+          const missingCaption = hydrateSteps.some((step) => !step.caption.trim());
+          if (missingCaption) toast.info('Saved. Write the missing caption to publish your demo.');
+          navigate(missingCaption
+            ? `/demo-studio/projects/${project.id}/demos/${demo.id}/edit`
+            : `/demo-studio/projects/${project.id}/brief`, { replace: true });
         }
       } catch (err) {
         // Roll back the partial project so a failed save never leaves an orphaned
@@ -1025,11 +1053,14 @@ export default function TryPage() {
       try {
         const productName = inferTryProductName(contextUrl, description, steps[0]?.title ?? undefined);
         const hydrateSteps: HydrateStep[] = steps.map((step, i) => ({
-          file: shots[i]?.file,
+          file: shots.find((shot) => shot.url === step.asset_url)?.file ?? shots[i]?.file,
           title: step.title ?? '',
           caption: step.caption ?? '',
           speaker_notes: step.speaker_notes ?? '',
           hotspot_label: step.hotspots[0]?.label ?? '',
+          hotspot: step.hotspots[0]
+            ? { x: step.hotspots[0].x, y: step.hotspots[0].y, w: step.hotspots[0].w, h: step.hotspots[0].h }
+            : undefined,
         }));
         await hydrate(productName, hydrateSteps);
       } catch (e) {
@@ -1105,6 +1136,7 @@ export default function TryPage() {
           caption: s.caption,
           speaker_notes: s.speaker_notes,
           hotspot_label: s.hotspot_label,
+          hotspot: s.hotspot,
         })),
       );
     } catch (e) {
@@ -1234,6 +1266,18 @@ export default function TryPage() {
                   Reorder them however you like in Demo Studio.
                 </p>
               )}
+              {fallbackPositions.size > 0 && (
+                <div role="status" className="mt-4 flex flex-col gap-3 rounded-lg border border-amber-300/30 bg-amber-950/60 p-3 text-sm text-amber-100 sm:flex-row sm:items-center sm:justify-between">
+                  <p>
+                    {writerUnavailable
+                      ? 'Your screens are safe, but we could not write the captions this time.'
+                      : `We could not read ${fallbackPositions.size === 1 ? 'screen' : 'screens'} ${new Intl.ListFormat('en').format([...fallbackPositions].map((position) => String(position + 1)))} clearly, so we left the caption empty instead of guessing. A sharper, uncropped screenshot usually fixes it.`}
+                  </p>
+                  <Button variant="outline" size="sm" onClick={editInputs} disabled={saving} className="shrink-0 border-amber-200/40 bg-transparent text-amber-50 hover:bg-amber-200/10 hover:text-amber-50">
+                    {writerUnavailable ? 'Try again' : 'Replace screenshots'}
+                  </Button>
+                </div>
+              )}
               <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
                 {[
                   { label: 'Customer problem', position: 0 },
@@ -1251,7 +1295,9 @@ export default function TryPage() {
                       */}
                     <dd className={`mt-1 ${fallbackPositions.has(position) ? 'italic text-white/40' : 'text-white/65'}`}>
                       {fallbackPositions.has(position)
-                        ? "We couldn't read this screen well enough to describe it — add a clearer screenshot, or write this step yourself in Demo Studio."
+                        ? writerUnavailable
+                          ? "Our writer didn't answer, so this step has no caption yet. Try again, or write it yourself in Demo Studio."
+                          : "We couldn't read this screen well enough to describe it. Add a clearer screenshot, or write this step yourself in Demo Studio."
                         : steps[position]?.caption}
                     </dd>
                   </div>

@@ -3,6 +3,7 @@
 // auth redirect. To capture the conversion we serialize the draft into
 // sessionStorage (same store the events module relies on), with screenshots
 // downscaled to data URLs so 2-3 images comfortably fit the ~5MB quota.
+import type { DemoStudioStoryboardStep } from './types';
 
 const TRY_DRAFT_KEY = 'demo_studio_try_draft';
 
@@ -12,6 +13,8 @@ export interface TryDraftStep {
   caption: string;
   speaker_notes: string;
   hotspot_label: string;
+  /** Where the click target sits. Absent on drafts saved before 2026-12-25. */
+  hotspot?: DemoStudioStoryboardStep['hotspot'];
 }
 
 export type TryDraftAssetMode = 'uploaded_screenshots' | 'generated_placeholders';
