@@ -28,6 +28,8 @@ export type DemoEvent =
   | { type: 'send'; id: string; text: string }
   | { type: 'next' }
   | { type: 'back' }
+  /** Straight to a tour step, with everything before it already done. */
+  | { type: 'jump'; step: number }
   | { type: 'explore' }
   | { type: 'finish' }
   | { type: 'dismiss' }
@@ -127,7 +129,7 @@ export function reduceDemo(demo: WorkingDemoV1, state: DemoState, event: DemoEve
   const step = state.tour === null ? null : demo.tour[state.tour];
   /** After a viewer does what the tour asked, the tour moves on by itself. */
   const follow = (id: string, next: DemoState): DemoState =>
-    step && next !== state && elements.get(step.target)?.interactive && fulfils(elements, step.target, id) ? toStep(demo, next, (state.tour ?? 0) + 1) : next;
+    step && next !== state && elements.get(step.target)?.interactive && fulfils(elements, step.target, id) ? toStep(demo, next, (state.tour ?? 0) + (step.look ? 2 : 1)) : next;
 
   switch (event.type) {
     case 'open': return demo.screens.some((screen) => screen.id === event.screen) ? { ...state, screen: event.screen, toast: null } : state;
@@ -140,9 +142,14 @@ export function reduceDemo(demo: WorkingDemoV1, state: DemoState, event: DemoEve
     case 'next': {
       if (!step || state.tour === null) return state;
       // "Next" does the step for viewers who only watch, so the story still adds up.
-      return toStep(demo, elements.get(step.target)?.interactive ? operate({ ...state, toast: null }, elements, step.target) : { ...state, toast: null }, state.tour + 1);
+      return toStep(demo, elements.get(step.target)?.interactive && !step.look ? operate({ ...state, toast: null }, elements, step.target) : { ...state, toast: null }, state.tour + 1);
     }
     case 'back': return state.finished ? toStep(demo, state, demo.tour.length - 1) : state.tour ? toStep(demo, state, state.tour - 1) : state;
+    case 'jump': {
+      let at = initialDemoState(demo);
+      for (let guard = 0; guard < Math.min(event.step, demo.tour.length - 1); guard += 1) at = reduceDemo(demo, at, { type: 'next' });
+      return { ...at, toast: null };
+    }
     case 'explore': return { ...state, tour: null, finished: false };
     case 'finish': return { ...state, tour: null, finished: true, toast: null };
     case 'dismiss': return { ...state, toast: null };

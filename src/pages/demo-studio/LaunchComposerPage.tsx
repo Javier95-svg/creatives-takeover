@@ -900,7 +900,7 @@ export default function LaunchComposerPage() {
               <p className="mt-2 max-w-2xl text-muted-foreground">{launchPage?.subheadline || project?.tagline}</p>
               <div className="mt-6 grid gap-4 xl:grid-cols-2">
                 <LoomEmbed embedUrl={selectedVsl?.loom_embed_url} sharedUrl={selectedVsl?.loom_shared_url} title={selectedVsl?.title} />
-                <DemoPlayer steps={previewSteps} theme={selectedDemo?.theme} mode="preview" showWatermark={shouldShowWatermark(selectedDemo?.theme?.watermark, planTier)} />
+                <DemoPlayer steps={previewSteps} prototype={selectedDemo?.prototype} theme={selectedDemo?.theme} mode="preview" showWatermark={shouldShowWatermark(selectedDemo?.theme?.watermark, planTier)} />
               </div>
               <div className="mt-6 flex max-w-md gap-2">
                 <Input readOnly placeholder="founder@example.com" />

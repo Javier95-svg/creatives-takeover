@@ -308,6 +308,11 @@ export default function DemoEditorPage() {
           navigate(`/demo-studio/projects/${projectId}`);
           return;
         }
+        if (demoRow.prototype) {
+          // A working demo has no screens to edit here; it has its own page.
+          navigate(`/demo-studio/projects/${projectId}/demos/${demoId}/build`, { replace: true });
+          return;
+        }
         const byStep = new Map<string, DemoStudioHotspot[]>();
         hotspotRows.forEach((h) => {
           const arr = byStep.get(h.step_id) ?? [];

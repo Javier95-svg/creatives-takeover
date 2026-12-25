@@ -78,9 +78,9 @@ test('drafted captions only fill empty screens and follow the screenshot index',
 });
 
 test('viewers can leave their email at the end of a published demo', () => {
-  const player = read('src/components/demo-studio/player/DemoPlayer.tsx');
+  const player = read('src/components/demo-studio/player/DemoEndActions.tsx');
   assert.match(player, /theme\?\.collectEmail === true/);
-  assert.match(player, /createLaunchSignup\(projectId, leadEmail, \{\s*demoId,/);
+  assert.match(player, /createLaunchSignup\(projectId, email, \{ demoId,/);
   assert.match(player, /disabled=\{mode !== 'live'\}/);
   const lead = read('supabase/functions/demo-studio-lead/index.ts');
   assert.match(lead, /demoCollectsEmail = \(demo as \{ theme\?: \{ collectEmail\?: boolean \} \| null \}\)\.theme\?\.collectEmail === true/);

@@ -80,3 +80,23 @@ test('viewers can ask about published demos only, and never read the plan', asyn
   assert.equal((await db.query(`SELECT demo_show_watermark_v1('hidden') AS v`)).rows[0]?.v ?? null, null);
   await assert.rejects(db.query(`SELECT private.demo_owner_plan_v1('${owner}')`), /permission denied/);
 });
+
+const workingDemos = readFileSync(new URL('../supabase/migrations/20261226100000_demo_studio_working_demo.sql', import.meta.url), 'utf8');
+
+test('working demos: stored as data, sized, and never half-set; older demos are untouched', async () => {
+  const db = await fixture();
+  await db.exec(`ALTER TABLE demo_studio_demos ADD COLUMN asset_mode text;
+    INSERT INTO demo_studio_demos(asset_mode) VALUES (NULL), ('uploaded_screenshots'), ('generated_placeholders');`);
+  await db.exec(workingDemos);
+  await db.exec(workingDemos); // safe to run twice
+  const add = (mode, prototype) => db.query('INSERT INTO demo_studio_demos(owner_id, asset_mode, prototype) VALUES ($1, $2, $3)', [owner, mode, prototype === null ? null : JSON.stringify(prototype)]);
+  await add('working_demo', { kind: 'working_demo', v: 1 });
+  await add('uploaded_screenshots', null);
+  await assert.rejects(add('working_demo', null), /prototype_check/);
+  await assert.rejects(add('uploaded_screenshots', { kind: 'working_demo' }), /prototype_check/);
+  await assert.rejects(add(null, { kind: 'working_demo' }), /prototype_check/);
+  await assert.rejects(add('working_demo', { v: 1 }), /prototype_check/, 'a missing kind is refused, not waved through as unknown');
+  await assert.rejects(add('working_demo', ['working_demo']), /prototype_check/);
+  await assert.rejects(add('working_demo', { kind: 'working_demo', pad: 'x'.repeat(200_001) }), /prototype_check/);
+  await assert.rejects(add('something_else', null), /asset_mode_check/);
+});

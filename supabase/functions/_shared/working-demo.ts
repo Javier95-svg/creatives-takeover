@@ -53,7 +53,7 @@ export type Block =
   | { id: string; type: 'buttons'; items: Array<{ id: string; label: string; primary?: boolean; action: DemoAction }> };
 
 export interface DemoScreen { id: string; label: string; icon: IconName; title: string; subtitle?: string; blocks: Block[] }
-export interface TourStep { screen: string; target: string; title: string; body: string }
+export interface TourStep { screen: string; target: string; title: string; body: string; /** Only shows the control; the next step uses it. */ look?: true }
 export interface ScreenshotNote { index: number; legible: boolean; note?: string }
 
 export interface WorkingDemoV1 {
@@ -131,9 +131,11 @@ function readBlock(raw: Raw, fallbackId: string): Block | null {
       const items = arr(raw.items).slice(0, MAX).map((item, index): Row => {
         const badge = readBadge(item.badge);
         const action = readAction(item.action);
+        const value = str(item.value, 20);
+        const repeats = [str(item.tag, 20), badge?.label].some((word) => word?.toLowerCase() === value.toLowerCase());
         return {
           id: child(item.id, index), title: str(item.title, 70), ...optional('meta', str(item.meta, 100)), ...optional('tag', str(item.tag, 20)),
-          ...optional('value', str(item.value, 20)), ...(item.icon ? { icon: oneOf(item.icon, ICONS, 'check') } : {}),
+          ...optional('value', repeats ? '' : value), ...(item.icon ? { icon: oneOf(item.icon, ICONS, 'check') } : {}),
           ...(badge ? { badge } : {}), ...(action ? { action } : {}),
         };
       }).filter((item) => item.title);
@@ -229,8 +231,18 @@ export function demoElements(demo: Pick<WorkingDemoV1, 'screens'>): Map<string, 
 
 export interface WorkingDemoResult { demo: WorkingDemoV1 | null; errors: string[] }
 
+export interface ReadOptions {
+  /**
+   * 'ai' (default) also holds the wording to our rules: no unproven claims, filler or links.
+   * 'founder' checks only that the demo works. The founder may state what they can prove.
+   */
+  wording?: 'ai' | 'founder';
+  /** Wording the founder already approved, so a later AI change is not blamed for it. */
+  known?: ReadonlySet<string>;
+}
+
 /** Reads an untrusted value into a demo. `demo` is null unless every rule holds. */
-export function readWorkingDemo(value: unknown): WorkingDemoResult {
+export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadOptions = {}): WorkingDemoResult {
   const raw = obj(value);
   const errors: string[] = [];
   const limits = WORKING_DEMO_LIMITS;
@@ -257,7 +269,7 @@ export function readWorkingDemo(value: unknown): WorkingDemoResult {
     layout: oneOf(raw.layout, LAYOUTS, 'sidebar'), look: oneOf(raw.look, LOOKS, 'calm'),
     color: HEX.test(str(raw.color, 7)) ? str(raw.color, 7).toLowerCase() : '#3f5bd9', icon: oneOf(raw.icon, ICONS, 'zap'),
     screens,
-    tour: arr(raw.tour).slice(0, limits.maxTour).map((step) => ({ screen: idOf(step.screen), target: idOf(step.target), title: str(step.title, 60), body: str(step.body, 200) })),
+    tour: arr(raw.tour).slice(0, limits.maxTour).map((step) => ({ screen: idOf(step.screen), target: idOf(step.target), title: str(step.title, 60), body: str(step.body, 200), ...(step.look === true ? { look: true as const } : {}) })),
     end: { headline: str(obj(raw.end).headline, 90), cta: str(obj(raw.end).cta, 32) || 'Get early access' },
     ...(Array.isArray(raw.screenshots) ? { screenshots: arr(raw.screenshots).slice(0, 3).map((shot, index) => ({ index: Number.isInteger(shot.index) ? Number(shot.index) : index, legible: shot.legible !== false, ...optional('note', str(shot.note, 160)) })) } : {}),
   };
@@ -289,6 +301,28 @@ export function readWorkingDemo(value: unknown): WorkingDemoResult {
   const screenIds = new Set(screens.map((screen) => screen.id));
   const elements = demoElements(demo);
   const lists = new Set(screens.flatMap((screen) => screen.blocks.filter((block) => block.type === 'list').map((block) => block.id)));
+  // The model often points at a field; the viewer uses the form around it.
+  const formOf = new Map(screens.flatMap((screen) => screen.blocks.flatMap((block) => block.type === 'form' ? block.fields.map((field): [string, string] => [field.id, block.id]) : [])));
+  demo.tour.forEach((step) => { if (!elements.has(step.target)) step.target = formOf.get(step.target) ?? step.target; });
+  // "Add to" often names a row, or the screen, instead of the list itself. When
+  // that leaves only one possible list, it is a naming slip and not a fault.
+  const listFor = (id: string): string => {
+    if (lists.has(id)) return id;
+    const element = elements.get(id);
+    if (element?.block?.type === 'list') return element.block.id;
+    const onScreen = screens.find((screen) => screen.id === (element?.screen ?? id))?.blocks.filter((block) => block.type === 'list') ?? [];
+    return onScreen.length === 1 ? onScreen[0].id : id;
+  };
+  elements.forEach(({ action, block }, id) => {
+    if (action?.type === 'add') action.list = listFor(action.list);
+    if (block?.type === 'stats' && block.id === id) block.items.forEach((item) => {
+      if (!item.countOf) return;
+      item.countOf = listFor(item.countOf);
+      if (!lists.has(item.countOf) && item.value) delete item.countOf;
+    });
+  });
+  // Two steps in a row on one control read as "here it is", then "use it".
+  demo.tour.forEach((step, index) => { if (elements.get(step.target)?.action && demo.tour[index + 1]?.target === step.target) step.look = true; });
   let changes = 0;
   elements.forEach(({ action, block, screen }, id) => {
     if (block?.type === 'stats') block.items.forEach((item) => { if (item.countOf && !lists.has(item.countOf)) errors.push(`${block.id}: countOf "${item.countOf}" is not a list`); });
@@ -321,13 +355,21 @@ export function readWorkingDemo(value: unknown): WorkingDemoResult {
     if (element?.interactive) hands += 1;
     if (!step.title || !step.body) errors.push(`tour step ${index + 1}: title and body are required`);
   });
+  demo.tour.forEach((step, index) => {
+    const action = elements.get(step.target)?.action;
+    const next = demo.tour[index + 1];
+    if (action && !step.look && action.type === 'add' && lists.has(action.list) && next?.screen !== elements.get(action.list)?.screen) errors.push(`tour step ${index + 1} adds to "${action.list}"; the next step must point at "${action.list}" to show the result`);
+  });
   if (demo.tour.length && hands < 2) errors.push('tour: at least 2 steps must point at something the viewer can press');
   if (demo.tour.length && new Set(demo.tour.map((step) => step.screen)).size < 2) errors.push('tour: must visit at least 2 screens');
 
+  if (wording === 'founder') return { demo: errors.length ? null : demo, errors: [...new Set(errors)] };
+
   // The words around the product make promises; the rows inside it are sample data.
-  const pitch: Array<[string, string]> = [['tagline', demo.tagline], ['end.headline', demo.end.headline], ...demo.tour.flatMap((step, index): Array<[string, string]> => [[`tour step ${index + 1}`, `${step.title} ${step.body}`]])];
-  pitch.forEach(([where, text]) => { if (CLAIM.test(text)) errors.push(`${where}: states a number or claim nobody has proven ("${text.match(CLAIM)?.[0].trim()}")`); });
+  const pitch: Array<[string, string]> = [['tagline', demo.tagline], ['end.headline', demo.end.headline], ...demo.tour.flatMap((step, index): Array<[string, string]> => [[`tour step ${index + 1}`, step.title], [`tour step ${index + 1}`, step.body]])];
+  pitch.forEach(([where, text]) => { if (!known?.has(text) && CLAIM.test(text)) errors.push(`${where}: states a number or claim nobody has proven ("${text.match(CLAIM)?.[0].trim()}")`); });
   walk({ ...demo, color: '', screenshots: [] }, (text, path) => {
+    if (known?.has(text)) return;
     if (LINK.test(text)) errors.push(`${path}: remove the web address`);
     if (placeholderCopyPattern.test(text) || FILLER.test(text)) errors.push(`${path}: "${text.slice(0, 40)}" is filler; write a realistic value`);
     const term = forbiddenCopyTerms.find((word) => text.toLowerCase().includes(word));
@@ -335,6 +377,13 @@ export function readWorkingDemo(value: unknown): WorkingDemoResult {
   });
 
   return { demo: errors.length ? null : demo, errors: [...new Set(errors)] };
+}
+
+/** Every piece of wording in a demo, for `ReadOptions.known`. */
+export function demoWording(demo: WorkingDemoV1): Set<string> {
+  const words = new Set<string>();
+  walk(demo, (text) => words.add(text));
+  return words;
 }
 
 const ID_KEYS = new Set(['id', 'screen', 'target', 'list', 'countOf', 'kind', 'type', 'icon']);

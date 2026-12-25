@@ -339,6 +339,7 @@ export default function PublicLaunchPage() {
           <section id="demo" className="mt-10 rounded-2xl bg-white p-3 text-foreground md:p-4">
             <DemoPlayer
               steps={data.demo.steps}
+              prototype={data.demo.demo.prototype}
               theme={data.demo.demo.theme}
               mode="live"
               projectId={data.project.id}

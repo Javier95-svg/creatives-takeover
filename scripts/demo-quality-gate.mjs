@@ -3,7 +3,7 @@
  * sets against the deployed generator. Costs real AI money (cents), so run it
  * on purpose:
  *
- *   node --experimental-strip-types scripts/demo-quality-gate.mjs [outDir] [--only=3,21]
+ *   node --experimental-strip-types scripts/demo-quality-gate.mjs [outDir] [--only=3,21] [--set=b]
  *
  * Passes when at least 90% come back sound (first try or repaired), every
  * control works, and the median is under 45 seconds.
@@ -42,10 +42,21 @@ const TEXT = [
   'CRM for wedding planners with a shared timeline for the couple and every supplier.',
   'Compliance tracker for small clinics: which staff certificates are about to expire and who has to renew.',
 ];
+/** Unseen while the rules were being tuned, so it shows whether they generalise. */
+const TEXT_B = [
+  'A tool that helps podcasters turn one episode into a week of social posts.', 'Meal planning for families with a child who has food allergies.',
+  'A platform where retired engineers mentor small manufacturers.', 'Parking spaces rented by the hour from people who are at work.',
+  'Handmade ceramic mugs, made to order with your drawing on them.', 'An app that splits shared house costs between flatmates and chases the late one.',
+  'Predictive maintenance alerts for bakery ovens.', 'A reading tracker for primary school teachers.', 'Tinder for adopting dogs', 'help people sleep better',
+  'Mobile car wash that comes to office car parks.', 'A CRM for tattoo artists with deposits and aftercare reminders.', 'Un outil pour les boulangers qui prévoit combien de pain cuire demain.',
+  'Aplicación para comunidades de vecinos: averías, votaciones y cuotas.', 'Eine App, mit der Handwerker Angebote direkt auf der Baustelle schreiben.',
+  'Visa document checklist for international students and the advisers who help them.', 'Second-hand sports kit swaps between parents at the same club.',
+  'Voice notes to structured patient records for physiotherapists.', 'A dashboard for charities to show donors where each gift went.', 'Rental guitars for beginners, with a lesson each week.',
+];
 /** `clear: false` marks sets where every screen is beyond reading: the right answer is to say so. */
 const SHOTS = [
   { name: 'mild blur', filter: 'blur(1.6px)', clear: true }, { name: 'heavy blur', filter: 'blur(18px)', clear: false },
-  { name: 'dark photo', filter: 'brightness(.35) contrast(.8)', clear: true }, { name: 'almost black', filter: 'brightness(.02)', clear: false },
+  { name: 'dark photo', filter: 'brightness(.35) contrast(.8)', clear: true }, { name: 'almost black', filter: 'brightness(.02)', clear: null },
   { name: 'tilted', transform: 'rotate(7deg) scale(.86)', clear: true }, { name: 'perspective photo', transform: 'perspective(900px) rotateY(28deg) rotateX(8deg) scale(.9)', clear: true },
   { name: 'tiny', width: 90, clear: false }, { name: 'low resolution', width: 420, clear: true },
   { name: 'washed out scan', filter: 'grayscale(1) contrast(.45) brightness(1.4)', clear: true }, { name: 'one sharp, one unreadable', mixed: true, clear: true },
@@ -80,6 +91,10 @@ async function shoot(browser, spec) {
   return images;
 }
 
+/** Words that are really on the sample screens: a rebuilt screen without them was invented. */
+const REAL = ['Harbour Street', 'Mill Lane', 'Oak Court', 'Scaffold up', 'Windows delivered', 'Rain stopped'];
+const invented = (demo) => REAL.filter((label) => JSON.stringify(demo.screens).includes(label)).length < 2;
+
 /** Presses everything and plays the tour. Returns what did not respond. */
 function exercise(demo) {
   const dead = [];
@@ -99,7 +114,7 @@ function exercise(demo) {
 mkdirSync(out, { recursive: true });
 const browser = await chromium.launch();
 const cases = [
-  ...TEXT.map((description, index) => ({ id: index + 1, name: description, description, clear: true })),
+  ...(process.argv.includes('--set=b') ? TEXT_B : TEXT).map((description, index) => ({ id: index + 1, name: description, description, clear: true })),
   ...SHOTS.map((spec, index) => ({ id: TEXT.length + index + 1, name: `screens: ${spec.name}`, description: 'Fieldnote helps small construction firms send the client a daily site report.', spec, clear: spec.clear })),
 ].filter((item) => !only || only.includes(item.id));
 
@@ -120,9 +135,12 @@ async function run(item) {
   const dead = demo ? exercise(demo) : [];
   const flagged = body.errorCode === 'SCREENSHOTS_UNREADABLE';
   const missed = item.spec?.mixed && demo && demo.screenshots?.[1]?.legible !== false;
-  const passed = item.clear ? Boolean(demo) && !dead.length && !missed : flagged;
+  const madeUp = Boolean(item.spec && demo && invented(demo));
+  const sound = Boolean(demo) && !dead.length && !missed && !madeUp;
+  // null: hard but not impossible, so reading it truly and saying it is unreadable are both right.
+  const passed = item.clear ? sound : item.clear === null ? sound || flagged : flagged;
   if (body.demo) writeFileSync(`${out}/${item.id}.json`, JSON.stringify(body.demo, null, 1));
-  const row = { id: item.id, name: item.name, passed, seconds: (body.meta?.ms ?? Date.now() - started) / 1000, repaired: body.meta?.repaired ?? null, in: body.meta?.inputTokens ?? 0, out: body.meta?.outputTokens ?? 0, note: passed ? '' : missed ? 'missed the unreadable screen' : dead.length ? `dead: ${dead}` : !item.clear && demo ? 'guessed at unreadable screens' : errors.slice(0, 3).join(' | ') };
+  const row = { id: item.id, name: item.name, passed, seconds: (body.meta?.ms ?? Date.now() - started) / 1000, repaired: body.meta?.repaired ?? null, in: body.meta?.inputTokens ?? 0, out: body.meta?.outputTokens ?? 0, note: passed ? '' : missed ? 'missed the unreadable screen' : dead.length ? `dead: ${dead}` : madeUp || (item.clear === false && demo) ? 'guessed at unreadable screens' : errors.slice(0, 3).join(' | ') };
   console.log(`${passed ? 'ok  ' : 'FAIL'} ${String(row.id).padStart(2)} ${row.seconds.toFixed(1)}s ${row.repaired ? 'repaired ' : ''}${row.name.slice(0, 60)}${row.note ? `  -> ${row.note}` : ''}`);
   return row;
 }

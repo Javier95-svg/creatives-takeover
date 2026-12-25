@@ -4,15 +4,19 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { submitDemoResponse, trackDemoEvent } from '@/lib/demoStudio/events';
-import { createLaunchSignup } from '@/lib/demoStudio/api';
 import { resolveGotoTarget } from '@/lib/demoStudio/readiness';
 import { normalizePostUrl } from '@/lib/postLinks';
+import DemoEndActions from '@/components/demo-studio/player/DemoEndActions';
 import DemoWatermark from '@/components/demo-studio/player/DemoWatermark';
+import LiveWorkingDemo from '@/components/demo-studio/working/LiveWorkingDemo';
+import type { WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
 import SnapshotFrame from '@/components/demo-studio/SnapshotFrame';
 import type { DemoStepWithHotspots, DemoStudioHotspot, DemoTheme } from '@/lib/demoStudio/types';
 
 interface DemoPlayerProps {
   steps: DemoStepWithHotspots[];
+  /** Set for working demos: the clickable product is played instead of the steps. */
+  prototype?: WorkingDemoV1 | null;
   theme?: DemoTheme;
   showWatermark?: boolean;
   /** 'live' emits view/step analytics; 'preview' (editor) does not. */
@@ -34,7 +38,14 @@ interface DemoPlayerProps {
   onComplete?: () => void;
 }
 
-export default function DemoPlayer({
+/** Plays any demo: a working product, or a walkthrough of screenshots. */
+export default function DemoPlayer(props: DemoPlayerProps) {
+  return props.prototype
+    ? <LiveWorkingDemo {...props} demo={props.prototype} />
+    : <ScreenshotDemoPlayer {...props} />;
+}
+
+function ScreenshotDemoPlayer({
   steps,
   theme,
   showWatermark = true,
@@ -53,25 +64,6 @@ export default function DemoPlayer({
   const [index, setIndex] = useState(0);
   const [finished, setFinished] = useState(false);
   const [exporting, setExporting] = useState<null | 'mp4' | 'gif' | 'narrated'>(null);
-  const [objection, setObjection] = useState('');
-  const [responseSent, setResponseSent] = useState(false);
-  const [leadEmail, setLeadEmail] = useState('');
-  const [leadState, setLeadState] = useState<'idle' | 'sending' | 'done' | 'error'>('idle');
-  const collectEmail = theme?.collectEmail === true;
-
-  const submitLead = async () => {
-    if (mode !== 'live' || !projectId || !demoId || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(leadEmail.trim())) return;
-    setLeadState('sending');
-    try {
-      await createLaunchSignup(projectId, leadEmail, {
-        demoId,
-        referrer: typeof document !== 'undefined' ? document.referrer || null : null,
-      });
-      setLeadState('done');
-    } catch {
-      setLeadState('error');
-    }
-  };
   const onCompleteRef = useRef(onComplete);
   useEffect(() => {
     onCompleteRef.current = onComplete;
@@ -90,11 +82,10 @@ export default function DemoPlayer({
     : rawCtaHref ? normalizePostUrl(rawCtaHref) : null;
   const demoGoal = theme?.demoGoal ?? 'collect_signups';
 
-  const sendResponse = async (response: 'interested' | 'not_for_me' | 'book_call' | 'commitment') => {
+  const sendResponse = async (response: 'book_call' | 'commitment') => {
     if (mode !== 'live' || !demoId) return;
     try {
-      await submitDemoResponse({ demoId, response, objection: objection.trim() || undefined });
-      setResponseSent(true);
+      await submitDemoResponse({ demoId, response });
       toast.success('Response saved. Thank you.');
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save your response.');
@@ -245,52 +236,7 @@ export default function DemoPlayer({
             <p className="max-w-sm text-sm text-white/70">
               {mode === 'live' ? 'Your reaction helps the founder decide what to build.' : 'You reached the outcome. Publish it to get a live share link.'}
             </p>
-            {collectEmail ? (
-              leadState === 'done' ? (
-                <p className="text-sm font-medium text-white">Thanks, you are on the list.</p>
-              ) : (
-                <form
-                  className="w-full max-w-sm space-y-2"
-                  onSubmit={(event) => {
-                    event.preventDefault();
-                    void submitLead();
-                  }}
-                >
-                  <p className="text-sm text-white/80">{theme?.collectEmailPrompt?.trim() || 'Want early access? Leave your email.'}</p>
-                  <div className="flex gap-2">
-                    <input
-                      type="email"
-                      required
-                      value={leadEmail}
-                      onChange={(event) => setLeadEmail(event.target.value)}
-                      placeholder="you@company.com"
-                      aria-label="Your email"
-                      disabled={mode !== 'live'}
-                      className="h-10 min-w-0 flex-1 rounded-md border border-white/20 bg-white/10 px-3 text-sm text-white placeholder:text-white/45"
-                    />
-                    <Button type="submit" disabled={mode !== 'live' || leadState === 'sending'} style={{ backgroundColor: primaryColor }}>
-                      {leadState === 'sending' ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Send'}
-                    </Button>
-                  </div>
-                  {mode !== 'live' ? <p className="text-xs text-white/55">Viewers can leave their email here once the demo is published.</p> : null}
-                  {leadState === 'error' ? <p className="text-xs text-white/80">That did not go through. Please try again.</p> : null}
-                </form>
-              )
-            ) : null}
-            {mode === 'live' && demoId && demoGoal === 'validate_interest' && !responseSent ? (
-              <div className="w-full max-w-sm space-y-2">
-                <textarea
-                  value={objection}
-                  onChange={(event) => setObjection(event.target.value)}
-                  placeholder="What would stop you from using this? (optional)"
-                  className="min-h-20 w-full rounded-md border border-white/20 bg-white/10 px-3 py-2 text-sm text-white placeholder:text-white/45"
-                />
-                <div className="flex justify-center gap-2">
-                  <Button onClick={() => void sendResponse('interested')} style={{ backgroundColor: primaryColor }}>I'm interested</Button>
-                  <Button variant="outline" onClick={() => void sendResponse('not_for_me')} className="bg-white/10 text-white">Not for me</Button>
-                </div>
-              </div>
-            ) : null}
+            <DemoEndActions theme={theme} mode={mode} projectId={projectId} demoId={demoId} color={primaryColor} />
             <div className="flex flex-wrap items-center justify-center gap-3 touch:[&_button]:min-h-[44px]">
               {resolvedCtaHref && demoGoal !== 'validate_interest' ? (
                 <Button asChild style={{ backgroundColor: primaryColor }}>

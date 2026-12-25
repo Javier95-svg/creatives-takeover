@@ -1,5 +1,5 @@
-/** Writes a working demo: one generation, one repair that names the faults, then an honest error. */
-import { ICONS, readWorkingDemo, WORKING_DEMO_LIMITS, type ScreenshotNote, type WorkingDemoV1 } from './working-demo.ts';
+/** Writes a working demo: one generation, up to two repairs that name the faults, then an honest error. */
+import { demoWording, ICONS, readWorkingDemo, WORKING_DEMO_LIMITS, type ScreenshotNote, type WorkingDemoV1 } from './working-demo.ts';
 
 export interface WorkingDemoInput {
   description: string;
@@ -7,9 +7,14 @@ export interface WorkingDemoInput {
   problem?: string;
   /** Data URLs, already size-checked. */
   screenshots?: string[];
+  /** Set to change an existing demo in the founder's words instead of designing a new one. */
+  revise?: { demo: WorkingDemoV1; request: string };
 }
 
-export type GenerateJson = (request: { system: string; prompt: string; images: string[]; timeoutMs: number }) => Promise<{ text: string; inputTokens?: number; outputTokens?: number; provider?: string }>;
+/** What is really happening, for the progress shown to the founder. */
+export type DemoStage = { stage: 'designing' } | { stage: 'checking' } | { stage: 'fixing'; count: number };
+
+export type GenerateJson = (request: { system: string; prompt: string; images: string[]; timeoutMs: number; /** A fix needs care more than speed. */ repair: boolean }) => Promise<{ text: string; inputTokens?: number; outputTokens?: number; provider?: string }>;
 
 export interface WorkingDemoOutcome {
   demo: WorkingDemoV1;
@@ -33,6 +38,7 @@ export class WorkingDemoError extends Error {
 const TOTAL_MS = 85_000;
 const FIRST_TRY_MS = 50_000;
 const MIN_REPAIR_MS = 12_000;
+const MAX_REPAIRS = 2;
 
 export const WORKING_DEMO_SYSTEM = `You are a senior product designer. You turn a founder's idea into a small working product demo that one specific customer can click through.
 Return one valid JSON object and nothing else. You describe screens with the blocks listed; you never write HTML or code.
@@ -77,11 +83,11 @@ RULES
 - ${minScreens} to ${maxScreens} screens, 1 to ${maxBlocks} blocks each, 3 to ${maxItems} rows per list. Ids are unique across the whole demo.
 - The main action must visibly change something: a form that adds to a list, a button that updates a status, or a board.
 - Every button and form has an action, and every id you point at exists.
-- Sample data is specific and believable: varied names, real-looking times, prices and places. Never "Item 1", "John Doe", web addresses or lorem ipsum.
-- Tour: ${minTour} to ${maxTour} steps, on at least 2 screens. Start with the customer's problem as they would meet it, then the action, then the result. At least 2 steps point at a button, form, board, checklist or row with an action. Speak to the viewer as "you".
+- Sample data is specific and believable: varied names, real-looking times, prices and places. Today is ${new Date().toISOString().slice(0, 10)}, so any dates are this week or soon. Never "Item 1", "John Doe", a famous person, web addresses or lorem ipsum.
+- Tour: ${minTour} to ${maxTour} steps, on at least 2 screens. Start with the customer's problem as they would meet it, then the action, then the result. Point at a form or button once, then point the next step at the list or row it changed, so the viewer sees the result. At least 2 steps point at a button, form, board, checklist or row with an action. Speak to the viewer as "you".
 - Never state proof the founder has not given: no percentages, no "3x", no testimonials, no customer counts, in the tagline, tour or end.
 - Never use: revolutionary, game-changing, innovative, powerful, seamless, effortless, cutting-edge, next-level, disruptive, world-class, best-in-class.
-- Only show features that PRODUCT says or that its core job clearly needs.
+- Only show features that PRODUCT says or that its core job clearly needs. Never name another company's product or an integration PRODUCT does not mention.
 ${shots ? `
 SCREENSHOTS
 ${shots} screenshot(s) of the real product are attached, index 0 first. Rebuild each one you can read as a screen: keep its labels, order and data, and choose the closest blocks, layout and colour.
@@ -91,46 +97,69 @@ Add screens beyond the screenshots only when the story needs them.
 ` : ''}`;
 }
 
+/** The usual brief, plus the demo as it stands and the one thing to change. */
+function revisePrompt(input: WorkingDemoInput, revise: NonNullable<WorkingDemoInput['revise']>): string {
+  return `${workingDemoPrompt({ ...input, screenshots: [] })}
+CURRENT DEMO
+${JSON.stringify({ ...revise.demo, screenshots: undefined })}
+
+CHANGE THE FOUNDER ASKS FOR: ${JSON.stringify(revise.request)}
+
+Return the whole demo as one JSON object with that change made. Keep every id, screen, row and word the change does not touch exactly as it is.
+If the change is for a different customer or language, rewrite all sample data and the tour to fit.`;
+}
+
 function parse(text: string): unknown {
   try { return JSON.parse(text.trim().replace(/^```(?:json)?\s*|\s*```$/g, '')); } catch { return null; }
 }
 
-export async function generateWorkingDemo(input: WorkingDemoInput, generate: GenerateJson): Promise<WorkingDemoOutcome> {
+export async function generateWorkingDemo(input: WorkingDemoInput, generate: GenerateJson, onStage: (stage: DemoStage) => void = () => {}): Promise<WorkingDemoOutcome> {
   const started = Date.now();
-  const images = input.screenshots ?? [];
-  const prompt = workingDemoPrompt(input);
-  const first = await generate({ system: WORKING_DEMO_SYSTEM, prompt, images, timeoutMs: FIRST_TRY_MS });
+  const images = input.revise ? [] : input.screenshots ?? [];
+  const prompt = input.revise ? revisePrompt(input, input.revise) : workingDemoPrompt(input);
+  const known = input.revise ? demoWording(input.revise.demo) : undefined;
+  onStage({ stage: 'designing' });
+  const first = await generate({ system: WORKING_DEMO_SYSTEM, prompt, images, timeoutMs: FIRST_TRY_MS, repair: false });
   let usage = { inputTokens: first.inputTokens ?? 0, outputTokens: first.outputTokens ?? 0 };
 
   const check = (text: string) => {
+    onStage({ stage: 'checking' });
     const value = parse(text);
-    const result = value ? readWorkingDemo(value) : { demo: null, errors: ['the answer was not valid JSON'] };
+    // Before anything else: when nothing sent was readable, a rebuilt screen could only be a guess.
+    const seen = (value as { screenshots?: ScreenshotNote[] } | null)?.screenshots;
+    if (images.length && Array.isArray(seen) && seen.length && seen.every((shot) => shot?.legible === false)) {
+      throw new WorkingDemoError('We could not read those screenshots.', [], seen.slice(0, 3).map((shot, index) => ({ index, legible: false, note: String(shot.note ?? '').slice(0, 160) })));
+    }
+    const result = value ? readWorkingDemo(value, { known }) : { demo: null, errors: ['the answer was not valid JSON'] };
     const shots = result.demo?.screenshots;
     if (images.length && result.demo && !shots) return { demo: null, errors: ['"screenshots" is missing'] };
-    // Nothing readable was sent, so a rebuilt screen could only be a guess.
-    if (shots?.length && shots.every((shot) => !shot.legible)) throw new WorkingDemoError('We could not read those screenshots.', [], shots);
     return result;
   };
 
-  const answer = check(first.text);
-  if (answer.demo) return { demo: answer.demo, repaired: false, ...usage };
-
-  const left = TOTAL_MS - (Date.now() - started);
-  if (left < MIN_REPAIR_MS) throw new WorkingDemoError('The demo did not finish in time.', answer.errors);
-  const second = await generate({
-    system: WORKING_DEMO_SYSTEM,
-    prompt: `${prompt}
+  let text = first.text;
+  let answer = check(text);
+  for (let repair = 0; !answer.demo && repair < MAX_REPAIRS; repair += 1) {
+    const left = TOTAL_MS - (Date.now() - started);
+    if (left < MIN_REPAIR_MS) break;
+    onStage({ stage: 'fixing', count: answer.errors.length });
+    const next = await generate({
+      system: WORKING_DEMO_SYSTEM,
+      prompt: `${prompt}
 Your previous answer broke these rules:
 ${answer.errors.slice(0, 20).map((error) => `- ${error}`).join('\n')}
 
 PREVIOUS ANSWER
-${first.text.slice(0, 24_000)}
+${text.slice(0, 24_000)}
 
-Return the whole corrected JSON object. Change only what is needed to fix the list above.`,
-    images, timeoutMs: left,
-  });
-  usage = { inputTokens: usage.inputTokens + (second.inputTokens ?? 0), outputTokens: usage.outputTokens + (second.outputTokens ?? 0) };
-  const fixed = check(second.text);
-  if (!fixed.demo) throw new WorkingDemoError('The demo did not pass our checks.', fixed.errors);
-  return { demo: fixed.demo, repaired: true, ...usage };
+Return the whole corrected JSON object. Fix every point above and change nothing else.`,
+      images, timeoutMs: left, repair: true,
+    });
+    usage = { inputTokens: usage.inputTokens + (next.inputTokens ?? 0), outputTokens: usage.outputTokens + (next.outputTokens ?? 0) };
+    text = next.text;
+    const fixed = check(text);
+    if (fixed.demo) return { demo: fixed.demo, repaired: true, ...usage };
+    answer = fixed;
+  }
+  if (!answer.demo) throw new WorkingDemoError('The demo did not pass our checks.', answer.errors);
+  return { demo: answer.demo, repaired: false, ...usage };
 }

@@ -1,38 +1,20 @@
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import WorkingDemoPlayer from '@/components/demo-studio/working/WorkingDemoPlayer';
-import { generateWorkingDemo, type WorkingDemoGeneration } from '@/lib/demoStudio/workingDemo';
+import { useSearchParams } from 'react-router-dom';
+import type { DemoView } from '@/components/demo-studio/working/WorkingDemoPlayer';
+import { cn } from '@/lib/utils';
+import WorkingDemoTryPage from '@/pages/demo-studio/WorkingDemoTryPage';
 
-/** Admin-only bench for the working demo while it goes through its quality gate. */
+const VIEWS: Array<{ id: DemoView; name: string }> = [{ id: 'stage', name: 'A. Stage' }, { id: 'script', name: 'B. Script' }, { id: 'pointer', name: 'C. Pointer' }];
+
+/** Admin only: the new try page, with the three ways of telling the story to choose from. */
 export default function WorkingDemoPage() {
-  const [description, setDescription] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const [result, setResult] = useState<WorkingDemoGeneration | null>(null);
-
-  const build = async () => {
-    setBusy(true);
-    setError('');
-    try {
-      setResult(await generateWorkingDemo({ description }));
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'The demo did not finish.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
+  const [params, setParams] = useSearchParams();
+  const view = VIEWS.find((item) => item.id === params.get('view'))?.id ?? 'stage';
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-10">
-      <h1 className="text-2xl font-semibold">Working demo bench</h1>
-      <div className="space-y-3">
-        <Textarea aria-label="Describe the product" rows={3} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="A booking app for hairdressers who rent a chair" />
-        <Button onClick={() => void build()} disabled={busy || description.trim().length < 3}>{busy ? 'Building...' : 'Build a working demo'}</Button>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        {result && <p className="text-sm text-muted-foreground">{(result.meta.ms / 1000).toFixed(1)} s, {result.meta.inputTokens} tokens in, {result.meta.outputTokens} out{result.meta.repaired ? ', repaired once' : ''}</p>}
-      </div>
-      {result && <WorkingDemoPlayer key={JSON.stringify(result.demo).length + result.meta.ms} demo={result.demo} />}
-    </main>
+    <>
+      <nav className="flex justify-center gap-1 border-b border-border p-2" aria-label="Look">
+        {VIEWS.map((item) => <button key={item.id} type="button" aria-pressed={view === item.id} onClick={() => setParams((now) => { now.set('view', item.id); return now; }, { replace: true })} className={cn('rounded-md px-3 py-1.5 text-sm', view === item.id ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted')}>{item.name}</button>)}
+      </nav>
+      <WorkingDemoTryPage path="/admin/working-demo" view={view} />
+    </>
   );
 }

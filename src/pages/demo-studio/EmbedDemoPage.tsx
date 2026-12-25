@@ -58,6 +58,7 @@ export default function EmbedDemoPage() {
       <SEO title={`${data.demo.title} demo`} description="Interactive product demo." noindex />
       <DemoPlayer
         steps={data.steps}
+        prototype={data.demo.prototype}
         theme={data.demo.theme}
         mode="live"
         embedded

@@ -16,7 +16,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'https://rcjlaybjnozqbsoxz
 const SUPABASE_KEY = process.env.VITE_SUPABASE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
 const apiHeaders = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' };
 
-type EntityType = 'marketplace' | 'service' | 'mentor' | 'cofounder' | 'profile' | 'launch' | 'launches';
+type EntityType = 'marketplace' | 'service' | 'mentor' | 'cofounder' | 'profile' | 'launch' | 'launches' | 'demo';
 
 async function getJson(path: string): Promise<any> {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: apiHeaders });
@@ -217,6 +217,25 @@ async function findPublicProfile(username: string): Promise<any | null> {
   return Array.isArray(loose) && loose[0] ? loose[0] : null;
 }
 
+/** A shared demo gets its own title and preview card, and stays out of search: it is a founder's draft, not our content. */
+async function demoDocument(publicId: string): Promise<PublicSeoDocument | null> {
+  if (!/^[A-Za-z0-9_-]{4,64}$/.test(publicId)) return null;
+  const rows = await getJson(`demo_studio_demos?public_id=eq.${encodeURIComponent(publicId)}&status=eq.published&select=*&limit=1`);
+  const demo = Array.isArray(rows) ? rows[0] : null;
+  if (!demo) return null;
+  const name = String(demo.prototype?.productName || demo.title || 'Product').slice(0, 80);
+  const description = String(demo.prototype?.tagline || `Click through a short demo of ${name}.`).slice(0, 160);
+  const canonical = `${SITE_ORIGIN}/demo/${publicId}`;
+  return {
+    title: `${name}, a demo you can click through`, description, canonical,
+    // The version makes networks fetch a fresh card after the founder edits the demo.
+    image: `${SITE_ORIGIN}/og/demo/${publicId}?v=${Date.parse(demo.updated_at) || 0}`, imageWidth: 1200, imageHeight: 630,
+    indexable: false,
+    schema: { '@context': 'https://schema.org', '@type': 'WebPage', name, description, url: canonical },
+    fallbackHtml: `<article><h1>${escapeHtml(name)}</h1><p>${escapeHtml(description)}</p></article>`,
+  };
+}
+
 async function loadDocument(type: EntityType, slug: string, rawSlug: string = slug): Promise<PublicSeoDocument | null> {
   if (type === 'marketplace') {
     const services = await getJson('services?is_active=eq.true&select=slug,name,description,category,delivered_by_name,banner_url&order=is_featured.desc,name.asc');
@@ -231,6 +250,7 @@ async function loadDocument(type: EntityType, slug: string, rawSlug: string = sl
     const project = await fetchLaunchProject(slug);
     return project ? launchDocument(project) : null;
   }
+  if (type === 'demo') return demoDocument(rawSlug);
   if (type === 'service') {
     // Column grants on services (Nov 2026): select=* is denied for anon, so name the columns serviceDocument reads.
     const rows = await getJson(`services?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=slug,name,description,category,delivered_by_name,banner_url&limit=1`);
@@ -257,7 +277,7 @@ export default async function handler(request: Request): Promise<Response> {
   const slug = rawSlug.toLowerCase();
   const shellResponse = await fetch(`${url.origin}/index.html`, { headers: { 'x-public-entity': '1' } });
   const shell = await shellResponse.text();
-  if (!SUPABASE_KEY || !['marketplace', 'service', 'mentor', 'cofounder', 'profile', 'launch', 'launches'].includes(type)) {
+  if (!SUPABASE_KEY || !['marketplace', 'service', 'mentor', 'cofounder', 'profile', 'launch', 'launches', 'demo'].includes(type)) {
     return new Response(shell, { status: 500, headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' } });
   }
   const document = await loadDocument(type, slug, rawSlug);

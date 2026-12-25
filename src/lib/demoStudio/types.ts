@@ -3,6 +3,8 @@
 // Supabase types do not yet include these tables, so the data layer casts table
 // names with `as any` and relies on these interfaces for type safety.
 
+import type { WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo.ts';
+
 export type DemoStatus = 'draft' | 'published';
 export type HotspotType = 'hotspot' | 'tooltip' | 'callout';
 export type HotspotAction = 'next' | 'goto' | 'url';
@@ -78,7 +80,9 @@ export interface DemoStudioDemo {
   public_id: string | null;
   status: DemoStatus;
   capture_method: CaptureMethod;
-  asset_mode?: 'uploaded_screenshots' | 'generated_placeholders' | null;
+  asset_mode?: 'uploaded_screenshots' | 'generated_placeholders' | 'working_demo' | null;
+  /** The clickable product, for demos made as working demos. Null for screenshot demos. */
+  prototype?: WorkingDemoV1 | null;
   theme: DemoTheme;
   created_at: string;
   updated_at: string;

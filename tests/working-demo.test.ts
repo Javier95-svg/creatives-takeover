@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { demoElements, readWorkingDemo, type WorkingDemoV1 } from '../supabase/functions/_shared/working-demo.ts';
+import { demoElements, demoWording, readWorkingDemo, type WorkingDemoV1 } from '../supabase/functions/_shared/working-demo.ts';
 import { generateWorkingDemo, WorkingDemoError, workingDemoPrompt } from '../supabase/functions/_shared/working-demo-generation.ts';
 import { initialDemoState, inkOn, reduceDemo, type DemoState } from '../src/lib/demoStudio/workingDemoRuntime.ts';
 import { bookly, mercado } from './fixtures/working-demos.ts';
@@ -76,7 +76,7 @@ test('the checker names each kind of fault', () => {
     [/every button needs a label and an action/, (d) => { d.screens[0].blocks[2].items[0].action = {}; }],
     [/action that does nothing/, (d) => { d.screens[0].blocks[1].items[2].action = { type: 'explode' }; }],
     [/already on/, (d) => { d.screens[0].blocks[2].items[0].action.screen = 'today'; }],
-    [/not a list block/, (d) => { d.screens[1].blocks[1].action.list = 'week'; }],
+    [/not a list block/, (d) => { d.screens[1].blocks[1].action.list = 'nothing'; }],
     [/target "ghost" does not exist/, (d) => { d.tour[1].target = 'ghost'; }],
     [/used twice/, (d) => { d.screens[2].blocks[1].items[0].id = 'sam'; }],
     [/claim nobody has proven \("40%"\)/, (d) => { d.tagline = 'Cut no-shows by 40%'; }],
@@ -90,6 +90,7 @@ test('the checker names each kind of fault', () => {
     [/needs 4 to 6 steps/, (d) => { d.tour = d.tour.slice(0, 3); }],
     [/must visit at least 2 screens/, (d) => { d.tour.forEach((s: any) => { s.target = 'new-booking'; }); }],
     [/at least 2 steps must point/, (d) => { d.tour.forEach((s: any, i: number) => { s.target = i ? 'today-stats' : 'week'; }); }],
+    [/must point at "bookings" to show the result/, (d) => { d.tour.splice(3, 1); }],
     [/not a known block/, (d) => { d.screens[0].blocks[0] = { type: 'html', body: '<script>alert(1)</script>' }; }],
   ];
   for (const [pattern, change] of cases) assert.ok(broken(change).some((error) => pattern.test(error)), String(pattern));
@@ -101,6 +102,39 @@ test('ordinary sample numbers are not mistaken for claims or filler', () => {
   draft.screens[0].blocks[1].items[0].meta = 'Card 4242, 20% deposit paid';
   draft.screens[0].blocks[0].items[1].value = '62%';
   read(draft);
+});
+
+test('two steps on one form: the first shows it, the second fills it, once', () => {
+  const draft = structuredClone(bookly) as any;
+  draft.tour.splice(2, 0, { screen: 'book', target: 'book-form', title: 'The booking form', body: 'Everything you need is on one form.' });
+  const demo = read(draft);
+  assert.equal(demo.tour[2].look, true);
+  let state = initialDemoState(demo);
+  for (let i = 0; i < 4; i += 1) state = reduceDemo(demo, state, { type: 'next' });
+  assert.equal(state.added.bookings.length, 1);
+  let early = { ...initialDemoState(demo), tour: 2, screen: 'book' };
+  early = reduceDemo(demo, early, { type: 'submit', id: 'book-form', values: {} });
+  assert.equal(early.tour, 4, 'filling it early skips the step that asks for it');
+});
+
+test('naming a row or a screen instead of its list is understood', () => {
+  for (const name of ['sam', 'today']) {
+    const draft = structuredClone(bookly) as any;
+    draft.screens[1].blocks[1].action.list = name;
+    draft.screens[0].blocks[0].items[0].countOf = name;
+    const form = read(draft).screens[1].blocks[1];
+    assert.ok(form.type === 'form' && form.action.type === 'add' && form.action.list === 'bookings');
+  }
+});
+
+test('harmless slips are tidied instead of rejected', () => {
+  const draft = structuredClone(bookly) as any;
+  draft.tour[2].target = 'who';
+  draft.screens[0].blocks[1].items[0].value = 'confirmed';
+  const demo = read(draft);
+  assert.equal(demo.tour[2].target, 'book-form');
+  const list = demo.screens[0].blocks[1];
+  assert.ok(list.type === 'list' && list.items[0].value === undefined);
 });
 
 test('one repair, told exactly what broke, then an honest error', async () => {
@@ -118,11 +152,11 @@ test('one repair, told exactly what broke, then an honest error', async () => {
     generateWorkingDemo({ description: 'A booking app' }, async () => { calls += 1; return { text: 'not json' }; }),
     (error: unknown) => error instanceof WorkingDemoError && error.faults[0] === 'the answer was not valid JSON',
   );
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
 });
 
 test('screenshots nobody can read end in a question, never a guess', async () => {
-  const guessed = { ...bookly, screenshots: [{ index: 0, legible: false, note: 'Too blurry' }] };
+  const guessed = { ...bookly, tour: [], screenshots: [{ index: 0, legible: false, note: 'Too blurry' }] };
   let calls = 0;
   await assert.rejects(
     generateWorkingDemo({ description: 'A booking app', screenshots: ['data:image/png;base64,AA=='] }, async () => { calls += 1; return { text: JSON.stringify(guessed) }; }),
@@ -136,4 +170,88 @@ test('screenshots nobody can read end in a question, never a guess', async () =>
 test('button text stays readable on any brand colour', () => {
   assert.equal(inkOn('#f2c230'), '#111111');
   assert.equal(inkOn('#8a3f72'), '#ffffff');
+});
+
+// ---------------------------------------------------------------------------
+// Phase 3: changing, keeping and handing over a demo.
+
+const sound = () => readWorkingDemo(bookly).demo!;
+
+test('hand edits: a text changes where it was clicked, and nothing else does', async () => {
+  const { readText, setText } = await import('../src/lib/demoStudio/workingDemoEdit.ts');
+  const before = sound();
+  const path = 'screens.0.blocks.1.items.0.title';
+  const after = setText(before, path, '  Ana Ruiz ')!;
+  assert.equal(readText(after, path), 'Ana Ruiz');
+  assert.equal(readText(before, path), 'Sam Okoye', 'the original is untouched, so undo works');
+  assert.deepEqual({ ...after, screens: [] }, { ...before, screens: [] });
+  assert.equal(setText(before, path, '   '), null, 'an empty text is refused');
+  assert.equal(setText(before, 'screens.9.title', 'x'), null);
+  assert.equal(setText(before, 'screens', 'x'), null, 'only texts can be set');
+});
+
+test('renaming a filter keeps the rows it finds', async () => {
+  const { setText } = await import('../src/lib/demoStudio/workingDemoEdit.ts');
+  const list = setText(sound(), 'screens.0.blocks.1.filters.0', 'Trim')!.screens[0].blocks[1];
+  assert.ok(list.type === 'list');
+  assert.deepEqual(list.filters, ['Trim', 'Colour']);
+  assert.equal(list.items.filter((row) => row.tag === 'Trim').length, 2);
+});
+
+test('the founder may say what they can prove; the AI may not', async () => {
+  const { setText } = await import('../src/lib/demoStudio/workingDemoEdit.ts');
+  const claimed = setText(sound(), 'tagline', 'Trusted by 40 salons, 30% fewer no-shows')!;
+  assert.ok(claimed);
+  assert.equal(readWorkingDemo(claimed).demo, null, 'the same words from the AI are refused');
+  assert.ok(readWorkingDemo(claimed, { known: demoWording(claimed) }).demo, 'and kept when the AI later changes something else');
+});
+
+test('tour steps move and go, unless the story would break', async () => {
+  const { moveStep, removeStep } = await import('../src/lib/demoStudio/workingDemoEdit.ts');
+  const demo = sound();
+  assert.equal(moveStep(demo, 0, -1), null);
+  assert.equal(moveStep(demo, 2, 1), null, 'the form must be followed by the list it adds to');
+  assert.equal(removeStep(demo, 0)!.tour.length, demo.tour.length - 1);
+  assert.equal(removeStep(removeStep(demo, 0)!, 0), null, 'never fewer than four steps');
+});
+
+test('jumping to a step plays everything before it', () => {
+  const demo = sound();
+  const state = reduceDemo(demo, initialDemoState(demo), { type: 'jump', step: 3 });
+  assert.equal(state.tour, 3);
+  assert.equal(state.added.bookings.length, 1, 'the booking made in step 3 is there');
+  assert.equal(state.toast, null);
+  assert.equal(reduceDemo(demo, state, { type: 'jump', step: 99 }).tour, demo.tour.length - 1);
+});
+
+test('a guest draft survives the round trip, and other drafts are not mistaken for one', async () => {
+  const { draftPayload, readDraftPayload } = await import('../src/lib/demoStudio/workingDemoDraft.ts');
+  const draft = { description: 'A booking app', demo: sound() };
+  assert.deepEqual(readDraftPayload(JSON.parse(JSON.stringify(draftPayload(draft)))), draft);
+  assert.equal(readDraftPayload({ v: 2, steps: [] }), null);
+  assert.equal(readDraftPayload({ kind: 'working_demo', demo: { screens: [] } }), null);
+  assert.equal(readDraftPayload(null), null);
+});
+
+test('changing a demo in words: the model gets the demo and the request, and stages are real', async () => {
+  const stages: string[] = [];
+  const prompts: string[] = [];
+  const answers = ['{}', JSON.stringify({ ...sound(), productName: 'Dently' })];
+  const result = await generateWorkingDemo({ description: 'A booking app', revise: { demo: sound(), request: 'make it for dentists' } },
+    async ({ prompt }) => { prompts.push(prompt); return { text: answers.shift()! }; }, (stage) => stages.push(stage.stage));
+  assert.equal(result.demo.productName, 'Dently');
+  assert.match(prompts[0], /make it for dentists/);
+  assert.match(prompts[0], /"id":"new-booking"/);
+  assert.deepEqual(stages, ['designing', 'checking', 'fixing', 'checking']);
+});
+
+test('the examples are sound demos, and the build hand-off carries their story', async () => {
+  const { exampleDemos } = await import('../src/data/exampleDemos.ts');
+  const { buildPromptFromDemo } = await import('../src/lib/demoStudio/buildHandoff.ts');
+  assert.equal(exampleDemos.length, 3);
+  for (const { demo } of exampleDemos) {
+    assert.deepEqual(readWorkingDemo(demo).errors, []);
+    const prompt = buildPromptFromDemo(demo);
+    demo.tour.forEach((step) => assert.ok(prompt.includes(step.title)));
+  }
 });

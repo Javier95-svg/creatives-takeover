@@ -1,24 +1,62 @@
 import { supabase } from '@/integrations/supabase/client';
 import { readWorkingDemo, type WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo.ts';
+import type { DemoStage } from '../../../supabase/functions/_shared/working-demo-generation.ts';
+
+export type { DemoStage };
 
 export interface WorkingDemoGeneration {
   demo: WorkingDemoV1;
   meta: { repaired: boolean; ms: number; inputTokens: number; outputTokens: number };
 }
 
-export async function generateWorkingDemo(input: { description: string; audience?: string; problem?: string; screenshots?: string[] }): Promise<WorkingDemoGeneration> {
+export interface WorkingDemoRequest {
+  description: string;
+  audience?: string;
+  problem?: string;
+  screenshots?: string[];
+  /** Change this demo in the founder's words, instead of designing a new one. */
+  change?: { demo: WorkingDemoV1; request: string };
+}
+
+const RETRY = 'Your demo did not finish. Your description is still here; please try again.';
+
+/** Reads "data: {...}" lines as they arrive. */
+async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<Record<string, any>> {
+  const reader = body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += done ? '' : decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n\n');
+    buffer = lines.pop() ?? '';
+    for (const line of lines) if (line.startsWith('data: ')) yield JSON.parse(line.slice(6));
+    if (done) return;
+  }
+}
+
+export async function generateWorkingDemo(input: WorkingDemoRequest, onStage: (stage: DemoStage) => void = () => {}): Promise<WorkingDemoGeneration> {
   const { data, error } = await supabase.functions.invoke('demo-studio-generator', {
     body: {
-      draft: true, mode: 'working_demo', description: input.description.trim(),
+      draft: true, mode: 'working_demo', stream: true, description: input.description.trim(),
       brief: { audience: input.audience, problem: input.problem }, screenshots: input.screenshots,
+      ...(input.change ? { demo: input.change.demo, change: input.change.request } : {}),
     },
   });
   if (error) {
     const details = await (error as { context?: Response }).context?.clone().json().catch(() => null);
-    throw new Error(details?.error || 'Your demo did not finish. Please try again.');
+    throw new Error(details?.error || RETRY);
   }
+  let answer: Record<string, any> | null = data instanceof Response ? null : data;
+  if (data instanceof Response && data.body) {
+    for await (const event of events(data.body)) {
+      if (event.stage) onStage(event as DemoStage);
+      else answer = event;
+    }
+  }
+  if (answer?.success === false) throw new Error(answer.error || RETRY);
   // Checked again here: whatever the network returned, only a sound demo is played.
-  const { demo } = readWorkingDemo(data?.demo);
-  if (!demo) throw new Error('Your demo did not finish. Please try again.');
-  return { demo, meta: data.meta };
+  const { demo } = readWorkingDemo(answer?.demo, { wording: 'founder' });
+  if (!demo) throw new Error(RETRY);
+  return { demo, meta: answer?.meta };
 }

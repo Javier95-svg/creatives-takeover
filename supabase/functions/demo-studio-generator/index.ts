@@ -7,9 +7,10 @@ import { resolveCreditIdempotencyKey } from "../_shared/request-idempotency.ts";
 import { isDemoStoryDraft } from "../_shared/demo-story.ts";
 import { cleanString, forbiddenCopyTerms, placeholderCopyPattern } from "../_shared/demo-copy.ts";
 import { sanitizeDraftSteps } from "../_shared/demo-draft-storyboard.ts";
-import { generateJsonText, hasTextProvider } from "../_shared/json-generation.ts";
+import { FAST_JSON_MODELS, generateJsonText, hasTextProvider } from "../_shared/json-generation.ts";
 import { loadProjectContext } from "../_shared/project-context.ts";
-import { generateWorkingDemo, WorkingDemoError } from "../_shared/working-demo-generation.ts";
+import { generateWorkingDemo, WorkingDemoError, type DemoStage } from "../_shared/working-demo-generation.ts";
+import { readWorkingDemo } from "../_shared/working-demo.ts";
 import { FAKE_VALUE_TRAP_GUIDE, normalizeFakeValueFlags } from "../_shared/fake-value.ts";
 
 // Anonymous "/demo-studio/try" draft previews are uncharged, so cap them per IP.
@@ -38,6 +39,11 @@ interface DemoStudioGeneratorRequest {
    * it was not sitting on. Capped and size-checked before they reach the model.
    */
   screenshots?: string[];
+  /** Working demo only: send progress as it happens. */
+  stream?: boolean;
+  /** Working demo only: the demo to change, and the change in the founder's words. */
+  demo?: unknown;
+  change?: string;
   project?: {
     id?: string;
     name?: string;
@@ -502,9 +508,31 @@ async function handleDraft(req: Request, body: DemoStudioGeneratorRequest): Prom
  * template would be a fake demo; the visitor gets an honest error instead.
  */
 async function handleWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: boolean): Promise<Response> {
-  const reply = (status: number, payload: Record<string, unknown>) => new Response(JSON.stringify(payload), {
-    status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  if (body.stream !== true) {
+    const { status, payload } = await buildWorkingDemo(body, aiAvailable);
+    return new Response(JSON.stringify(payload), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+  }
+  // One JSON object per line: each real stage as it happens, then the answer.
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      // A visitor who leaves closes the stream; that must not break the ledger entry.
+      const line = (value: unknown) => { try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(value)}\n\n`)); } catch { /* reader gone */ } };
+      const { payload } = await buildWorkingDemo(body, aiAvailable, line);
+      line(payload);
+      try { controller.close(); } catch { /* reader gone */ }
+    },
   });
+  return new Response(stream, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
+}
+
+async function buildWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: boolean, onStage?: (stage: DemoStage) => void): Promise<{ status: number; payload: Record<string, unknown> }> {
+  const reply = (status: number, payload: Record<string, unknown>) => ({ status, payload });
+  const change = cleanString(body.change, 500);
+  const current = change ? readWorkingDemo(body.demo, { wording: "founder" }).demo : null;
+  if (change && !current) {
+    return reply(400, { success: false, error: "We could not read this demo. Reload the page and try again.", errorCode: "VALIDATION_FAILED" });
+  }
   const description = typeof body.description === "string" ? body.description.trim() : "";
   if (description.length < 3 || description.length > 5000) {
     return reply(400, { success: false, error: "Describe your product in a sentence (up to 5,000 characters).", errorCode: "VALIDATION_FAILED" });
@@ -518,7 +546,8 @@ async function handleWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: 
       description,
       audience: cleanString(body.brief?.audience, 300),
       problem: cleanString(body.brief?.problem, 300),
-      screenshots: usableScreenshots(body),
+      screenshots: current ? [] : usableScreenshots(body),
+      ...(current ? { revise: { demo: current, request: change } } : {}),
     }, (request) => generateJsonText({
       label: "working-demo",
       feature: "WORKING_DEMO",
@@ -527,9 +556,12 @@ async function handleWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: 
       images: request.images,
       temperature: 0.6,
       maxTokens: 9000,
+      // Not the slow third model: when the first two are busy it used up the whole
+      // budget (2026-12-25), so the chain pauses, retries, then uses its fallbacks.
+      geminiModels: request.repair ? FAST_JSON_MODELS.slice(0, 2).reverse() : FAST_JSON_MODELS.slice(0, 2),
       timeoutMs: request.timeoutMs,
       openaiModel: "gpt-4o",
-    }));
+    }), onStage);
     return reply(200, {
       success: true,
       demo: result.demo,

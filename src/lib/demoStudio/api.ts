@@ -1,6 +1,7 @@
 // Demo Studio data-access layer. Uses the Supabase client directly; RLS on the
 // demo_studio_* tables is the authoritative access control. Table names are cast
 // with `as any` because the generated DB types don't include these tables yet.
+import { readWorkingDemo, type WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo.ts';
 import { supabase } from '@/integrations/supabase/client';
 import { RESERVED_SUBDOMAIN_LABELS } from '@/lib/reservedSubdomains';
 import type {
@@ -397,7 +398,7 @@ export async function createDemo(
   projectId: string,
   ownerId: string,
   title: string,
-  fields?: { assetMode?: 'uploaded_screenshots' | 'generated_placeholders' },
+  fields?: { assetMode?: 'uploaded_screenshots' | 'generated_placeholders'; prototype?: WorkingDemoV1; theme?: DemoTheme },
 ): Promise<DemoStudioDemo> {
   const result = await supabase
     .from(DEMOS)
@@ -405,7 +406,9 @@ export async function createDemo(
       project_id: projectId,
       owner_id: ownerId,
       title,
-      asset_mode: fields?.assetMode ?? null,
+      asset_mode: fields?.prototype ? 'working_demo' : fields?.assetMode ?? null,
+      ...(fields?.prototype ? { prototype: fields.prototype } : {}),
+      ...(fields?.theme ? { theme: fields.theme } : {}),
     } as any)
     .select('*')
     .single();
@@ -416,7 +419,7 @@ export async function createDemo(
 
 export async function updateDemo(
   id: string,
-  patch: Partial<{ title: string; theme: DemoTheme; status: string; capture_method: CaptureMethod }>,
+  patch: Partial<{ title: string; prototype: WorkingDemoV1; theme: DemoTheme; status: string; capture_method: CaptureMethod }>,
 ): Promise<void> {
   const { error } = await supabase.from(DEMOS).update(patch as any).eq('id', id);
   if (error) throw new Error(error.message);
@@ -433,7 +436,10 @@ export async function publishDemo(
     steps.map((step) => ({ ...step, hotspots: hotspots.filter((hotspot) => hotspot.step_id === step.id) })),
     existing?.theme ?? {},
   );
-  if (!readiness.ready) {
+  // A working demo is checked as a whole: every button does something, every tour step points somewhere.
+  if (existing?.prototype) {
+    if (!readWorkingDemo(existing.prototype, { wording: 'founder' }).demo) throw new Error('This demo is not ready to publish yet.');
+  } else if (!readiness.ready) {
     throw new Error(readiness.blockers[0] ?? 'This demo is not ready to publish yet.');
   }
   // Free-tier cap: enforce only when transitioning draft -> published (republish
@@ -1272,6 +1278,11 @@ export async function getPublicDemo(publicId: string): Promise<PublicDemo | null
   if (demoError) throw new Error(demoError.message);
   if (!demoRow) return null;
   const demo = demoRow as unknown as DemoStudioDemo;
+  if (demo.prototype) {
+    // Read again on the way out, so a hand-edited row can never break the page.
+    demo.prototype = readWorkingDemo(demo.prototype, { wording: 'founder' }).demo;
+    if (!demo.prototype) return null;
+  }
 
   const steps = await listSteps(demo.id);
   const hotspots = steps.length > 0 ? await listHotspotsForDemo(demo.id) : [];

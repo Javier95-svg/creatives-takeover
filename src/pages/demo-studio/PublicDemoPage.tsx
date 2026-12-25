@@ -63,12 +63,14 @@ export default function PublicDemoPage() {
     <div className="min-h-screen bg-gradient-to-b from-slate-950 to-slate-900 py-8">
       <SEO
         title={`${data.demo.title} — Interactive demo`}
-        description={`Take an interactive walkthrough of ${data.demo.title}.`}
+        description={data.demo.prototype?.tagline || `Take an interactive walkthrough of ${data.demo.title}.`}
         type="product"
+        noindex
       />
-      <div className="mx-auto w-full max-w-4xl px-4">
+      <div className={data.demo.prototype ? 'mx-auto w-full max-w-6xl px-4' : 'mx-auto w-full max-w-4xl px-4'}>
         <DemoPlayer
           steps={data.steps}
+          prototype={data.demo.prototype}
           theme={data.demo.theme}
           mode="live"
           projectId={data.demo.project_id}

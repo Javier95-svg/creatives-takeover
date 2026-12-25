@@ -83,3 +83,6 @@
 }
 .wd-tabs{display:contents}
 @media (prefers-reduced-motion:reduce){.wd *,.wd [data-spot],.wd [data-fresh]{animation:none!important;scroll-behavior:auto!important}}
+.wd[data-editing] [data-edit]{cursor:text;border-radius:4px;transition:box-shadow .12s}
+.wd[data-editing] [data-edit]:hover{box-shadow:0 0 0 2px color-mix(in srgb,var(--bt) 45%,transparent)}
+.wd[data-editing] [data-edit][data-selected]{box-shadow:0 0 0 2px var(--bt)}
