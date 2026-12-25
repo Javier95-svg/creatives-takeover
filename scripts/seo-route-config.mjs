@@ -31,6 +31,16 @@ import {
   possessiveName,
   termsCheckedAt,
 } from "../src/data/acceleratorTerms.ts";
+import {
+  ACCELERATOR_TERMS_CITATION,
+  ACCELERATOR_TERMS_COPY,
+  ACCELERATOR_TERMS_FAQS,
+  ACCELERATOR_TERMS_PATH,
+  ACCELERATOR_TERMS_SEO,
+  NOT_STATED,
+  TERMS_LAST_CHECKED,
+  acceleratorTermsDatasetSchema,
+} from "../src/data/acceleratorTermsPage.ts";
 
 export const BASE_URL = "https://creatives-takeover.com";
 export const SITE_NAME = "Creatives Takeover";
@@ -258,12 +268,56 @@ export const ACCELERATOR_ROUTES = ACCELERATOR_TERMS.map((terms) => ({
     { name: terms.name, url: acceleratorProfilePath(terms.slug) },
   ],
   relatedLinks: [
+    { href: ACCELERATOR_TERMS_PATH, label: "Accelerator terms compared" },
     { href: "/accelerator-hunt", label: "Compare accelerators" },
     { href: "/startup-pedia/accelerator-terms-explained", label: "How to read accelerator terms" },
     { href: "/startup-pedia/equity-vs-no-equity-accelerator", label: "Equity vs no-equity accelerators" },
     { href: "/startup-pedia/startup-accelerator-alternatives", label: "Accelerator alternatives" },
   ],
 }));
+
+// The comparison of all of them, as a real table for crawlers. The React page
+// (src/pages/AcceleratorTermsPage.tsx) shows the same rows as cards.
+const termsCell = (value) => `<td>${escapeHtml(value ?? NOT_STATED)}</td>`;
+const acceleratorComparisonHtml = [
+  `<p>${escapeHtml(ACCELERATOR_TERMS_COPY.chartNote)}</p>`,
+  `<h2>${escapeHtml(ACCELERATOR_TERMS_COPY.tableHeading)}</h2>`,
+  "<table><thead><tr><th>Program</th><th>Type</th><th>Equity</th><th>Investment</th><th>Fee</th><th>Length</th><th>Location</th><th>Checked</th><th>Official source</th></tr></thead><tbody>",
+  ...ACCELERATOR_TERMS.map(
+    (terms) =>
+      `<tr><th scope="row"><a href="${acceleratorProfilePath(terms.slug)}">${escapeHtml(terms.name)}</a></th>${[terms.model, terms.equity, terms.investment, terms.fee, terms.duration, terms.location, formatCheckedAt(termsCheckedAt(terms))].map(termsCell).join("")}<td><a href="${escapeHtml(terms.sources[0])}">${escapeHtml(terms.name)}</a></td></tr>`,
+  ),
+  "</tbody></table>",
+  `<h2>${escapeHtml(ACCELERATOR_TERMS_COPY.methodHeading)}</h2>`,
+  `<p>${escapeHtml(ACCELERATOR_TERMS_COPY.method)}</p>`,
+  `<p>Cite as: ${escapeHtml(ACCELERATOR_TERMS_CITATION)}</p>`,
+].join("\n");
+
+const ACCELERATOR_COMPARISON_ROUTE = {
+  // Written out (it equals ACCELERATOR_TERMS_PATH): internal-linking-seo.test.ts
+  // looks for every footer link as a literal path.
+  path: "/accelerator-terms",
+  title: ACCELERATOR_TERMS_SEO.title,
+  description: ACCELERATOR_TERMS_SEO.description,
+  changefreq: "monthly",
+  priority: 0.8,
+  lastmod: TERMS_LAST_CHECKED,
+  heroHeading: ACCELERATOR_TERMS_COPY.heading,
+  heroCopy: ACCELERATOR_TERMS_COPY.lead,
+  bodyHtml: acceleratorComparisonHtml,
+  faqs: ACCELERATOR_TERMS_FAQS,
+  extraSchema: [acceleratorTermsDatasetSchema()],
+  breadcrumb: [
+    { name: "Home", url: "/" },
+    { name: "Accelerator Hunt", url: "/accelerator-hunt" },
+    { name: "Accelerator terms compared", url: ACCELERATOR_TERMS_PATH },
+  ],
+  relatedLinks: [
+    { href: "/startup-pedia/accelerator-terms-explained", label: "How to read accelerator terms" },
+    { href: "/startup-pedia/equity-vs-no-equity-accelerator", label: "Equity vs no-equity accelerators" },
+    { href: "/accelerator-hunt", label: "Search accelerators by stage and location" },
+  ],
+};
 
 export const INDEXABLE_ROUTES = [
   {
@@ -464,6 +518,7 @@ export const INDEXABLE_ROUTES = [
       "Browse practical tutorials, downloads, and startup learning resources designed to help founders move faster with less guesswork.",
   },
   ...STARTUP_PEDIA_ROUTES,
+  ACCELERATOR_COMPARISON_ROUTE,
   ...ACCELERATOR_ROUTES,
   {
     path: "/startup-guide",

@@ -114,6 +114,7 @@ const Accountability = lazy(() => import("./pages/Accountability"));
 const Blog = lazy(() => import("./pages/Blog"));
 const VCSearchPage = lazy(() => import("./pages/VCSearchPage"));
 const EmailTemplatesPage = lazy(() => import("./pages/EmailTemplatesPage"));
+const AcceleratorTermsPage = lazy(() => import("./pages/AcceleratorTermsPage"));
 const AcceleratorHuntPage = lazy(() => import("./pages/AcceleratorHuntPage"));
 const InsightaTestPage = lazy(() => import("./pages/InsightaTestPage"));
 const Stories = lazy(() => import("./pages/Stories"));
@@ -611,6 +612,7 @@ function App() {
                         <Route path="/vc-search" element={<VCSearchPage />} />
                         <Route path="/email-templates" element={<EmailTemplatesPage />} />
                         <Route path="/accelerator-hunt" element={<AcceleratorHuntPage />} />
+                        <Route path="/accelerator-terms" element={<AcceleratorTermsPage />} />
                         <Route path="/insighta/vc-search" element={<Navigate to="/vc-search" replace />} />
                         <Route path="/insighta/email-templates" element={<Navigate to="/email-templates" replace />} />
                         <Route path="/insighta/accelerator-hunt" element={<Navigate to="/accelerator-hunt" replace />} />

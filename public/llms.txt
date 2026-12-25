@@ -168,6 +168,7 @@ Plain-English reference entries on startup terms, metrics and frameworks, plus p
 
 ### Accelerator terms: investment, equity and fees (checked 2026-11-23)
 
+- [Accelerator Terms Compared: Equity, Investment and Fees](https://creatives-takeover.com/accelerator-terms): We checked 36 startup programs on their own websites. 11 publish the percentage they take, 8 take no equity, and for the other 17 we found no published percentage.
 - [Y Combinator](https://creatives-takeover.com/insighta/accelerator/y-combinator): Y Combinator invests $500,000: $125,000 on a post-money SAFE for 7% plus $375,000 on an uncapped SAFE with MFN. It charges no fees.
 - [Techstars](https://creatives-takeover.com/insighta/accelerator/techstars): Techstars invests $220,000 ($200,000 uncapped MFN SAFE plus $20,000 for common stock) for at least 5% equity, with no program fee.
 - [500 Global (500 Fellowship)](https://creatives-takeover.com/insighta/accelerator/500-global-flagship-accelerator): The 500 Fellowship, 500 Global's flagship program, offers up to $50,000 at entry with potential for up to $1M more, in person in San Francisco.

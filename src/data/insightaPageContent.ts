@@ -14,6 +14,7 @@ export const insightaPageContent = {
   },
   acceleratorHunt: {
     relatedLinks: [
+      { href: "/accelerator-terms", label: "Terms Compared" },
       { href: "/vc-search", label: "VC Search" },
       { href: "/email-templates", label: "Email Templates" },
       { href: "/pitch-deck-analyzer", label: "Pitch Deck Analyzer" },

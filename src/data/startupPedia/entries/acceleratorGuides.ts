@@ -120,7 +120,7 @@ export const acceleratorGuideEntries: PediaEntry[] = [
       {
         id: "fees-in-kind",
         heading: "Fees and in-kind value",
-        body: "Look for fees: Berkeley SkyDeck charges $7,500 per startup, TinySeed $7,450 per founder taken from the investment, and Founder Institute an entrance fee by chapter. Then separate cash from in-kind value: HAX's first $250,000 is $150,000 in cash and $100,000 in kind. Credits and services are worth something only if you would have paid for them anyway.",
+        body: "Look for fees: Berkeley SkyDeck charges $7,500 per startup, TinySeed $7,450 per founder taken from the investment, and Founder Institute an entrance fee by chapter. Then separate cash from in-kind value: HAX's first $250,000 is $150,000 in cash and $100,000 in kind. Credits and services are worth something only if you would have paid for them anyway. To see how these terms vary, [compare the published terms of 36 programs](/accelerator-terms).",
       },
       {
         id: "commitments",

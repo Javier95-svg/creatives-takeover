@@ -62,6 +62,7 @@ export const SECTION_EXTRA_ROUTES: Array<[route: string, section: AdoptionSectio
   ['/insighta/test', 'Insighta', 'Insighta Test'],
   ['/insighta/accelerator', 'Bonus', 'Accelerator Hunt'],
   ['/insighta/accelerator-hunt', 'Bonus', 'Accelerator Hunt'],
+  ['/accelerator-terms', 'Bonus', 'Accelerator Hunt'],
   ['/bizmap-ai/tech-stack', 'Bonus', 'Tech Stack Builder'],
 ];
 

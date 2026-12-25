@@ -1,0 +1,106 @@
+/* /accelerator-terms ("The slice", picked 2026-12-25): each deal as a pie with
+   the program's share cut out in orange. Everything is scoped to .slice-page. */
+@font-face {
+  font-family: 'Familjen Grotesk';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('./familjen-grotesk-latin.woff2') format('woff2');
+}
+
+.slice-page {
+  --slice-bg: #ffffff;
+  --slice-ink: #2b1140;
+  --slice-soft: #5d4a6e;
+  --slice-rule: #d9cfe3;
+  --slice-field: #ffffff;
+  --slice-pie: #d5c4e8;
+  --slice-cut: #ff5a2b;
+  --slice-range: #ffae91;
+  --slice-on-ink: #ffffff;
+  background: var(--slice-bg);
+  color: var(--slice-ink);
+  font-family: 'Familjen Grotesk', Inter, system-ui, sans-serif;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.dark .slice-page {
+  --slice-bg: #170e20;
+  --slice-ink: #f1e8f9;
+  --slice-soft: #c0afd0;
+  --slice-rule: #4b3d5a;
+  --slice-field: #241a2f;
+  --slice-pie: #574170;
+  --slice-range: #b0573d;
+  --slice-on-ink: #1a0f24;
+}
+.slice-inner { max-width: 1240px; margin: 0 auto; padding: 128px 24px 88px; }
+.slice-page h1, .slice-page h2, .slice-page h3 { font-family: inherit; color: inherit; letter-spacing: -0.015em; text-wrap: balance; }
+.slice-page h1 { font-size: clamp(34px, 5vw, 56px); line-height: 1.05; font-weight: 700; margin: 0; max-width: 18em; }
+.slice-page h2 { font-size: clamp(26px, 3vw, 34px); line-height: 1.1; font-weight: 700; margin: 72px 0 0; }
+.slice-lead { font-size: 19px; margin: 18px 0 0; }
+.slice-note { color: var(--slice-soft); margin: 26px 0 0; font-size: 16px; }
+.slice-page a { text-underline-offset: 3px; }
+.slice-page :is(a, button, input, select, summary):focus-visible { outline: 3px solid var(--slice-cut); outline-offset: 3px; border-radius: 6px; }
+
+.slice-pie-full { fill: var(--slice-pie); }
+.slice-pie-unknown { fill: none; stroke: var(--slice-pie); stroke-width: 2; stroke-dasharray: 5 5; }
+.slice-pie-share { fill: var(--slice-cut); }
+.slice-pie-range { fill: var(--slice-range); }
+
+.slice-chart { list-style: none; margin: 44px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px 16px; }
+.slice-chart a { display: block; color: inherit; text-decoration: none; }
+.slice-chart svg { display: block; width: 100%; max-width: 170px; overflow: visible; }
+.slice-chart strong { display: block; font-size: 24px; line-height: 1.1; margin-top: 12px; }
+.slice-chart span { display: block; font-size: 15px; line-height: 1.3; margin-top: 4px; }
+.slice-chart a:hover span { text-decoration: underline; text-underline-offset: 3px; }
+
+.slice-controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; }
+.slice-controls :is(input, select, button), .slice-action {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--slice-rule); border-radius: 22px;
+  background: var(--slice-field); color: inherit; font: inherit; font-size: 16px; cursor: pointer;
+}
+.slice-controls input { flex: 1 1 220px; min-width: 0; cursor: text; }
+.slice-controls input::placeholder { color: var(--slice-soft); opacity: 1; }
+.slice-controls button[aria-pressed='true'] { background: var(--slice-ink); border-color: var(--slice-ink); color: var(--slice-on-ink); }
+.slice-count { margin: 16px 0 12px; font-size: 16px; color: var(--slice-soft); }
+
+.slice-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 36px; }
+.slice-list > li { border-top: 2px solid var(--slice-ink); padding: 18px 0 32px; display: grid; grid-template-columns: 68px minmax(0, 1fr); gap: 16px; align-content: start; }
+.slice-list svg { width: 68px; height: 68px; overflow: visible; }
+.slice-list h3 { font-size: 22px; line-height: 1.15; font-weight: 700; margin: 0; }
+.slice-list .slice-type { margin: 2px 0 0; font-size: 15px; color: var(--slice-soft); }
+.slice-list dl { margin: 10px 0 0; font-size: 16px; line-height: 1.4; }
+.slice-list dl div { margin-top: 6px; }
+.slice-list dt { display: inline; font-weight: 700; }
+.slice-list dt::after { content: ': '; }
+.slice-list dd { display: inline; margin: 0; }
+.slice-missing { color: var(--slice-soft); }
+.slice-sources { display: flex; flex-wrap: wrap; gap: 2px 18px; margin: 10px 0 0; font-size: 15px; }
+.slice-sources a { color: inherit; text-decoration: underline; padding: 4px 0; }
+
+.slice-foot { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 56px; }
+.slice-foot p { margin: 14px 0 0; }
+.slice-cite { border-left: 0; background: color-mix(in srgb, var(--slice-pie) 34%, transparent); border-radius: 14px; padding: 16px 18px; overflow-wrap: anywhere; }
+.slice-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.slice-action { font-weight: 600; }
+.slice-action:hover, .slice-controls button:hover { border-color: var(--slice-ink); }
+.slice-faq h3 { font-size: 20px; line-height: 1.25; font-weight: 700; margin: 26px 0 0; }
+.slice-faq p { margin: 6px 0 0; }
+.slice-next { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.slice-next a { color: inherit; text-decoration: underline; }
+
+@media (min-width: 640px) {
+  .slice-chart { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .slice-list { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1000px) {
+  .slice-chart { grid-template-columns: repeat(var(--slice-columns, 11), minmax(0, 1fr)); gap: 14px; }
+  .slice-chart strong { font-size: 20px; }
+  .slice-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .slice-foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .slice-pie-cut { transition: transform 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3); }
+  :is(.slice-chart a:hover, .slice-chart a:focus-visible, .slice-list > li:hover) .slice-pie-cut { transform: translate(var(--pull-x), var(--pull-y)); }
+}

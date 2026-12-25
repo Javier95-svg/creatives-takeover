@@ -115,6 +115,7 @@ const FOOTER_GROUPS = [
       { href: "/insighta", label: "Insighta" },
       { href: "/vc-search", label: "VC Search" },
       { href: "/accelerator-hunt", label: "Accelerator Hunt" },
+      { href: "/accelerator-terms", label: "Accelerator Terms Compared" },
       { href: "/pitch-deck-analyzer", label: "Pitch Deck Analyzer" },
       { href: "/email-templates", label: "Investor Email Templates" },
       { href: "/insighta-test", label: "Insighta Test" },
