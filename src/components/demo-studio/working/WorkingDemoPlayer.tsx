@@ -29,7 +29,6 @@ export default function WorkingDemoPlayer({ demo, showWatermark = true, classNam
   const at = state.tour === null ? null : Math.min(state.tour, demo.tour.length - 1);
   const step = at === null || editing ? null : demo.tour[at];
   const phone = demo.layout === 'phone';
-  const frame = useRef<HTMLDivElement>(null);
   const spotlight = step && step.screen === state.screen ? step.target : null;
 
   const listeners = useRef({ onStep, onComplete });
@@ -57,10 +56,10 @@ export default function WorkingDemoPlayer({ demo, showWatermark = true, classNam
   );
 
   const product = (
-    <div ref={frame} className={cn('relative overflow-hidden rounded-2xl border border-border shadow-xl', phone ? 'mx-auto h-[680px] max-h-[78vh] w-full max-w-[420px]' : 'h-[720px] max-h-[80vh]')}>
+    <div className={cn('relative overflow-hidden rounded-2xl border border-border shadow-xl', phone ? 'mx-auto h-[680px] max-h-[78vh] w-full max-w-[420px]' : 'h-[720px] max-h-[80vh]')}>
       <WorkingDemoApp demo={demo} state={state} send={send} spotlight={spotlight} editing={editing} />
       {step && !state.finished && (
-        <PointerCard frame={frame} target={spotlight} key={at}>
+        <PointerCard target={spotlight} key={at}>
           <p className="text-xs font-medium text-muted-foreground">{(at ?? 0) + 1} of {demo.tour.length}</p>
           <p className="mt-0.5 font-semibold">{step.title}</p>
           <p className="mt-1 text-sm text-muted-foreground">{step.body}</p>
@@ -100,13 +99,14 @@ export default function WorkingDemoPlayer({ demo, showWatermark = true, classNam
 }
 
 /** Sits next to its target, on whichever side has room, and never leaves the frame. */
-function PointerCard({ frame, target, children }: { frame: { readonly current: HTMLDivElement | null }; target: string | null; children: ReactNode }) {
+function PointerCard({ target, children }: { target: string | null; children: ReactNode }) {
   const card = useRef<HTMLDivElement>(null);
   const [place, setPlace] = useState<CSSProperties>({ left: 12, bottom: 12, opacity: 0 });
 
   useLayoutEffect(() => {
-    const box = frame.current;
     const self = card.current;
+    // Read from the page, not from a ref on the frame: React sets a parent's ref after this runs.
+    const box = self?.parentElement;
     if (!box || !self) return;
     const settle = () => {
       const area = box.getBoundingClientRect();
@@ -131,7 +131,7 @@ function PointerCard({ frame, target, children }: { frame: { readonly current: H
     const pane = box.querySelector('.wd-main');
     pane?.addEventListener('scroll', settle, { passive: true });
     return () => { watch.disconnect(); pane?.removeEventListener('scroll', settle); };
-  }, [frame, target]);
+  }, [target]);
 
   return <div ref={card} role="group" aria-label="Tour" aria-live="polite" className="absolute z-10 w-[min(320px,calc(100%-24px))] rounded-xl border border-border bg-card p-4 text-card-foreground shadow-2xl" style={place}>{children}</div>;
 }

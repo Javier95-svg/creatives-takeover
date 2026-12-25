@@ -122,7 +122,7 @@ function readBlock(raw: Raw, fallbackId: string): Block | null {
     }
     case 'stats': {
       const items = arr(raw.items).slice(0, 4).map((item): { label: string; value: string; note?: string; countOf?: string } => ({
-        label: str(item.label, 32), value: str(item.value, 16), ...optional('note', str(item.note, 40)), ...optional('countOf', idOf(item.countOf)),
+        label: str(item.label, 32), value: str(item.value, 24), ...optional('note', str(item.note, 40)), ...optional('countOf', idOf(item.countOf)),
       })).filter((item) => item.label && (item.value || item.countOf));
       return items.length ? { id, type: 'stats', items } : null;
     }

@@ -117,6 +117,8 @@ for (const name of ['bookly', 'mercado']) {
 
 test('the pointer card stays inside the frame and off its target when there is room', async ({ page }) => {
   await page.goto('/e2e/harness/working-demo.html#bookly');
+  // Seen from the very first step: a test can press a button nobody can see.
+  await expect(page.getByRole('group', { name: 'Tour' })).toHaveCSS('opacity', '1');
   await page.getByRole('button', { name: 'Next' }).click();
   const card = (await page.getByRole('group', { name: 'Tour' }).boundingBox())!;
   const target = (await page.locator('[data-spot]').boundingBox())!;
