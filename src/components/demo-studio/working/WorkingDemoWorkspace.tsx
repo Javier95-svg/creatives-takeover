@@ -10,12 +10,11 @@ import { cn } from '@/lib/utils';
 import type { WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
 import DemoEndActions from '@/components/demo-studio/player/DemoEndActions';
 import WorkingDemoEditor from './WorkingDemoEditor';
-import WorkingDemoPlayer, { type DemoView } from './WorkingDemoPlayer';
+import WorkingDemoPlayer from './WorkingDemoPlayer';
 
 interface WorkingDemoWorkspaceProps {
   initial: WorkingDemoV1;
   description: string;
-  view?: DemoView;
   theme?: DemoTheme;
   showWatermark?: boolean;
   onChange: (demo: WorkingDemoV1) => void;
@@ -28,7 +27,7 @@ interface WorkingDemoWorkspaceProps {
 }
 
 /** Play a demo, or change it. Used right after it is made and later on the saved page. */
-export default function WorkingDemoWorkspace({ initial, description, view, theme, showWatermark = true, onChange, onComplete, heading, actions, aside }: WorkingDemoWorkspaceProps) {
+export default function WorkingDemoWorkspace({ initial, description, theme, showWatermark = true, onChange, onComplete, heading, actions, aside }: WorkingDemoWorkspaceProps) {
   const changer = useWorkingDemoChanges(initial, onChange);
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -65,7 +64,7 @@ export default function WorkingDemoWorkspace({ initial, description, view, theme
         <WorkingDemoPlayer
           // A change to the screens starts the product again, so no half-done state survives it.
           key={editing ? 'edit' : 'play'}
-          demo={demo} view={editing ? 'stage' : view} showWatermark={showWatermark} onComplete={onComplete}
+          demo={demo} showWatermark={showWatermark} onComplete={onComplete}
           editing={editing ? { selected, onSelect: setSelected } : undefined}
           endSlot={<DemoEndActions theme={theme} mode="preview" color={demo.color} sendLabel={demo.end.cta} />}
         />

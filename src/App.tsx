@@ -213,8 +213,7 @@ const EmbedDemoPage = lazy(() => import("./pages/demo-studio/EmbedDemoPage"));
 const PublicLaunchPage = lazy(() => import("./pages/demo-studio/PublicLaunchPage"));
 const LaunchGalleryPage = lazy(() => import("./pages/demo-studio/LaunchGalleryPage"));
 const PMFSurveyPage = lazy(() => import("./pages/pmf/PMFSurveyPage"));
-const AdminWorkingDemoPage = lazy(() => import("./pages/admin/WorkingDemoPage"));
-const DemoStudioTryPage = lazy(() => import("./pages/demo-studio/TryPage"));
+const DemoStudioTryPage = lazy(() => import("./pages/demo-studio/WorkingDemoTryPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -463,7 +462,6 @@ function App() {
                         <Route path="/first-customer-sprint" element={<LegacyFirstCustomerProofRedirect />} />
                         <Route path="/first-customer-sprint/apply" element={<LegacyFirstCustomerProofRedirect />} />
                         <Route path="/admin/first-customer-sprint" element={<AdminRoute><AdminFirstCustomerSprintPage /></AdminRoute>} />
-                        <Route path="/admin/working-demo" element={<AdminRoute><AdminWorkingDemoPage /></AdminRoute>} />
                         <Route path="/admin/cohorts" element={<AdminRoute><AdminCohortsPage /></AdminRoute>} />
                         <Route path="/admin/cohorts/:cohortId" element={<AdminRoute><AdminCohortDetailPage /></AdminRoute>} />
                         {/* End-of-pilot summary for program staff and admins; cohort_dashboard_v1 checks access.

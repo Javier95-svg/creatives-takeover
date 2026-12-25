@@ -54,12 +54,12 @@ test('workspace requires resolved authentication and configuration', () => {
 test('every signed-in route inherits the workspace frame by default, including ones not listed anywhere', () => {
   for (const path of ['/', '/dashboard', '/dashboard/tasks', '/dashboard/routine', '/dashboard/files', '/dashboard/referral', '/icp-builder', '/demo-studio/projects/123/demos/456/edit', '/mentorship/mentors/123', '/co-founder/create', '/messages/name', '/profile/name', '/account', '/pricing', '/startup-pedia', '/startup-pedia/topics/validation', '/startup-pedia/minimum-viable-product',
     // Formerly fell back to the old signed-in navbar (2026-12-03).
-    '/build', '/about', '/enterprise', '/for-founders', '/contact', '/faq', '/terms', '/subscription-success', '/insighta', '/bizmap-ai', '/launches', '/join/abc', '/cohort/abc', '/prototypes/find-customers', '/dashboard-unrelated', '/a-route-added-later',
+    '/build', '/demo-studio/try', '/about', '/enterprise', '/for-founders', '/contact', '/faq', '/terms', '/subscription-success', '/insighta', '/bizmap-ai', '/launches', '/join/abc', '/cohort/abc', '/prototypes/find-customers', '/dashboard-unrelated', '/a-route-added-later',
     '/cohort-analytica', '/cohort-analytica/demo', '/cohort-analytica/some-program']) assert.ok(isWorkspaceRoute(path), path);
 });
 test('sign-in, onboarding, published outputs and own-shell pages keep their own layouts', () => {
   for (const path of ['/login', '/signup', '/sign-up', '/auth', '/auth/callback', '/forgot-password', '/reset-password', '/apply', '/unsubscribe', '/app-entry', '/onboarding', '/start', '/start/product', '/setup-quiz',
-    '/p/slug', '/demo', '/demo/123', '/embed/demo/123', '/w/slug', '/icp/123/public', '/icp/draft/abc', '/idea/slug', '/pmf-survey/slug', '/investor-updates/share/token', '/newspaper/rss.xml', '/stories/rss.xml', '/demo-studio/try', '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey']) assert.equal(isWorkspaceRoute(path), false, path);
+    '/p/slug', '/demo', '/demo/123', '/embed/demo/123', '/w/slug', '/icp/123/public', '/icp/draft/abc', '/idea/slug', '/pmf-survey/slug', '/investor-updates/share/token', '/newspaper/rss.xml', '/stories/rss.xml', '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey']) assert.equal(isWorkspaceRoute(path), false, path);
   assert.equal(isWorkspaceRoute('/login/'), false, 'a trailing slash does not escape the exclusion');
 });
 test('every admin page opens inside the workspace frame', () => {

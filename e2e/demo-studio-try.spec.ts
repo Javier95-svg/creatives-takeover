@@ -14,6 +14,12 @@ const PNG_1x1 = Buffer.from(
   'base64',
 );
 
+/** The screenshot page stays for links emailed before the working demo replaced it. */
+async function openOlderPage(page: Page) {
+  await page.route('**/functions/v1/load-demo-try-draft', (route) => route.fulfill({ status: 404, contentType: 'application/json', body: '{"success":false}' }));
+  await page.goto('/demo-studio/try?resume=older', { waitUntil: 'commit' });
+}
+
 /** The four required answers. Screenshots are added separately. */
 async function fillBrief(page: Page, description: string) {
   await page.getByLabel(/Describe your product/i).fill(description);
@@ -34,7 +40,7 @@ test('#4 no subscription_tiers request fires on the anonymous try route', async 
   });
 
   await page.goto('/demo-studio/try', { waitUntil: 'commit' });
-  await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Show it before you build it' })).toBeVisible();
   // Let any deferred boot queries fire before asserting none touched tiers.
   await page.waitForTimeout(2500);
 
@@ -64,7 +70,7 @@ test('#3 generate -> preview -> start over -> regenerate loop is clean (mocked g
     });
   });
 
-  await page.goto('/demo-studio/try', { waitUntil: 'commit' });
+  await openOlderPage(page);
   await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
   await fillBrief(page, 'A client feedback app for freelance designers that consolidates revisions and helps them deliver approved work faster.');
 
@@ -244,7 +250,7 @@ test('#2 a mid-save failure rolls back the project (no orphan; retries do not ac
     route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'injected upload failure' }) }),
   );
 
-  await page.goto('/demo-studio/try', { waitUntil: 'commit' });
+  await openOlderPage(page);
   await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
   await fillBrief(page, 'A client feedback app for freelance designers that consolidates revisions and helps them deliver approved work faster.');
 
@@ -264,7 +270,7 @@ test('#2 a mid-save failure rolls back the project (no orphan; retries do not ac
   await expect.poll(() => deletedProjectIds.length).toBeGreaterThanOrEqual(1);
   expect(createProjectCount, 'took the authenticated hydrate path').toBe(1);
   expect(deletedProjectIds, 'the created project was rolled back').toContain('proj-e2e-1');
-  await expect(page, 'did not navigate into the builder on failure').toHaveURL(/\/demo-studio\/try$/);
+  await expect(page, 'did not navigate into the builder on failure').toHaveURL(/\/demo-studio\/try/);
 
   // Attempt 2 (retry): every created project is still rolled back — the dashboard
   // never accumulates orphaned/duplicate projects.
@@ -292,7 +298,7 @@ test('an unreadable screenshot is named and left without a caption', async ({ pa
       }),
     }),
   );
-  await page.goto('/demo-studio/try', { waitUntil: 'commit' });
+  await openOlderPage(page);
   await fillBrief(page, 'A booking app for independent hairdressers who lose track of appointments across three calendars.');
   await page.locator('input[type="file"]').setInputFiles([
     { name: 'a.png', mimeType: 'image/png', buffer: PNG_1x1 },

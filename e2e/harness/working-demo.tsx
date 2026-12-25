@@ -2,13 +2,12 @@
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../../src/index.css';
-import WorkingDemoPlayer, { type DemoView } from '../../src/components/demo-studio/working/WorkingDemoPlayer';
+import WorkingDemoPlayer from '../../src/components/demo-studio/working/WorkingDemoPlayer';
 import { readWorkingDemo } from '../../supabase/functions/_shared/working-demo';
 import * as fixtures from '../../tests/fixtures/working-demos';
 import { exampleDemos } from '../../src/data/exampleDemos';
 
 const params = new URLSearchParams(location.search);
-const view = (params.get('view') ?? 'stage') as DemoView;
 const root = createRoot(document.getElementById('root')!);
 
 /** Runs the video and GIF export on a fixture. */
@@ -30,7 +29,7 @@ async function tryPage() {
   ]);
   root.render(
     <ThemeProvider><HelmetProvider><QueryClientProvider client={new QueryClient()}><AuthProvider>
-      <MemoryRouter initialEntries={[`/demo-studio/try${params.get('to') ?? ''}`]}><Page view={view} /></MemoryRouter><Toaster />
+      <MemoryRouter initialEntries={[`/demo-studio/try${params.get('to') ?? ''}`]}><Page /></MemoryRouter><Toaster />
     </AuthProvider></QueryClientProvider></HelmetProvider></ThemeProvider>,
   );
 }
@@ -40,5 +39,5 @@ else if (params.has('export')) root.render(<Export />);
 else {
   const example = params.get('example');
   const { demo } = readWorkingDemo(example ? exampleDemos[Number(example)].demo : fixtures[location.hash.slice(1) as keyof typeof fixtures] ?? fixtures.bookly);
-  root.render(<div className="p-4 sm:p-8">{demo && <WorkingDemoPlayer demo={demo} view={view} />}</div>);
+  root.render(<div className="p-4 sm:p-8">{demo && <WorkingDemoPlayer demo={demo} />}</div>);
 }

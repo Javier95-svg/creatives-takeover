@@ -726,7 +726,7 @@ async function main() {
     // before the page's own import() even starts, so its graph is preloaded too.
     for (const [route, source] of Object.entries({
       "/build": "src/pages/BuildPage.tsx",
-      "/demo-studio": "src/pages/demo-studio/TryPage.tsx",
+      "/demo-studio": "src/pages/demo-studio/WorkingDemoTryPage.tsx",
     })) {
       if (manifest[source]) preloads[route] = routePreloads(manifest, [source, "src/components/WorkspaceRouteFrame.tsx"]);
     }

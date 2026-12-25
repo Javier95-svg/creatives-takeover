@@ -35,7 +35,13 @@ async function* events(body: ReadableStream<Uint8Array>): AsyncGenerator<Record<
   }
 }
 
+/** The designs that fail our checks differ from run to run, so a second try usually succeeds. */
 export async function generateWorkingDemo(input: WorkingDemoRequest, onStage: (stage: DemoStage) => void = () => {}): Promise<WorkingDemoGeneration> {
+  return await runOnce(input, onStage) ?? await runOnce(input, onStage) ?? Promise.reject(new Error(RETRY));
+}
+
+/** Null when the design did not pass our checks; throws when trying again would not help. */
+async function runOnce(input: WorkingDemoRequest, onStage: (stage: DemoStage) => void): Promise<WorkingDemoGeneration | null> {
   const { data, error } = await supabase.functions.invoke('demo-studio-generator', {
     body: {
       draft: true, mode: 'working_demo', stream: true, description: input.description.trim(),
@@ -54,9 +60,9 @@ export async function generateWorkingDemo(input: WorkingDemoRequest, onStage: (s
       else answer = event;
     }
   }
+  if (answer?.errorCode === 'GENERATION_FAILED') return null;
   if (answer?.success === false) throw new Error(answer.error || RETRY);
   // Checked again here: whatever the network returned, only a sound demo is played.
   const { demo } = readWorkingDemo(answer?.demo, { wording: 'founder' });
-  if (!demo) throw new Error(RETRY);
-  return { demo, meta: answer?.meta };
+  return demo && { demo, meta: answer?.meta };
 }

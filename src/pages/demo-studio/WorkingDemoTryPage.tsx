@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, Hammer, ImagePlus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -6,38 +6,49 @@ import SEO from '@/components/SEO';
 import SoftGateModal from '@/components/auth/SoftGateModal';
 import Navigation from '@/components/Navigation';
 import DemoStudioWallpaper from '@/components/wallpapers/DemoStudioWallpaper';
-import WorkingDemoPlayer, { type DemoView } from '@/components/demo-studio/working/WorkingDemoPlayer';
+import WorkingDemoPlayer from '@/components/demo-studio/working/WorkingDemoPlayer';
 import WorkingDemoWorkspace from '@/components/demo-studio/working/WorkingDemoWorkspace';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
+import { useWorkspaceFrame } from '@/contexts/WorkspaceFrameContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { exampleDemos } from '@/data/exampleDemos';
 import { captureEvent } from '@/lib/analytics';
 import { rememberBuildPrompt } from '@/lib/demoStudio/buildHandoff';
-import { fileToDownscaledDataUrl } from '@/lib/demoStudio/tryDraft';
+import { fileToDownscaledDataUrl, readTryDraft } from '@/lib/demoStudio/tryDraft';
 import { generateWorkingDemo, type DemoStage } from '@/lib/demoStudio/workingDemo';
 import { draftPayload, keepDraft, keptDraft, readDraftPayload, type WorkingDemoDraft } from '@/lib/demoStudio/workingDemoDraft';
 import { saveWorkingDemo, WORKING_DEMO_THEME } from '@/lib/demoStudio/workingDemoSave';
+import { rememberIntendedAccountType } from '@/lib/intendedAccountType';
+import { trackJourneyEvent } from '@/lib/journeyOutcomes';
+import { trackCurrentActivationJourneyEvent } from '@/lib/retentionSystem';
+import { rememberToolHandoff } from '@/lib/toolHandoff';
 import { claimDemoGuestArtifact, createDemoGuestArtifact, loadDemoGuestArtifact, type DemoGuestArtifactRef } from '@/lib/guestActivationArtifacts';
 import { resolveIcpSource } from '@/lib/icpHandoffSource';
 import { icpArtifactToDemoBrief } from '@/lib/icpToDemoBrief';
 import { cn } from '@/lib/utils';
 
+/** The older screenshot page, for links and drafts made with it. */
+const OlderTryPage = lazy(() => import('./TryPage'));
+
+const TRY_PATH = '/demo-studio/try';
 const MAX_SHOTS = 3;
 interface Shot { file: File; url: string }
 
 /** One sentence in, a clickable product out. Guests play all of it; an account is for keeping and sharing it. */
-export default function WorkingDemoTryPage({ path = '/demo-studio/try', view = 'stage' }: { path?: string; view?: DemoView }) {
+function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
   const { user, loading: authLoading } = useAuth();
+  const framed = useWorkspaceFrame();
   const { subscriptionData } = useSubscription({ fetchTiers: false });
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const guest = params.get('guest');
   const returning = params.get('hydrate') === '1';
+  const seed = (params.get('seed') ?? '').trim().slice(0, 5000);
 
-  const [description, setDescription] = useState((params.get('seed') ?? '').trim().slice(0, 5000));
+  const [description, setDescription] = useState(seed);
   const [audience, setAudience] = useState('');
   const [problem, setProblem] = useState('');
   const [fromIcp, setFromIcp] = useState(false);
@@ -61,6 +72,13 @@ export default function WorkingDemoTryPage({ path = '/demo-studio/try', view = '
     keepDraft(next);
   }, []);
   useEffect(() => () => { run.current += 1; }, []);
+
+  // A guest who arrived with an idea is not asked for it again after signing up.
+  useEffect(() => {
+    if (!seed || authLoading || user || returning) return;
+    rememberToolHandoff({ mode: 'product', tool: 'demo_studio', seed });
+    rememberIntendedAccountType('founder');
+  }, [authLoading, returning, seed, user]);
 
   // Someone who already described their customer does not do it twice.
   useEffect(() => {
@@ -102,8 +120,10 @@ export default function WorkingDemoTryPage({ path = '/demo-studio/try', view = '
     let active = true;
     void (async () => {
       try {
-        const item = guest ? readDraftPayload((await loadDemoGuestArtifact(guest)).draft) : keptDraft();
+        const older = guest ? (await loadDemoGuestArtifact(guest)).draft : null;
+        const item = guest ? readDraftPayload(older) : keptDraft();
         if (!active) return;
+        if (!item && ((older && (older as { kind?: string }).kind !== 'working_demo') || (!guest && readTryDraft()))) { onOlderDraft(); return; }
         if (!item) throw new Error('This demo link has expired. Describe your product again to make a new one.');
         show(item);
         if (returning && user) await save(item, guest ?? undefined);
@@ -123,11 +143,17 @@ export default function WorkingDemoTryPage({ path = '/demo-studio/try', view = '
     setError('');
     setExample(null);
     setStage({ stage: 'designing' });
+    const activation = { tool: 'demo_studio_try', source: 'demo_try', input_mode: 'working_demo', screenshot_count: shots.length, is_authenticated: Boolean(user) };
+    const journey = { tool: 'demo_studio' as const, artifact_type: 'interactive_demo_preview', source: 'demo_try' };
+    captureEvent('activation_first_input_submitted', activation);
+    trackJourneyEvent('journey_aha_started', { ...journey, outcome_status: 'draft' });
     captureEvent('working_demo_started', { screenshots: shots.length, has_icp: fromIcp, is_authenticated: Boolean(user) });
     try {
       const screenshots = await Promise.all(shots.map((shot) => fileToDownscaledDataUrl(shot.file, 1024, 0.8)));
       const result = await generateWorkingDemo({ description, audience, problem, screenshots }, (now) => { if (run.current === mine) setStage(now); });
       if (run.current !== mine) return;
+      if (user) void trackCurrentActivationJourneyEvent(user.id, 'activation_first_output_generated', activation).then((done) => { if (!done) captureEvent('activation_first_output_generated', activation); });
+      else captureEvent('activation_first_output_generated', activation);
       captureEvent('working_demo_generated', { duration_ms: result.meta?.ms, repaired: result.meta?.repaired, screenshots: shots.length });
       const unread = result.demo.screenshots?.filter((shot) => !shot.legible) ?? [];
       if (unread.length) toast.info(`We could not read screenshot ${unread.map((shot) => shot.index + 1).join(' and ')}, so it is not in the demo.`);
@@ -157,19 +183,19 @@ export default function WorkingDemoTryPage({ path = '/demo-studio/try', view = '
     setShots((now) => [...now, ...images.slice(0, MAX_SHOTS - now.length).map((file) => ({ file, url: URL.createObjectURL(file) }))]);
   };
 
-  const returnPath = stored ? `${path}?hydrate=1&guest=${encodeURIComponent(stored.resumeToken)}` : `${path}?hydrate=1`;
+  const returnPath = stored ? `${TRY_PATH}?hydrate=1&guest=${encodeURIComponent(stored.resumeToken)}` : `${TRY_PATH}?hydrate=1`;
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-background">
       <DemoStudioWallpaper />
       <Navigation />
-      <main className="relative z-10 mx-auto w-full max-w-7xl px-4 pb-14 pt-28 sm:px-6 sm:pt-32">
-      <SEO title="Turn an idea into a clickable demo | Demo Studio" description="Describe your product and get a working demo you can click through and share." noindex={path !== '/demo-studio/try'} />
+      <main className={cn('relative z-10 mx-auto w-full max-w-7xl px-4 pb-14 sm:px-6', framed ? 'pt-8' : 'pt-28 sm:pt-32')}>
+      <SEO title="Demo Studio: turn an idea into a clickable demo" description="Describe your product and get a working demo you can click through and share." url="/demo-studio" />
       {saving && returning ? (
         <p className="flex min-h-[50vh] items-center justify-center gap-3 text-muted-foreground" role="status"><Loader2 className="h-5 w-5 animate-spin" />Saving your demo</p>
       ) : draft && !stage ? (
         <WorkingDemoWorkspace
-          key={version} initial={draft.demo} description={draft.description} view={view} theme={WORKING_DEMO_THEME}
+          key={version} initial={draft.demo} description={draft.description} theme={WORKING_DEMO_THEME}
           onChange={(demo) => { const next = { ...draft, demo }; latest.current = next; keepDraft(next); setStored(null); }}
           onComplete={() => captureEvent('working_demo_completed', { surface: 'try', is_authenticated: Boolean(user) })}
           heading={(
@@ -235,7 +261,7 @@ export default function WorkingDemoTryPage({ path = '/demo-studio/try', view = '
                   </button>
                 ))}
               </div>
-              {example !== null && <WorkingDemoPlayer key={example} className="mt-6" view={view} demo={exampleDemos[example].demo} />}
+              {example !== null && <WorkingDemoPlayer key={example} className="mt-6" demo={exampleDemos[example].demo} />}
             </section>
           )}
         </>
@@ -249,6 +275,15 @@ export default function WorkingDemoTryPage({ path = '/demo-studio/try', view = '
       </main>
     </div>
   );
+}
+
+export default function WorkingDemoTryPage() {
+  const [params] = useSearchParams();
+  // Emailed "resume" links belong to the older page. It clears the token from the
+  // address once it has the demo, so this is decided once and then kept.
+  const [older, setOlder] = useState(() => Boolean(params.get('resume')) && params.get('hydrate') !== '1');
+  if (older) return <Suspense fallback={null}><OlderTryPage /></Suspense>;
+  return <WorkingDemoTry onOlderDraft={() => setOlder(true)} />;
 }
 
 /** Only what is really happening: each line is reported by the server as it starts. */

@@ -56,3 +56,12 @@ test('a stranger opens the link, plays to the end and sees the mark', async ({ p
   await expect(page.getByPlaceholder(/email/i).or(page.getByLabel(/email/i)).first()).toBeVisible();
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/public-end.png`, fullPage: true });
 });
+
+test('a signed-in founder makes a demo inside the workspace, with one menu', async ({ page }) => {
+  await signIn(page);
+  await serve(page, 'draft');
+  await page.goto('/demo-studio/try');
+  await expect(page.getByRole('heading', { name: 'Show it before you build it' })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole('link', { name: 'Join Today' })).toHaveCount(0);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/try-in.png`, fullPage: true });
+});

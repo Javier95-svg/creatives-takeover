@@ -10,7 +10,7 @@ export const APP_ENTRY_PATH = '/app-entry';
 const FLOW_ROUTES = ['/auth', '/auth/callback', '/login', '/signup', '/sign-up', '/forgot-password', '/reset-password',
   '/apply', '/unsubscribe', '/app-entry', '/onboarding', '/start', '/start/product', '/setup-quiz'];
 /** Pages that exist to be seen by people outside the platform, or that bring their own shell. */
-const OWN_LAYOUT_ROUTES = ['/demo', '/demo-studio/try', '/newspaper/rss.xml', '/stories/rss.xml',
+const OWN_LAYOUT_ROUTES = ['/demo', '/newspaper/rss.xml', '/stories/rss.xml',
   '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey'];
 /** Published outputs: launch pages, waitlists, public demos, surveys, shared drafts and scores. */
 const PUBLIC_OUTPUT_PREFIXES = ['/p/', '/w/', '/demo/', '/pmf-survey/', '/idea/', '/icp/draft/'];

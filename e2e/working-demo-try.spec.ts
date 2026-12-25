@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
-import { bookly } from '../tests/fixtures/working-demos';
+import * as fixtures from '../tests/fixtures/working-demos';
+
+const { bookly } = fixtures;
 
 const json = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'content-type': 'application/json' };
 const sse = { ...json, 'content-type': 'text/event-stream' };
@@ -72,12 +74,19 @@ test('asking for a change sends the demo and the words, and undo brings the old 
 });
 
 test('when it does not work the visitor is told, and keeps their words', async ({ page }) => {
-  await serve(page, () => lines({ stage: 'designing' }, { success: false, error: 'Your demo did not finish. Your description is kept; please try again.' }));
+  await serve(page, () => lines({ stage: 'designing' }, { success: false, error: 'Your demo did not finish. Your description is kept; please try again.', errorCode: 'GENERATION_FAILED' }));
   await page.goto('/e2e/harness/working-demo.html?try=1');
   await page.getByLabel('Describe your product').fill('A booking app for hairdressers');
   await page.getByRole('button', { name: 'Make my demo' }).click();
   await expect(page.getByRole('alert')).toContainText('did not finish');
   await expect(page.getByLabel('Describe your product')).toHaveValue('A booking app for hairdressers');
+});
+
+test('a design that fails our checks is tried once more, without bothering the visitor', async ({ page }) => {
+  let tries = 0;
+  await serve(page, () => (tries += 1) === 1 ? lines({ stage: 'designing' }, { success: false, error: 'No.', errorCode: 'GENERATION_FAILED' }) : works());
+  await make(page);
+  expect(tries).toBe(2);
 });
 
 test('a guest link opens the same demo on another device', async ({ page }) => {
@@ -86,20 +95,28 @@ test('a guest link opens the same demo on another device', async ({ page }) => {
   await expect(page.getByRole('heading', { level: 1, name: 'Resumed' })).toBeVisible();
 });
 
-for (const view of ['stage', 'script', 'pointer']) {
-  test(`the tour works from start to end in the ${view} look, and nothing spills on a phone`, async ({ page }) => {
+test('a draft from the older screenshot page opens there, not as an expired link', async ({ page }) => {
+  await serve(page, works);
+  await page.route('**/functions/v1/guest-activation-artifacts', (route) => route.fulfill({ status: 200, headers: json, body: JSON.stringify({ success: true, draft: { kind: 'demo_story', productName: 'Old one' } }) }));
+  await page.goto(`/e2e/harness/working-demo.html?try=1&to=${encodeURIComponent(`?guest=${'r'.repeat(43)}`)}`);
+  await expect(page.getByRole('heading', { name: /Create an interactive product demo/i })).toBeVisible();
+});
+
+for (const name of ['bookly', 'mercado']) {
+  test(`the tour of ${name} works from start to end, and nothing spills on a phone`, async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 760 });
-    await page.goto(`/e2e/harness/working-demo.html?view=${view}#bookly`);
-    for (let step = 0; step < bookly.tour.length - 1; step += 1) await page.getByRole('button', { name: 'Next' }).click();
+    await page.goto(`/e2e/harness/working-demo.html#${name}`);
+    const demo = fixtures[name as 'bookly' | 'mercado'];
+    for (let step = 0; step < demo.tour.length - 1; step += 1) await page.getByRole('button', { name: 'Next' }).click();
     await page.getByRole('button', { name: 'Finish' }).click();
-    await expect(page.getByText(bookly.end.headline)).toBeVisible();
+    await expect(page.getByText(demo.end.headline)).toBeVisible();
     await expect(page.locator('[data-demo-watermark]')).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
 
 test('the pointer card stays inside the frame and off its target when there is room', async ({ page }) => {
-  await page.goto('/e2e/harness/working-demo.html?view=pointer#bookly');
+  await page.goto('/e2e/harness/working-demo.html#bookly');
   await page.getByRole('button', { name: 'Next' }).click();
   const card = (await page.getByRole('group', { name: 'Tour' }).boundingBox())!;
   const target = (await page.locator('[data-spot]').boundingBox())!;

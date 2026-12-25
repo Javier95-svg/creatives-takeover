@@ -6,7 +6,7 @@ import { inkOn } from '@/lib/demoStudio/workingDemoRuntime';
 import type { DemoTheme } from '@/lib/demoStudio/types';
 import { normalizePostUrl } from '@/lib/postLinks';
 import type { WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
-import WorkingDemoPlayer, { type DemoView } from './WorkingDemoPlayer';
+import WorkingDemoPlayer from './WorkingDemoPlayer';
 
 interface LiveWorkingDemoProps {
   demo: WorkingDemoV1;
@@ -17,13 +17,12 @@ interface LiveWorkingDemoProps {
   projectId?: string | null;
   demoId?: string | null;
   showWatermark?: boolean;
-  view?: DemoView;
   className?: string;
   onComplete?: () => void;
 }
 
 /** A working demo as its viewers get it: counted, and with a way to answer at the end. */
-export default function LiveWorkingDemo({ demo, theme, mode = 'preview', embedded = false, projectId = null, demoId = null, showWatermark = true, view, className, onComplete }: LiveWorkingDemoProps) {
+export default function LiveWorkingDemo({ demo, theme, mode = 'preview', embedded = false, projectId = null, demoId = null, showWatermark = true, className, onComplete }: LiveWorkingDemoProps) {
   const live = mode === 'live' && Boolean(demoId);
   const total = demo.tour.length;
   const href = theme?.endCtaHref?.startsWith('/') && !theme.endCtaHref.startsWith('//') ? theme.endCtaHref : theme?.endCtaHref ? normalizePostUrl(theme.endCtaHref) : null;
@@ -36,7 +35,7 @@ export default function LiveWorkingDemo({ demo, theme, mode = 'preview', embedde
 
   return (
     <WorkingDemoPlayer
-      demo={demo} view={view} showWatermark={showWatermark} className={className}
+      demo={demo} showWatermark={showWatermark} className={className}
       onStep={(index) => { if (live) void trackDemoEvent('demo_step', { projectId, demoId, meta: { step_index: index } }); }}
       onComplete={() => {
         if (live) void trackDemoEvent('demo_complete', { projectId, demoId, dedupeKey: `complete_${demoId}`, meta: { total_steps: total, kind: 'working_demo' } });
