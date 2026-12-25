@@ -9,6 +9,7 @@ import { cleanString, forbiddenCopyTerms, placeholderCopyPattern } from "../_sha
 import { sanitizeDraftSteps } from "../_shared/demo-draft-storyboard.ts";
 import { generateJsonText, hasTextProvider } from "../_shared/json-generation.ts";
 import { loadProjectContext } from "../_shared/project-context.ts";
+import { generateWorkingDemo, WorkingDemoError } from "../_shared/working-demo-generation.ts";
 import { FAKE_VALUE_TRAP_GUIDE, normalizeFakeValueFlags } from "../_shared/fake-value.ts";
 
 // Anonymous "/demo-studio/try" draft previews are uncharged, so cap them per IP.
@@ -19,7 +20,7 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, idempotency-key",
 };
 
-type Mode = "full_kit" | "storyboard" | "vsl_scripts" | "launch_copy" | "story";
+type Mode = "full_kit" | "storyboard" | "vsl_scripts" | "launch_copy" | "story" | "working_demo";
 
 interface DemoStudioGeneratorRequest {
   mode?: Mode;
@@ -388,7 +389,7 @@ function draftSuccessResponse(body: DemoStudioGeneratorRequest, stepCount: 2 | 3
  * rejected wholesale, so visitors keep the AI copy that IS usable.
  */
 async function handleDraft(req: Request, body: DemoStudioGeneratorRequest): Promise<Response> {
-  if (body.mode && body.mode !== "storyboard" && body.mode !== "story") {
+  if (body.mode && !["storyboard", "story", "working_demo"].includes(body.mode)) {
     return new Response(JSON.stringify({ success: false, error: "Draft previews support storyboard mode only", errorCode: "VALIDATION_FAILED" }), {
       status: 400,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -466,6 +467,7 @@ async function handleDraft(req: Request, body: DemoStudioGeneratorRequest): Prom
       });
     }
   }
+  if (body.mode === "working_demo") return await handleWorkingDemo(body, aiAvailable);
   if (!aiAvailable) {
     console.warn("demo-studio draft: no AI provider key; returning fallback storyboard");
     return draftSuccessResponse(body, stepCount, "openai_missing");
@@ -491,6 +493,58 @@ async function handleDraft(req: Request, body: DemoStudioGeneratorRequest): Prom
   } catch (aiError) {
     console.warn("demo-studio draft: generator failed; returning fallback storyboard", aiError);
     return draftSuccessResponse(body, stepCount, "generator_fallback");
+  }
+}
+
+/**
+ * The clickable product (Phase 2). Not linked from any page yet: it stays out
+ * of sight until it passes its quality gate. No fallback on purpose, because a
+ * template would be a fake demo; the visitor gets an honest error instead.
+ */
+async function handleWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: boolean): Promise<Response> {
+  const reply = (status: number, payload: Record<string, unknown>) => new Response(JSON.stringify(payload), {
+    status, headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+  const description = typeof body.description === "string" ? body.description.trim() : "";
+  if (description.length < 3 || description.length > 5000) {
+    return reply(400, { success: false, error: "Describe your product in a sentence (up to 5,000 characters).", errorCode: "VALIDATION_FAILED" });
+  }
+  if (!aiAvailable) {
+    return reply(503, { success: false, error: "Demos are temporarily unavailable. Your description is kept; please retry shortly.", errorCode: "SERVICE_UNAVAILABLE" });
+  }
+  const started = Date.now();
+  try {
+    const result = await generateWorkingDemo({
+      description,
+      audience: cleanString(body.brief?.audience, 300),
+      problem: cleanString(body.brief?.problem, 300),
+      screenshots: usableScreenshots(body),
+    }, (request) => generateJsonText({
+      label: "working-demo",
+      feature: "WORKING_DEMO",
+      system: request.system,
+      prompt: request.prompt,
+      images: request.images,
+      temperature: 0.6,
+      maxTokens: 9000,
+      timeoutMs: request.timeoutMs,
+      openaiModel: "gpt-4o",
+    }));
+    return reply(200, {
+      success: true,
+      demo: result.demo,
+      meta: { repaired: result.repaired, ms: Date.now() - started, inputTokens: result.inputTokens, outputTokens: result.outputTokens },
+    });
+  } catch (error) {
+    const known = error instanceof WorkingDemoError ? error : null;
+    console.warn("working demo failed", known ? known.faults.slice(0, 10) : error);
+    if (known?.screenshots) {
+      return reply(422, { success: false, error: "We could not read those screenshots. Try sharper, uncropped ones, or build from your description alone.", errorCode: "SCREENSHOTS_UNREADABLE", screenshots: known.screenshots });
+    }
+    return reply(502, {
+      success: false, error: "Your demo did not finish. Your description is kept; please try again.", errorCode: "GENERATION_FAILED",
+      ...(known ? { faults: known.faults.slice(0, 20) } : {}),
+    });
   }
 }
 

@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { demoElements, readWorkingDemo, type WorkingDemoV1 } from '../supabase/functions/_shared/working-demo.ts';
+import { generateWorkingDemo, WorkingDemoError, workingDemoPrompt } from '../supabase/functions/_shared/working-demo-generation.ts';
+import { initialDemoState, inkOn, reduceDemo, type DemoState } from '../src/lib/demoStudio/workingDemoRuntime.ts';
+import { bookly, mercado } from './fixtures/working-demos.ts';
+
+type Draft = typeof bookly;
+const read = (value: unknown): WorkingDemoV1 => {
+  const { demo, errors } = readWorkingDemo(value);
+  assert.ok(demo, errors.join('\n'));
+  return demo;
+};
+const broken = (change: (draft: any) => void): string[] => {
+  const draft: Draft = structuredClone(bookly);
+  change(draft);
+  const { demo, errors } = readWorkingDemo(draft);
+  assert.equal(demo, null);
+  return errors;
+};
+
+for (const [name, source] of [['work tool', bookly], ['phone app in Spanish', mercado]] as const) {
+  test(`${name}: every control does something`, () => {
+    const demo = read(source);
+    demoElements(demo).forEach((element, id) => {
+      if (!element.interactive) return;
+      const before: DemoState = { ...initialDemoState(demo), tour: null, screen: element.screen };
+      if (element.block?.type === 'list' && element.block.id === id && element.block.style !== 'checklist') return; // filter chips, below
+      const after = reduceDemo(demo, before, { type: element.block?.type === 'board' && element.block.id !== id ? 'move' : 'press', id });
+      assert.notDeepEqual(after, before, `${id} does nothing`);
+    });
+  });
+
+  test(`${name}: Next alone plays the whole tour, and doing each step does too`, () => {
+    const demo = read(source);
+    for (const mode of ['next', 'do'] as const) {
+      let state = initialDemoState(demo);
+      demo.tour.forEach((step, index) => {
+        assert.equal(state.tour, index);
+        assert.equal(state.screen, demoElements(demo).get(step.target)?.screen, `step ${index + 1} is on its screen`);
+        const element = demoElements(demo).get(step.target)!;
+        const press = mode === 'do' && element.interactive && !(element.block?.type === 'list' && element.block.id === step.target);
+        state = reduceDemo(demo, state, press ? { type: 'press', id: step.target } : { type: 'next' });
+      });
+      assert.equal(state.finished, true);
+    }
+  });
+
+  test(`${name}: reading a saved demo again changes nothing`, () => {
+    const demo = read(source);
+    assert.deepEqual(read(JSON.parse(JSON.stringify(demo))), demo);
+  });
+}
+
+test('a submitted form shows what the viewer typed, at the top, even under a filter', () => {
+  const demo = read(bookly);
+  let state = reduceDemo(demo, { ...initialDemoState(demo), tour: null }, { type: 'filter', list: 'bookings', filter: 'Colour' });
+  state = reduceDemo(demo, state, { type: 'submit', id: 'book-form', values: { who: 'Mina', what: 'Blow-dry', when: '' } });
+  assert.equal(state.screen, 'today');
+  assert.equal(state.added.bookings[0].title, 'Mina');
+  assert.equal(state.added.bookings[0].meta, 'Blow-dry · Tuesday 14:15');
+  assert.equal(state.filters.bookings, undefined);
+});
+
+test('a confirmation does not follow the viewer into the next step', () => {
+  const demo = read(bookly);
+  let state = initialDemoState(demo);
+  for (let i = 0; i < 3; i += 1) state = reduceDemo(demo, state, { type: 'next' });
+  assert.match(state.toast?.text ?? '', /Booked/);
+  assert.equal(reduceDemo(demo, state, { type: 'next' }).toast, null);
+});
+
+test('the checker names each kind of fault', () => {
+  const cases: Array<[RegExp, (draft: any) => void]> = [
+    [/not a screen/, (d) => { d.screens[0].blocks[2].items[0].action.screen = 'nowhere'; }],
+    [/every button needs a label and an action/, (d) => { d.screens[0].blocks[2].items[0].action = {}; }],
+    [/action that does nothing/, (d) => { d.screens[0].blocks[1].items[2].action = { type: 'explode' }; }],
+    [/already on/, (d) => { d.screens[0].blocks[2].items[0].action.screen = 'today'; }],
+    [/not a list block/, (d) => { d.screens[1].blocks[1].action.list = 'week'; }],
+    [/target "ghost" does not exist/, (d) => { d.tour[1].target = 'ghost'; }],
+    [/used twice/, (d) => { d.screens[2].blocks[1].items[0].id = 'sam'; }],
+    [/claim nobody has proven \("40%"\)/, (d) => { d.tagline = 'Cut no-shows by 40%'; }],
+    [/claim nobody has proven/, (d) => { d.tour[0].body = 'Trusted by salons everywhere.'; }],
+    [/is filler/, (d) => { d.screens[0].blocks[1].items[0].title = 'Client 1'; }],
+    [/is filler/, (d) => { d.tour[0].body = 'Hello [your name], welcome.'; }],
+    [/web address/, (d) => { d.screens[0].subtitle = 'See https://evil.example'; }],
+    [/remove the word "seamless"/, (d) => { d.end.headline = 'A seamless day'; }],
+    [/needs a realistic example value/, (d) => { d.screens[1].blocks[1].fields[0].value = ''; }],
+    [/needs 3 to 5/, (d) => { d.screens = d.screens.slice(0, 2); }],
+    [/needs 4 to 6 steps/, (d) => { d.tour = d.tour.slice(0, 3); }],
+    [/must visit at least 2 screens/, (d) => { d.tour.forEach((s: any) => { s.target = 'new-booking'; }); }],
+    [/at least 2 steps must point/, (d) => { d.tour.forEach((s: any, i: number) => { s.target = i ? 'today-stats' : 'week'; }); }],
+    [/not a known block/, (d) => { d.screens[0].blocks[0] = { type: 'html', body: '<script>alert(1)</script>' }; }],
+  ];
+  for (const [pattern, change] of cases) assert.ok(broken(change).some((error) => pattern.test(error)), String(pattern));
+  for (const junk of [null, 'x', [], {}, { screens: 'no' }]) assert.equal(readWorkingDemo(junk).demo, null);
+});
+
+test('ordinary sample numbers are not mistaken for claims or filler', () => {
+  const draft = structuredClone(bookly) as any;
+  draft.screens[0].blocks[1].items[0].meta = 'Card 4242, 20% deposit paid';
+  draft.screens[0].blocks[0].items[1].value = '62%';
+  read(draft);
+});
+
+test('one repair, told exactly what broke, then an honest error', async () => {
+  const bad = structuredClone(bookly) as any;
+  bad.tour[1].target = 'ghost';
+  const prompts: string[] = [];
+  const answers = [bad, bookly];
+  const result = await generateWorkingDemo({ description: 'A booking app' }, async ({ prompt }) => { prompts.push(prompt); return { text: JSON.stringify(answers.shift()), inputTokens: 10, outputTokens: 20 }; });
+  assert.equal(result.repaired, true);
+  assert.deepEqual([result.inputTokens, result.outputTokens], [20, 40]);
+  assert.match(prompts[1], /target "ghost" does not exist/);
+
+  let calls = 0;
+  await assert.rejects(
+    generateWorkingDemo({ description: 'A booking app' }, async () => { calls += 1; return { text: 'not json' }; }),
+    (error: unknown) => error instanceof WorkingDemoError && error.faults[0] === 'the answer was not valid JSON',
+  );
+  assert.equal(calls, 2);
+});
+
+test('screenshots nobody can read end in a question, never a guess', async () => {
+  const guessed = { ...bookly, screenshots: [{ index: 0, legible: false, note: 'Too blurry' }] };
+  let calls = 0;
+  await assert.rejects(
+    generateWorkingDemo({ description: 'A booking app', screenshots: ['data:image/png;base64,AA=='] }, async () => { calls += 1; return { text: JSON.stringify(guessed) }; }),
+    (error: unknown) => error instanceof WorkingDemoError && error.screenshots?.[0].note === 'Too blurry',
+  );
+  assert.equal(calls, 1);
+  assert.match(workingDemoPrompt({ description: 'x', screenshots: ['a'] }), /never rebuild or guess/);
+  assert.doesNotMatch(workingDemoPrompt({ description: 'x' }), /SCREENSHOTS/);
+});
+
+test('button text stays readable on any brand colour', () => {
+  assert.equal(inkOn('#f2c230'), '#111111');
+  assert.equal(inkOn('#8a3f72'), '#ffffff');
+});
