@@ -9,7 +9,7 @@
 // Re-check before editing a value, and update ACCELERATOR_TERMS_CHECKED_AT,
 // or set checkedAt on the programs you re-checked if you did not check them all.
 
-export const ACCELERATOR_TERMS_CHECKED_AT = "2026-11-23";
+export const ACCELERATOR_TERMS_CHECKED_AT = "2026-12-25";
 
 export interface AcceleratorTerms {
   slug: string;
@@ -27,7 +27,7 @@ export interface AcceleratorTerms {
   note?: string;
   /** Official pages where the values above are stated. */
   sources: string[];
-  /** YYYY-MM-DD this program was last re-checked, when later than ACCELERATOR_TERMS_CHECKED_AT. */
+  /** YYYY-MM-DD this program was last re-checked, when different from ACCELERATOR_TERMS_CHECKED_AT. */
   checkedAt?: string;
 }
 
@@ -151,7 +151,7 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     model: "Hard-tech accelerator",
     summary:
       "HAX's first investment is $250,000 ($150,000 cash plus $100,000 in kind) on a post-money SAFE with no valuation cap, with a six-month residency.",
-    investment: "$250,000 first investment ($150,000 cash + $100,000 in kind); up to $550,000 in initial pre-seed funding",
+    investment: "$250,000 first investment ($150,000 cash + $100,000 in kind); up to $500,000 or $550,000 in initial pre-seed funding (its two pages differ)",
     equity: "Post-money SAFE with no valuation cap",
     duration: "Six-month residency",
     location: "Newark, New Jersey for most teams; also Shenzhen, Pune and Tokyo",
@@ -277,9 +277,10 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     slug: "google-for-startups-black-founders-fund",
     name: "Google for Startups Black Founders Fund",
     model: "Non-dilutive fund",
-    summary: "The Google for Startups Black Founders Fund provides cash awards without taking equity.",
+    summary: "The Google for Startups Black Founders Fund provided cash awards without taking equity. Google now describes the fund in the past tense.",
     investment: "Cash awards",
     equity: "None",
+    note: "Google's page now describes this fund in the past tense, so confirm it is still open before planning around it.",
     sources: ["https://startup.google.com/programs/black-founders-fund/"],
   },
   {
@@ -318,9 +319,12 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     slug: "launch-accelerator",
     name: "LAUNCH Accelerator",
     model: "Accelerator",
-    summary: "LAUNCH Accelerator offers $125,000 in funding and 14 weeks of building.",
+    summary: "LAUNCH Accelerator invests $125,000 for 7% equity and charges no program fees. It runs for 14 weeks, mostly online.",
     investment: "$125,000",
+    equity: "7%",
+    fee: "None",
     duration: "14 weeks",
+    location: "Mostly online, with two or three in-person sessions in San Francisco",
     sources: ["https://launchaccelerator.co/"],
   },
   {
@@ -372,7 +376,6 @@ export const ACCELERATOR_TERMS: AcceleratorTerms[] = [
     model: "Accelerator and pre-seed fund",
     summary: "Catalyst Fund invests $200,000 in pre-seed climate adaptation and resilience startups in Africa, with follow-on at seed and Series A.",
     investment: "$200,000, with follow-on at seed and Series A",
-    duration: "About six months",
     sources: ["https://www.thecatalystfund.com/"],
   },
   {
