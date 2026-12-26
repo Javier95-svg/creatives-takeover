@@ -249,7 +249,7 @@
 .acq-funnel__flow .is-2 { fill-opacity: 0.7; }
 .acq-funnel__flow .is-3 { fill-opacity: 0.5; }
 .acq-funnel__flow .is-4 { fill-opacity: 0.32; }
-.acq-funnel__flow .is-drop { fill: var(--acq-muted); fill-opacity: 0.22; }
+.acq-funnel__flow .is-5 { fill-opacity: 0.2; }
 
 .acq-funnel__totals {
   display: grid;
@@ -458,9 +458,9 @@
   .acq-steps { grid-template-columns: minmax(0, 1fr); }
   .acq-track__points { grid-template-columns: minmax(0, 1fr); }
   .acq-table th,
-  .acq-table td { padding: 12px 10px; }
-  .acq-table tr > :nth-child(2),
-  .acq-table tr > :nth-child(4) { display: none; }
+  .acq-table td { padding: 12px 5px; }
+  /* Phones keep contacted, applied and qualified, like the hero board. */
+  .acq-table tr > :nth-child(3) { display: none; }
   .acq-table td { font-size: 16px; }
   .acq-contact__panel,
   .acq-contact__form { padding: 28px 20px; }
