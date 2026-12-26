@@ -17,13 +17,18 @@ interface WorkingDemoPlayerProps {
   editing?: DemoEditing;
   onStep?: (index: number) => void;
   onComplete?: () => void;
+  /** Where the viewer is now, for a guide shown outside the player. */
+  onPlace?: (place: DemoPlace) => void;
 }
+
+/** `step` is null once the viewer has left the tour. */
+export interface DemoPlace { step: number | null; finished: boolean }
 
 /**
  * The product as large as the page allows, with the story in a card next to the
  * control it talks about. The viewer can leave the tour and use the product.
  */
-export default function WorkingDemoPlayer({ demo, showWatermark = true, className, endSlot, editing, onStep, onComplete }: WorkingDemoPlayerProps) {
+export default function WorkingDemoPlayer({ demo, showWatermark = true, className, endSlot, editing, onStep, onComplete, onPlace }: WorkingDemoPlayerProps) {
   const [state, send] = useReducer((now: DemoState, event: DemoEvent) => reduceDemo(demo, now, event), demo, initialDemoState);
   // An edit can remove the step the viewer is on.
   const at = state.tour === null ? null : Math.min(state.tour, demo.tour.length - 1);
@@ -31,10 +36,12 @@ export default function WorkingDemoPlayer({ demo, showWatermark = true, classNam
   const phone = demo.layout === 'phone';
   const spotlight = step && step.screen === state.screen ? step.target : null;
 
-  const listeners = useRef({ onStep, onComplete });
-  listeners.current = { onStep, onComplete };
+  const listeners = useRef({ onStep, onComplete, onPlace });
+  listeners.current = { onStep, onComplete, onPlace };
   useEffect(() => { if (state.tour !== null) listeners.current.onStep?.(state.tour); }, [state.tour]);
   useEffect(() => { if (state.finished) listeners.current.onComplete?.(); }, [state.finished]);
+
+  useEffect(() => { listeners.current.onPlace?.({ step: at, finished: state.finished }); }, [at, state.finished]);
 
   const accent = { '--demo': demo.color, '--demo-ink': inkOn(demo.color) } as CSSProperties;
   const main = 'bg-[var(--demo)] text-[var(--demo-ink)] hover:bg-[var(--demo)] hover:opacity-90';

@@ -20,7 +20,8 @@ import { exampleDemos } from '@/data/exampleDemos';
 import { captureEvent } from '@/lib/analytics';
 import { openEmailedDemo } from '@/lib/demoStudio/emailDemoLink';
 import { fileToDownscaledDataUrl, readTryDraft } from '@/lib/demoStudio/tryDraft';
-import { generateWorkingDemo, type DemoStage } from '@/lib/demoStudio/workingDemo';
+import { firstWait, nextWait, waitView } from '@/lib/demoStudio/demoWait';
+import { generateWorkingDemo, GuestLimitError, type DemoStage } from '@/lib/demoStudio/workingDemo';
 import { draftPayload, keepDraft, keptDraft, readDraftPayload, type WorkingDemoDraft } from '@/lib/demoStudio/workingDemoDraft';
 import { saveWorkingDemo, WORKING_DEMO_THEME } from '@/lib/demoStudio/workingDemoSave';
 import { rememberIntendedAccountType } from '@/lib/intendedAccountType';
@@ -66,12 +67,14 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
   const [originals, setOriginals] = useState<OriginalShot[]>([]);
   const [stage, setStage] = useState<DemoStage | null>(sent ? { stage: 'designing' } : null);
   const [error, setError] = useState('');
-  const [draft, setDraft] = useState<WorkingDemoDraft | null>(() => (guest || emailed || sent ? null : keptDraft()));
+  const [draft, setDraft] = useState<WorkingDemoDraft | null>(() => (guest || emailed || sent || seed ? null : keptDraft()));
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(returning);
   const [opening, setOpening] = useState(Boolean(guest || emailed) && !returning);
   const [stored, setStored] = useState<DemoGuestArtifactRef | null>(null);
-  const [gate, setGate] = useState(false);
+  const [gate, setGate] = useState<'save' | 'another' | null>(null);
+  /** The demo they had before pressing "New demo"; it is only replaced once the next one is ready. */
+  const [previous, setPrevious] = useState<WorkingDemoDraft | null>(() => (sent || seed ? keptDraft() : null));
   const [example, setExample] = useState<number | null>(null);
   const latest = useRef(draft);
   const saved = useRef(false);
@@ -185,12 +188,19 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
       const unread = result.demo.screenshots?.filter((shot) => !shot.legible) ?? [];
       if (unread.length) toast.info(`We could not read screenshot ${unread.map((shot) => shot.index + 1).join(' and ')}, so it is not in the demo.`);
       setStored(null);
+      setPrevious(null);
       setOriginals((result.demo.screenshots ?? []).filter((shot, at, all) => shot.legible && shots[shot.index] && all.findIndex((other) => other.index === shot.index) === at)
         .map((shot) => ({ url: shots[shot.index].url, note: shot.note, number: shot.index + 1 })));
       // Linked to the ICP only while the demo is still for that ICP's customer.
       show({ description, demo: result.demo, icpAnalysisId: icp.current && icp.current.audience === audience ? icp.current.id : null });
     } catch (failure) {
       if (run.current !== mine) return;
+      if (failure instanceof GuestLimitError) {
+        captureEvent('working_demo_guest_limit', { source });
+        setError(failure.message);
+        setGate('another');
+        return;
+      }
       captureEvent('working_demo_failed', { screenshots: shots.length });
       setError(failure instanceof Error ? failure.message : 'Your demo did not finish. Please try again.');
     } finally { if (run.current === mine) setStage(null); }
@@ -219,7 +229,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
     const ref = await createDemoGuestArtifact(draftPayload(item) as never, 'working_demo').catch(() => null);
     setStored(ref);
     setSaving(false);
-    setGate(true);
+    setGate('save');
   };
 
   const addFiles = (files: FileList | null) => {
@@ -247,10 +257,10 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
           heading={(
             <>
               <h1 className="text-3xl font-semibold tracking-tight">{draft.demo.productName}</h1>
-              <p className="mt-1 max-w-2xl text-muted-foreground">{draft.demo.tagline}</p>
-              <button type="button" className="mt-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => { saved.current = false; show(null); }}>Start over</button>
+              <button type="button" className="mt-1 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => { saved.current = false; setPrevious(latest.current); setDraft(null); setDescription(''); setError(''); }}>Make another demo</button>
             </>
           )}
+          shareHint={user ? 'Press Save and share to publish it and copy its link.' : 'Press Save and share. A free account gives you a link to send.'}
           actions={() => (
               <Button disabled={saving} onClick={() => void saveOrJoin()}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save and share</Button>
           )}
@@ -266,6 +276,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
           <form className="mx-auto max-w-2xl" onSubmit={(event) => { event.preventDefault(); void build(); }}>
             <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{stage ? 'Making your demo' : 'Show it before you build it'}</h1>
             <p className="mt-3 text-lg text-muted-foreground">{stage ? 'Stay on this page. It opens here as soon as it is ready.' : 'Describe your product in a sentence. You get a demo people can click through, and a link to send them.'}</p>
+            {previous && !stage && <button type="button" className="mt-4 text-sm font-medium text-foreground underline underline-offset-4" onClick={() => { show(previous); setPrevious(null); }}>Back to {previous.demo.productName}</button>}
             {stage ? <Progress stage={stage} shots={shots.length} description={description} /> : (
               <>
                 <div className="mt-8 rounded-2xl border border-border bg-card p-3 focus-within:ring-2 focus-within:ring-ring">
@@ -316,10 +327,11 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
         </>
       )}
       <SoftGateModal
-        open={gate} onOpenChange={setGate} trigger="working-demo-save" title="Get your share link"
-        description="Create a free account. Your demo is saved as it is, and its link is on the next page."
-        returnPathOverride={returnPath} signupSource="demo-try" entryId="demo_try" activationTool="demo_studio" journeyTool="demo_studio" artifactType="working_demo"
-        onBeforeAuthContinue={() => keepDraft(latest.current)}
+        open={gate !== null} onOpenChange={(open) => { if (!open) setGate(null); }} trigger={gate === 'another' ? 'working-demo-limit' : 'working-demo-save'}
+        title={gate === 'another' ? 'Create a free account to make another' : 'Get your share link'}
+        description={gate === 'another' ? 'Your first demo was free to try. Your new idea is kept and will be waiting for you.' : 'Create a free account. Your demo is saved as it is, and its link is on the next page.'}
+        returnPathOverride={gate === 'another' ? `${TRY_PATH}?seed=${encodeURIComponent(description.trim().slice(0, 1500))}` : returnPath} signupSource="demo-try" entryId="demo_try" activationTool="demo_studio" journeyTool="demo_studio" artifactType="working_demo"
+        onBeforeAuthContinue={() => { if (gate !== 'another') keepDraft(latest.current); }}
       />
       </main>
     </div>
@@ -337,6 +349,12 @@ export default function WorkingDemoTryPage() {
 function Progress({ stage, shots, description }: { stage: DemoStage; shots: number; description: string }) {
   const [checked, setChecked] = useState(false);
   const [fixes, setFixes] = useState(0);
+  const started = useRef(performance.now());
+  const wait = useRef(firstWait(shots));
+  const [elapsed, setElapsed] = useState(0);
+  useEffect(() => { const timer = setInterval(() => setElapsed((performance.now() - started.current) / 1000), 250); return () => clearInterval(timer); }, []);
+  useEffect(() => { wait.current = nextWait(wait.current, stage.stage, (performance.now() - started.current) / 1000, shots); }, [shots, stage.stage]);
+  const { share, text } = waitView(wait.current, elapsed);
   useEffect(() => {
     if (stage.stage === 'checking') setChecked(true);
     if (stage.stage === 'fixing') setFixes(stage.count);
@@ -349,14 +367,21 @@ function Progress({ stage, shots, description }: { stage: DemoStage; shots: numb
   return (
     <>
     <p className="mt-8 line-clamp-3 font-medium">{description}</p>
-    <ul className="mt-3 space-y-3 rounded-2xl border border-border bg-card p-6" role="status" aria-live="polite">
+    <div className="mt-3 rounded-2xl border border-border bg-card p-6">
+    <div className="mb-5">
+      <p className="mb-2 font-medium tabular-nums">{text}</p>
+      <div role="progressbar" aria-label="Making your demo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={text} className="h-2 overflow-hidden rounded-full bg-muted">
+        <div className="h-full origin-left rounded-full bg-primary transition-transform duration-500 ease-linear" style={{ transform: `scaleX(${share})` }} />
+      </div>
+    </div>
+    <ul className="space-y-3" role="status" aria-live="polite">
       {lines.map((line) => (
         <li key={line.text} className={cn('flex items-center gap-3', line.done && 'text-muted-foreground')}>
           {line.done ? <Check className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}{line.text}
         </li>
       ))}
-      <li className="pt-2 text-sm text-muted-foreground">Usually 5 to 25 seconds.</li>
     </ul>
+    </div>
     </>
   );
 }

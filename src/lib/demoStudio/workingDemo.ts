@@ -18,6 +18,9 @@ export interface WorkingDemoRequest {
   change?: { demo: WorkingDemoV1; request: string };
 }
 
+/** A guest has used the free demo, or the free changes to it. */
+export class GuestLimitError extends Error {}
+
 const RETRY = 'Your demo did not finish. Your description is still here; please try again.';
 
 /** Reads "data: {...}" lines as they arrive. */
@@ -51,6 +54,7 @@ async function runOnce(input: WorkingDemoRequest, onStage: (stage: DemoStage) =>
   });
   if (error) {
     const details = await (error as { context?: Response }).context?.clone().json().catch(() => null);
+    if (details?.errorCode === 'SIGNUP_REQUIRED') throw new GuestLimitError(details.error);
     throw new Error(details?.error || RETRY);
   }
   let answer: Record<string, any> | null = data instanceof Response ? null : data;

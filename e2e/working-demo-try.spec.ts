@@ -210,3 +210,32 @@ test('the tour downloads as a GIF and a video', async ({ page, browserName }) =>
     if (process.env.SHOTS) await file.saveAs(`${process.env.SHOTS}/${file.suggestedFilename()}`);
   }
 });
+
+test('the guide says what to do now, and follows the demo', async ({ page }) => {
+  await serve(page, works);
+  await make(page);
+  const guide = page.getByRole('list', { name: 'What to do with your demo' });
+  const now = guide.locator('[aria-current=step]');
+  await expect(now).toContainText('Try it');
+  await expect(now).toContainText(/Next/);
+  await page.getByRole('button', { name: 'Edit', exact: true }).click();
+  await expect(now).toContainText('Change it');
+  await page.getByRole('button', { name: 'Play it' }).click();
+  for (let i = 0; i < 5; i += 1) await page.getByRole('button', { name: /^(Next|Finish)$/ }).click();
+  await expect(now).toContainText('Share it');
+});
+
+test('a second demo asks a guest for an account, keeps the idea, and the first demo is still there', async ({ page }) => {
+  await serve(page, works);
+  await make(page);
+  await page.route(/demo-studio-generator/, (route) => route.request().method() === 'OPTIONS' ? route.fulfill({ status: 200, headers: json })
+    : route.fulfill({ status: 403, headers: json, body: JSON.stringify({ success: false, errorCode: 'SIGNUP_REQUIRED', error: 'You have made your free demo. Create a free account to make another.' }) }));
+  await page.getByRole('button', { name: 'Make another demo' }).click();
+  await page.getByLabel('Describe your product').fill('A second idea');
+  await page.getByRole('button', { name: 'Make my demo' }).click();
+  await expect(page.getByText('Create a free account to make another', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Describe your product')).toHaveValue('A second idea');
+  await page.getByRole('button', { name: 'Back to Bookly' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Bookly' })).toBeVisible();
+});

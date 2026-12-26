@@ -106,6 +106,7 @@ export default function WorkingDemoEditPage() {
               <p className="mt-1 text-sm text-muted-foreground" role="status">{saveState === 'saving' ? 'Saving' : saveState === 'failed' ? 'Not saved. Check your connection and make a small change to try again.' : live ? 'All changes are saved and show on the link at once.' : 'All changes are saved.'}</p>
             </>
           )}
+          shareHint={live ? 'Copy its link from the panel, or press Test it with 20 people.' : 'Press Publish to get a link anyone can open.'}
           actions={() => (
             <>
               <Button disabled={busy} variant={live ? 'outline' : 'default'} onClick={() => void publish()}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{live ? 'Unpublish' : 'Publish'}</Button>

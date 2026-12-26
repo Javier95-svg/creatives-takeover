@@ -54,6 +54,7 @@ const PrivacyPolicy = () => {
         <h3>1.2 What we collect automatically</h3>
         <ul>
           <li><strong>Device and connection data:</strong> IP address, browser type, operating system, and approximate location derived from IP.</li>
+          <li><strong>Demos made without an account:</strong> to allow one free demo per visitor, we keep a scrambled code made from your IP address for 30 days, not the address itself.</li>
           <li><strong>Usage data:</strong> pages viewed, searches, clicks, session activity, referral source, and which features you use. Section 7 explains which of these need your consent.</li>
           <li><strong>Diagnostic data:</strong> logs, error reports, performance signals, failed requests, and security events.</li>
           <li><strong>Cookies and similar technologies:</strong> data used to keep you signed in, remember preferences, secure sessions, and understand product usage.</li>

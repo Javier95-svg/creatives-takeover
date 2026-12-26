@@ -9,6 +9,7 @@ import { cleanString, forbiddenCopyTerms, placeholderCopyPattern } from "../_sha
 import { sanitizeDraftSteps } from "../_shared/demo-draft-storyboard.ts";
 import { FAST_JSON_MODELS, generateJsonText, hasTextProvider } from "../_shared/json-generation.ts";
 import { loadProjectContext } from "../_shared/project-context.ts";
+import { claimGuestDemo, GUEST_LIMIT_CODE } from "../_shared/guest-demo-limit.ts";
 import { generateWorkingDemo, WorkingDemoError, type DemoStage } from "../_shared/working-demo-generation.ts";
 import { readWorkingDemo } from "../_shared/working-demo.ts";
 import { FAKE_VALUE_TRAP_GUIDE, normalizeFakeValueFlags } from "../_shared/fake-value.ts";
@@ -473,7 +474,30 @@ async function handleDraft(req: Request, body: DemoStudioGeneratorRequest): Prom
       });
     }
   }
-  if (body.mode === "working_demo") return await handleWorkingDemo(body, aiAvailable);
+  if (body.mode === "working_demo") {
+    // Guests get one demo and a few changes to it; an account has no such limit.
+    const member = await getUserFromAuth(req);
+    let settle: Settle = async () => {};
+    if (!member && aiAvailable) {
+      const change = Boolean(cleanString(body.change, 500));
+      try {
+        const claimed = await claimGuestDemo(admin, req.headers, serviceRoleKey, change ? "change" : "demo");
+        if (!claimed) {
+          return new Response(JSON.stringify({
+            success: false, errorCode: GUEST_LIMIT_CODE,
+            error: change ? "Create a free account to keep changing your demo." : "You have made your free demo. Create a free account to make another.",
+          }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        settle = claimed;
+      } catch (limitError) {
+        console.error("guest demo limit failed", limitError);
+        return new Response(JSON.stringify({ success: false, error: "Could not start your demo. Try again in a moment.", errorCode: "SERVICE_UNAVAILABLE" }), {
+          status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+    }
+    return await handleWorkingDemo(body, aiAvailable, settle);
+  }
   if (!aiAvailable) {
     console.warn("demo-studio draft: no AI provider key; returning fallback storyboard");
     return draftSuccessResponse(body, stepCount, "openai_missing");
@@ -507,21 +531,28 @@ async function handleDraft(req: Request, body: DemoStudioGeneratorRequest): Prom
  * of sight until it passes its quality gate. No fallback on purpose, because a
  * template would be a fake demo; the visitor gets an honest error instead.
  */
-async function handleWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: boolean): Promise<Response> {
+type Settle = (made: boolean) => Promise<void>;
+
+async function handleWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: boolean, settle: Settle): Promise<Response> {
   if (body.stream !== true) {
     const { status, payload } = await buildWorkingDemo(body, aiAvailable);
+    await settle(payload.success === true);
     return new Response(JSON.stringify(payload), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
   }
   // One JSON object per line: each real stage as it happens, then the answer.
   const encoder = new TextEncoder();
+  let left = false;
   const stream = new ReadableStream({
     async start(controller) {
       // A visitor who leaves closes the stream; that must not break the ledger entry.
-      const line = (value: unknown) => { try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(value)}\n\n`)); } catch { /* reader gone */ } };
+      const line = (value: unknown) => { try { controller.enqueue(encoder.encode(`data: ${JSON.stringify(value)}\n\n`)); } catch { left = true; } };
       const { payload } = await buildWorkingDemo(body, aiAvailable, line);
+      // Settled before the answer goes out, so an instant retry is not refused. Someone who left never got it.
+      await settle(payload.success === true && !left);
       line(payload);
       try { controller.close(); } catch { /* reader gone */ }
     },
+    cancel() { left = true; },
   });
   return new Response(stream, { headers: { ...corsHeaders, "Content-Type": "text/event-stream", "Cache-Control": "no-cache" } });
 }

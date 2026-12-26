@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 import type { WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
 import DemoEndActions from '@/components/demo-studio/player/DemoEndActions';
 import WorkingDemoEditor from './WorkingDemoEditor';
-import WorkingDemoPlayer from './WorkingDemoPlayer';
+import DemoGuide from './DemoGuide';
+import WorkingDemoPlayer, { type DemoPlace } from './WorkingDemoPlayer';
 
 interface WorkingDemoWorkspaceProps {
   initial: WorkingDemoV1;
@@ -20,6 +21,8 @@ interface WorkingDemoWorkspaceProps {
   onChange: (demo: WorkingDemoV1) => void;
   onComplete?: () => void;
   heading: ReactNode;
+  /** What the last step of the guide says, such as how to get the link. */
+  shareHint: string;
   /** Main actions, such as "Save and share". */
   actions: (demo: WorkingDemoV1) => ReactNode;
   /** Shown beside the demo when not editing, such as the share panel. */
@@ -29,11 +32,12 @@ interface WorkingDemoWorkspaceProps {
 }
 
 /** Play a demo, or change it. Used right after it is made and later on the saved page. */
-export default function WorkingDemoWorkspace({ initial, description, theme, showWatermark = true, onChange, onComplete, heading, actions, aside, below }: WorkingDemoWorkspaceProps) {
+export default function WorkingDemoWorkspace({ initial, description, theme, showWatermark = true, onChange, onComplete, heading, actions, aside, below, shareHint }: WorkingDemoWorkspaceProps) {
   const changer = useWorkingDemoChanges(initial, onChange);
   const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
+  const [place, setPlace] = useState<DemoPlace>({ step: 0, finished: false });
   const { demo } = changer;
 
   const ask = async (request: string) => {
@@ -53,7 +57,7 @@ export default function WorkingDemoWorkspace({ initial, description, theme, show
   const beside = editing || Boolean(aside);
   return (
     <section aria-label={`${demo.productName} demo`}>
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">{heading}</div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" aria-pressed={editing} onClick={() => { if (!editing) captureEvent('working_demo_edited', { how: 'opened' }); setEditing(!editing); setSelected(null); }}>
@@ -62,11 +66,12 @@ export default function WorkingDemoWorkspace({ initial, description, theme, show
           {actions(demo)}
         </div>
       </div>
+      <DemoGuide demo={demo} place={place} editing={editing} shareHint={shareHint} />
       <div className={cn('grid gap-8', beside && 'xl:grid-cols-[minmax(0,1fr)_340px]')}>
         <WorkingDemoPlayer
           // A change to the screens starts the product again, so no half-done state survives it.
           key={editing ? 'edit' : 'play'}
-          demo={demo} showWatermark={showWatermark} onComplete={onComplete}
+          demo={demo} showWatermark={showWatermark} onComplete={onComplete} onPlace={setPlace}
           editing={editing ? { selected, onSelect: setSelected } : undefined}
           endSlot={<DemoEndActions theme={theme} mode="preview" color={demo.color} sendLabel={demo.end.cta} />}
         />
