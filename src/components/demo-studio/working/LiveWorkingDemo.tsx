@@ -1,7 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import BetAnswer from '@/components/demo-studio/test/BetAnswer';
 import DemoEndActions from '@/components/demo-studio/player/DemoEndActions';
 import { trackDemoEvent } from '@/lib/demoStudio/events';
+import { visitInvite, type InviteView } from '@/lib/demoStudio/demandTestApi';
 import { inkOn } from '@/lib/demoStudio/workingDemoRuntime';
 import type { DemoTheme } from '@/lib/demoStudio/types';
 import { normalizePostUrl } from '@/lib/postLinks';
@@ -19,13 +21,24 @@ interface LiveWorkingDemoProps {
   showWatermark?: boolean;
   className?: string;
   onComplete?: () => void;
+  /** The viewer's own link to a demand test. */
+  invite?: string | null;
 }
 
 /** A working demo as its viewers get it: counted, and with a way to answer at the end. */
-export default function LiveWorkingDemo({ demo, theme, mode = 'preview', embedded = false, projectId = null, demoId = null, showWatermark = true, className, onComplete }: LiveWorkingDemoProps) {
+export default function LiveWorkingDemo({ demo, theme, mode = 'preview', embedded = false, projectId = null, demoId = null, showWatermark = true, className, onComplete, invite = null }: LiveWorkingDemoProps) {
   const live = mode === 'live' && Boolean(demoId);
   const total = demo.tour.length;
   const href = theme?.endCtaHref?.startsWith('/') && !theme.endCtaHref.startsWith('//') ? theme.endCtaHref : theme?.endCtaHref ? normalizePostUrl(theme.endCtaHref) : null;
+
+  const [asked, setAsked] = useState<InviteView | null>(null);
+  useEffect(() => {
+    if (!live || !demoId || !invite) return;
+    let active = true;
+    // An old or mistyped invitation still plays the demo, with the usual last screen.
+    visitInvite(demoId, invite, 'open').then((view) => { if (active) setAsked(view); }).catch(() => {});
+    return () => { active = false; };
+  }, [live, demoId, invite]);
 
   useEffect(() => {
     if (!live) return;
@@ -39,9 +52,12 @@ export default function LiveWorkingDemo({ demo, theme, mode = 'preview', embedde
       onStep={(index) => { if (live) void trackDemoEvent('demo_step', { projectId, demoId, meta: { step_index: index } }); }}
       onComplete={() => {
         if (live) void trackDemoEvent('demo_complete', { projectId, demoId, dedupeKey: `complete_${demoId}`, meta: { total_steps: total, kind: 'working_demo' } });
+        if (live && demoId && invite && asked && !asked.ended) void visitInvite(demoId, invite, 'finish').catch(() => {});
         onComplete?.();
       }}
-      endSlot={(
+      endSlot={asked && demoId && invite ? (
+        <BetAnswer demoId={demoId} invite={invite} product={demo.productName} view={asked} onView={setAsked} />
+      ) : (
         <>
           <DemoEndActions theme={theme} mode={mode} projectId={projectId} demoId={demoId} color={demo.color} sendLabel={demo.end.cta} />
           {href ? (

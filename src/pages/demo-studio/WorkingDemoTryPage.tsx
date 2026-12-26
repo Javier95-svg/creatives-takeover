@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowRight, Check, Hammer, ImagePlus, Loader2, X } from 'lucide-react';
+import { ArrowRight, Check, ImagePlus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import SEO from '@/components/SEO';
 import SoftGateModal from '@/components/auth/SoftGateModal';
@@ -18,7 +18,6 @@ import { useWorkspaceFrame } from '@/contexts/WorkspaceFrameContext';
 import { useSubscription } from '@/hooks/useSubscription';
 import { exampleDemos } from '@/data/exampleDemos';
 import { captureEvent } from '@/lib/analytics';
-import { rememberBuildPrompt } from '@/lib/demoStudio/buildHandoff';
 import { openEmailedDemo } from '@/lib/demoStudio/emailDemoLink';
 import { fileToDownscaledDataUrl, readTryDraft } from '@/lib/demoStudio/tryDraft';
 import { generateWorkingDemo, type DemoStage } from '@/lib/demoStudio/workingDemo';
@@ -252,11 +251,8 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
               <button type="button" className="mt-2 text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground" onClick={() => { saved.current = false; show(null); }}>Start over</button>
             </>
           )}
-          actions={(demo) => (
-            <>
-              <Button variant="outline" onClick={() => { rememberBuildPrompt(demo); captureEvent('working_demo_build_clicked', { surface: 'try' }); navigate('/mvp-builder?source=demo'); }}><Hammer className="mr-2 h-4 w-4" />Build the real thing</Button>
+          actions={() => (
               <Button disabled={saving} onClick={() => void saveOrJoin()}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save and share</Button>
-            </>
           )}
           below={({ demo, ask, asking }) => (originals.length > 0 || !user) && (
             <div className="mt-10 space-y-10">

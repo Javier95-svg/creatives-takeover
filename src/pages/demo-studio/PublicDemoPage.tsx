@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import SEO from '@/components/SEO';
 import DemoPlayer from '@/components/demo-studio/player/DemoPlayer';
@@ -9,6 +9,7 @@ import { buildArtifactReferralPath, trackArtifactReferralClicked } from '@/lib/a
 
 export default function PublicDemoPage() {
   const { publicId } = useParams<{ publicId: string }>();
+  const invite = useSearchParams()[0].get('for');
   const [data, setData] = useState<PublicDemo | null>(null);
   const [state, setState] = useState<'loading' | 'ready' | 'missing'>('loading');
 
@@ -73,6 +74,7 @@ export default function PublicDemoPage() {
           prototype={data.demo.prototype}
           theme={data.demo.theme}
           mode="live"
+          invite={invite}
           projectId={data.demo.project_id}
           demoId={data.demo.id}
           showWatermark={data.showWatermark}

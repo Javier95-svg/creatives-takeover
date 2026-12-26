@@ -36,6 +36,8 @@ interface DemoPlayerProps {
   /** Fired when the viewer reaches the end of the demo (any mode). Lets hosts
    *  track completion on surfaces the player doesn't self-track (e.g. /try). */
   onComplete?: () => void;
+  /** Set when someone opened their own link to a demand test. */
+  invite?: string | null;
 }
 
 /** Plays any demo: a working product, or a walkthrough of screenshots. */

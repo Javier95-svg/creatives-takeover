@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BarChart3, Hammer, Loader2 } from 'lucide-react';
+import { ArrowLeft, BarChart3, Loader2, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import Navigation from '@/components/Navigation';
 import SEO from '@/components/SEO';
@@ -12,9 +12,7 @@ import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { useAuth } from '@/contexts/AuthContext';
 import { useSubscription } from '@/hooks/useSubscription';
-import { captureEvent } from '@/lib/analytics';
 import { getDemo, getProject, publishDemo, unpublishDemo, updateDemo } from '@/lib/demoStudio/api';
-import { rememberBuildPrompt } from '@/lib/demoStudio/buildHandoff';
 import { canRemoveWatermark, shouldShowWatermark } from '@/lib/demoStudio/plan';
 import type { DemoStudioDemo, DemoStudioProject, DemoTheme } from '@/lib/demoStudio/types';
 import { readWorkingDemo, type WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo';
@@ -108,10 +106,10 @@ export default function WorkingDemoEditPage() {
               <p className="mt-1 text-sm text-muted-foreground" role="status">{saveState === 'saving' ? 'Saving' : saveState === 'failed' ? 'Not saved. Check your connection and make a small change to try again.' : live ? 'All changes are saved and show on the link at once.' : 'All changes are saved.'}</p>
             </>
           )}
-          actions={(demo) => (
+          actions={() => (
             <>
-              <Button variant="outline" onClick={() => { rememberBuildPrompt(demo); captureEvent('working_demo_build_clicked', { surface: 'saved' }); navigate('/mvp-builder?source=demo'); }}><Hammer className="mr-2 h-4 w-4" />Build the real thing</Button>
               <Button disabled={busy} variant={live ? 'outline' : 'default'} onClick={() => void publish()}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{live ? 'Unpublish' : 'Publish'}</Button>
+              {live && <Button asChild><Link to={`/demo-studio/projects/${projectId}/demos/${row.id}/test`}><Users className="mr-2 h-4 w-4" />Test it with 20 people</Link></Button>}
             </>
           )}
           aside={(demo) => (

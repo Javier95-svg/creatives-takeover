@@ -30,7 +30,7 @@ const PrivacyPolicy = () => {
     <LegalLayout
       path="/privacy-policy"
       title="Privacy Policy"
-      lastUpdated="December 16, 2026"
+      lastUpdated="December 26, 2026"
       metaDescription="How Creatives Takeover Ltd collects, uses, shares, stores and protects personal data, which providers help us, which cookies we use and how to exercise your rights."
       lede={
         <>
@@ -63,6 +63,7 @@ const PrivacyPolicy = () => {
         <ul>
           <li><strong>Sign-in providers:</strong> basic profile information if you sign in with an external account such as Google.</li>
           <li><strong>Payment providers:</strong> payment confirmations, subscription status, and fraud-prevention signals from Stripe.</li>
+          <li><strong>Founders testing demand:</strong> if a founder sends you a personal link to a demo, we store the name they gave you, whether you opened and finished the demo, and any answer or reason you give. Other members cannot see it. The founder can remove your name at any time, and you can ask us to.</li>
         </ul>
 
         <h3>1.4 Google Calendar and Google Meet data</h3>
