@@ -255,3 +255,24 @@ test('the examples are sound demos, and the build hand-off carries their story',
     demo.tour.forEach((step) => assert.ok(prompt.includes(step.title)));
   }
 });
+
+test('designs: old demos keep theirs, new ones get a fitting one that differs from the last', async () => {
+  const { pickDesign, productKind, withDesign } = await import('../src/lib/demoStudio/demoDesign.ts');
+  const { setDesign } = await import('../src/lib/demoStudio/workingDemoEdit.ts');
+  const { DESIGNS } = await import('../supabase/functions/_shared/working-demo.ts');
+  assert.equal('design' in sound(), false, 'a demo without a design is left as it was');
+  assert.equal(readWorkingDemo({ ...sound(), design: 'pop' }).demo?.design, 'pop');
+  assert.equal(readWorkingDemo({ ...sound(), design: '<script>' }).demo?.design, undefined);
+  assert.equal(productKind({ icon: 'wallet', layout: 'sidebar' }), 'money');
+  assert.equal(productKind({ icon: 'zap', layout: 'phone' }), 'consumer');
+  const got = new Set<string>();
+  for (const icon of ['wallet', 'bag', 'heart', 'zap'] as const) for (const layout of ['sidebar', 'topbar', 'phone'] as const) for (const last of [null, ...DESIGNS]) for (const roll of [0, 0.4, 0.999]) {
+    const design = pickDesign({ icon, layout }, last, () => roll);
+    assert.ok(DESIGNS.includes(design) && design !== last);
+    if (['bag'].includes(icon)) assert.notEqual(design, 'console', 'a shop never gets the dense office design');
+    got.add(design);
+  }
+  assert.equal(got.size, DESIGNS.length, 'every design is used');
+  assert.equal(withDesign({ ...sound(), screenshots: [{ index: 0, legible: true }] }).design, undefined);
+  assert.equal(setDesign(sound(), 'studio')?.design, 'studio');
+});

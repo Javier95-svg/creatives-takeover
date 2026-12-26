@@ -1,14 +1,31 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUp, Loader2, Redo2, Trash2, Undo2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { moveStep, readText, removeStep, setColor, setText } from '@/lib/demoStudio/workingDemoEdit';
-import { WORKING_DEMO_LIMITS, type WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
+import { moveStep, readText, removeStep, setColor, setDesign, setText } from '@/lib/demoStudio/workingDemoEdit';
+import { DESIGNS, WORKING_DEMO_LIMITS, type Design, type WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
 
 const COLORS = ['#1f7a5c', '#2563eb', '#7c3aed', '#be185d', '#c2410c', '#b58900', '#0f766e', '#334155'];
+
+const NAMES: Record<Design, string> = { classic: 'Classic', console: 'Console', studio: 'Studio', notebook: 'Notebook', pop: 'Pop' };
+
+/** A tiny drawing of each design, in the demo's own colour. */
+function DesignThumb({ design, color }: { design: Design; color: string }) {
+  const bar = (x: number, y: number, width: number, height: number, fill: string, rx = 1) => <rect key={`${x}-${y}`} x={x} y={y} width={width} height={height} rx={rx} fill={fill} />;
+  const grey = '#c5cad3';
+  const shapes: Record<Design, ReactNode[]> = {
+    classic: [bar(0, 0, 16, 40, '#fff', 0), bar(3, 5, 10, 4, color), bar(3, 12, 10, 3, grey), bar(20, 5, 18, 10, '#fff', 2), bar(41, 5, 19, 10, '#fff', 2), bar(20, 19, 40, 16, '#fff', 2)],
+    console: [bar(0, 0, 8, 40, '#14171e', 0), bar(2, 4, 4, 4, color), ...[6, 12, 18, 24, 30].map((y) => bar(12, y, 48, 2, grey, 0))],
+    studio: [bar(5, 4, 8, 3, color), bar(5, 11, 34, 6, '#121212'), bar(5, 22, 15, 14, color, 0), bar(24, 22, 15, 14, grey, 0), bar(43, 22, 15, 14, color, 0)],
+    notebook: [bar(5, 4, 13, 7, '#fbf7ec'), bar(20, 5, 13, 6, '#dacdb5'), bar(0, 10, 64, 30, '#fbf7ec', 0), bar(8, 15, 26, 4, '#2b241b'), ...[24, 29, 34].map((y) => bar(8, y, 48, 1, '#a89a80', 0))],
+    pop: [bar(0, 0, 64, 17, color, 0), bar(6, 9, 24, 14, '#fff', 5), bar(34, 9, 24, 14, '#fff', 5), bar(16, 30, 32, 7, '#17181d', 3.5)],
+  };
+  const ground: Record<Design, string> = { classic: '#eceef2', console: '#fff', studio: '#fff', notebook: '#efe6d4', pop: '#eef0f4' };
+  return <svg viewBox="0 0 64 40" className="block w-full rounded" aria-hidden="true"><rect width="64" height="40" fill={ground[design]} />{shapes[design]}</svg>;
+}
 
 export interface DemoChanger {
   demo: WorkingDemoV1;
@@ -64,6 +81,21 @@ export default function WorkingDemoEditor({ demo, change, undo, redo, canUndo, c
         <Textarea id="demo-ask" rows={2} maxLength={500} value={request} disabled={asking} onChange={(event) => setRequest(event.target.value)} placeholder="Make it for dentists" />
         <Button type="submit" variant="outline" disabled={asking || !request.trim()}>{asking && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{asking ? 'Changing your demo' : 'Change it'}</Button>
       </form>
+
+      <fieldset>
+        <legend className="text-sm font-medium">Design</legend>
+        <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5 lg:grid-cols-3">
+          {DESIGNS.map((design) => {
+            const chosen = (demo.design ?? 'classic') === design;
+            return (
+              <button key={design} type="button" aria-pressed={chosen} onClick={() => { if (!chosen) attempt(setDesign(demo, design), ''); }}
+                className={cn('rounded-lg border border-border p-1 text-center text-xs font-medium transition-colors hover:border-foreground/50 !min-h-0 !min-w-0', chosen && 'border-foreground ring-1 ring-foreground')}>
+                <DesignThumb design={design} color={demo.color} /><span className="mt-1 block">{NAMES[design]}</span>
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
 
       <fieldset>
         <legend className="text-sm font-medium">Brand colour</legend>

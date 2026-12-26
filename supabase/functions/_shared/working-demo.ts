@@ -13,6 +13,8 @@ import { forbiddenCopyTerms, placeholderCopyPattern } from './demo-copy.ts';
 
 export const LAYOUTS = ['sidebar', 'topbar', 'phone'] as const;
 export const LOOKS = ['calm', 'crisp', 'warm', 'night'] as const;
+/** How the product is built on screen. A demo without one is 'classic', so older links never change. */
+export const DESIGNS = ['classic', 'console', 'studio', 'notebook', 'pop'] as const;
 export const TONES = ['neutral', 'good', 'warn', 'bad', 'brand'] as const;
 export const ICONS = [
   'home', 'calendar', 'users', 'user', 'chart', 'inbox', 'message', 'bell', 'settings', 'search', 'cart', 'bag', 'tag',
@@ -22,6 +24,7 @@ export const ICONS = [
 
 export type Layout = typeof LAYOUTS[number];
 export type Look = typeof LOOKS[number];
+export type Design = typeof DESIGNS[number];
 export type Tone = typeof TONES[number];
 export type IconName = typeof ICONS[number];
 
@@ -63,6 +66,7 @@ export interface WorkingDemoV1 {
   tagline: string;
   layout: Layout;
   look: Look;
+  design?: Design;
   color: string;
   icon: IconName;
   screens: DemoScreen[];
@@ -267,6 +271,7 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
     kind: 'working_demo', v: 1,
     productName: str(raw.productName, 40), tagline: str(raw.tagline, 120),
     layout: oneOf(raw.layout, LAYOUTS, 'sidebar'), look: oneOf(raw.look, LOOKS, 'calm'),
+    ...(DESIGNS.includes(raw.design as Design) ? { design: raw.design as Design } : {}),
     color: HEX.test(str(raw.color, 7)) ? str(raw.color, 7).toLowerCase() : '#3f5bd9', icon: oneOf(raw.icon, ICONS, 'zap'),
     screens,
     tour: arr(raw.tour).slice(0, limits.maxTour).map((step) => ({ screen: idOf(step.screen), target: idOf(step.target), title: str(step.title, 60), body: str(step.body, 200), ...(step.look === true ? { look: true as const } : {}) })),

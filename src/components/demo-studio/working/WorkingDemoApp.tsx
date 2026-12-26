@@ -7,6 +7,7 @@ import {
 import type { Badge, Block, IconName, Row, WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
 import { inkOn, type DemoEvent, type DemoState } from '@/lib/demoStudio/workingDemoRuntime';
 import './working-demo.css';
+import './working-demo-designs.css';
 
 const ICON: Record<IconName, LucideIcon> = {
   home: Home, calendar: Calendar, users: Users, user: User, chart: BarChart3, inbox: Inbox, message: MessageCircle, bell: Bell, settings: Settings,
@@ -65,13 +66,13 @@ export default function WorkingDemoApp({ demo, state, send, spotlight, editing }
 
   return (
     <Editing.Provider value={editing ? editing.selected : false}>
-    <div className="wd" data-look={demo.look} data-layout={phone ? 'sidebar' : demo.layout} data-editing={editing ? '' : undefined} style={style} onClickCapture={pick}>
+    <div className="wd" data-look={demo.look} data-design={demo.design ?? 'classic'} data-layout={demo.design && demo.design !== 'classic' ? undefined : phone ? 'sidebar' : demo.layout} data-editing={editing ? '' : undefined} style={style} onClickCapture={pick}>
       <div className="wd-shell">
         <nav className="wd-nav" aria-label={demo.productName}>
           <div className="wd-brand"><i><Icon name={demo.icon} size={16} /></i><T at="productName">{demo.productName}</T></div>
           <div className="wd-tabs">
             {demo.screens.map((item, index) => (
-              <button key={item.id} type="button" aria-current={item.id === screen.id ? 'page' : undefined} onClick={() => send({ type: 'open', screen: item.id })}>
+              <button key={item.id} type="button" title={demo.design === 'console' ? item.label : undefined} aria-current={item.id === screen.id ? 'page' : undefined} onClick={() => send({ type: 'open', screen: item.id })}>
                 <Icon name={item.icon} /><T at={`screens.${index}.label`}>{item.label}</T>
               </button>
             ))}

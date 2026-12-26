@@ -1,0 +1,142 @@
+/* Five ways to build the same product (data-design). Classic is working-demo.css; these change structure, type and density. */
+@font-face{font-family:'Playfair Display';font-style:normal;font-weight:400 900;font-display:swap;src:url(/fonts/playfair-display-latin.woff2) format('woff2')}
+
+/* Console: a dark icon rail and dense tables, for people who live in the tool all day. */
+.wd[data-design=console]{--r:3px;font-size:13px}
+.wd[data-design=console]:not([data-look=night]){--bg:#fff;--card:#fff;--line:#dfe2e8;--mut:#59606d}
+.wd[data-design=console] .wd-shell{grid-template-columns:58px minmax(0,1fr)}
+.wd[data-design=console] .wd-nav{background:#14171e;border:0;padding:12px 9px;align-items:center;gap:6px}
+.wd[data-design=console] .wd-brand{font-size:0;padding:0 0 12px;gap:0}.wd[data-design=console] .wd-brand i{width:34px;height:34px;border-radius:8px}
+.wd[data-design=console] .wd-nav button{width:40px;height:40px;padding:0;justify-content:center;font-size:0;gap:0;color:#9aa2b1;border-radius:8px}
+.wd[data-design=console] .wd-nav button:hover{background:#232833;color:#fff}
+.wd[data-design=console] .wd-nav button[aria-current=page]{background:#2b313e;color:#fff;box-shadow:inset 3px 0 0 var(--b)}
+.wd[data-design=console] .wd-main{padding:0 0 40px}
+.wd[data-design=console] .wd-head{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0;padding:13px 18px;border-bottom:1px solid var(--line)}
+.wd[data-design=console] .wd-head h2{font-size:15px;font-weight:650}.wd[data-design=console] .wd-head p{margin:0;font-size:12.5px}
+.wd[data-design=console] .wd-blocks{gap:0;max-width:none}
+.wd[data-design=console] .wd-card,.wd[data-design=console] .wd-sec{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;padding:14px 18px}
+.wd[data-design=console] .wd-stats{gap:0;border-bottom:1px solid var(--line);grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+.wd[data-design=console] .wd-stats .wd-card{border:0;border-inline-end:1px solid var(--line);padding:12px 18px}.wd[data-design=console] .wd-stats .wd-card:last-child{border:0}
+.wd[data-design=console] .wd-stats b{font-size:19px;font-weight:600}
+.wd[data-design=console] .wd-rows{margin:0 -18px -14px;border-top:1px solid var(--line)}
+.wd[data-design=console] .wd-row{padding:7px 18px;gap:10px}
+.wd[data-design=console] .wd-row .wd-ic{width:22px;height:22px;background:none;color:var(--mut)}.wd[data-design=console] .wd-row .wd-ic svg{width:15px}
+.wd[data-design=console] .wd-row .wd-tx{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:14px;align-items:baseline}
+.wd[data-design=console] .wd-row .wd-tx b{font-weight:560}.wd[data-design=console] .wd-row .wd-tx small{margin:0}
+.wd[data-design=console] .wd-row .wd-val{min-width:78px;text-align:end;font-weight:500}
+.wd[data-design=console] .wd-row .wd-badge{min-width:96px;text-align:center}
+.wd[data-design=console] .wd-badge{border-radius:3px;font-size:11.5px;padding:4px 7px}
+.wd[data-design=console] .wd-chips button{border-radius:3px;padding:3px 10px;font-size:12.5px}
+.wd[data-design=console] .wd-tiles{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.wd[data-design=console] .wd-tile{display:grid;grid-template-columns:44px minmax(0,1fr)}.wd[data-design=console] .wd-art{height:auto;grid-row:span 2}.wd[data-design=console] .wd-tile .wd-tx{padding:9px 10px 3px}.wd[data-design=console] .wd-foot{padding:0 10px 9px}
+.wd[data-design=console] .wd-kv{max-width:560px;gap:0}.wd[data-design=console] .wd-kv div{padding:7px 0;border-top:1px solid var(--line);justify-content:flex-start}.wd[data-design=console] .wd-kv dt{width:150px;flex:none}.wd[data-design=console] .wd-kv dd{text-align:start}
+.wd[data-design=console] .wd-chart{gap:3px;height:120px}.wd[data-design=console] .wd-chart i{max-width:none;border-radius:0}
+.wd[data-design=console] .wd-btns{padding:12px 18px;border-bottom:1px solid var(--line)}.wd[data-design=console] .wd-btn{padding:7px 13px}
+
+/* Its panels touch the frame, so the tour marks them from the inside. */
+.wd[data-design=console] [data-spot]{outline-offset:-3px}
+
+/* Studio: a menu on top, one very large headline, pictures first. */
+.wd[data-design=studio]{--r:0px;font-size:15px}
+.wd[data-design=studio]:not([data-look=night]){--bg:#fff;--card:#fff;--line:#e3e3e0;--ink:#121212;--mut:#5f5f5b}
+.wd[data-design=studio] .wd-shell,.wd[data-design=notebook] .wd-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.wd[data-design=studio] .wd-nav{flex-direction:row;align-items:center;gap:24px;background:var(--bg);border:0;padding:20px 40px}
+.wd[data-design=studio] .wd-brand{padding:0;margin-inline-end:auto;font:700 18px 'Space Grotesk',Inter,sans-serif}.wd[data-design=studio] .wd-brand i{border-radius:50%}
+.wd[data-design=studio] .wd-nav button{padding:4px 0;border-radius:0;border-bottom:2px solid transparent}.wd[data-design=studio] .wd-nav button svg{display:none}
+.wd[data-design=studio] .wd-nav button:hover{background:none;color:var(--ink)}.wd[data-design=studio] .wd-nav button[aria-current=page]{background:none;color:var(--ink);border-color:var(--b)}
+.wd[data-design=studio] .wd-main{padding:26px 40px 60px}
+.wd[data-design=studio] .wd-head{margin-bottom:34px}.wd[data-design=studio] .wd-head h2{font:600 46px/1.02 'Space Grotesk',Inter,sans-serif;letter-spacing:-.03em;max-width:24ch}.wd[data-design=studio] .wd-head p{font-size:17px;margin-top:12px;max-width:52ch}
+.wd[data-design=studio] .wd-blocks{gap:38px;max-width:1120px}
+.wd[data-design=studio] .wd-card{border:0;padding:0;background:none}
+.wd[data-design=studio] :is(.wd-card,.wd-sec)>h3,.wd[data-design=studio] .wd-title h3{font:600 21px/1.2 'Space Grotesk',Inter,sans-serif;margin-bottom:16px}.wd[data-design=studio] .wd-title h3{margin:0}
+.wd[data-design=studio] .wd-stats{gap:28px}.wd[data-design=studio] .wd-stats .wd-card{border-top:2px solid var(--ink);padding-top:12px}.wd[data-design=studio] .wd-stats b{font:600 38px/1 'Space Grotesk',Inter,sans-serif;letter-spacing:-.03em;margin:8px 0 6px}
+.wd[data-design=studio] .wd-rows{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:22px 18px}
+.wd[data-design=studio] .wd-rows .wd-row{border:0;padding:0;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:8px 10px}
+.wd[data-design=studio] .wd-row .wd-ic{width:100%;height:118px;border-radius:0;background:var(--art,var(--soft))}.wd[data-design=studio] .wd-row .wd-ic svg{width:34px;height:34px}
+.wd[data-design=studio] .wd-row .wd-tx{flex:1 0 100%}.wd[data-design=studio] button.wd-row:hover{background:none}.wd[data-design=studio] button.wd-row:hover .wd-ic{filter:brightness(.95)}
+.wd[data-design=studio] .wd-row[role=checkbox]{flex-wrap:nowrap;padding:10px 0;border-top:1px solid var(--line)}.wd[data-design=studio] .wd-row[role=checkbox] .wd-tx{flex:1}
+.wd[data-design=studio] .wd-tiles{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:26px 18px}.wd[data-design=studio] .wd-tile{border:0;background:none}
+.wd[data-design=studio] .wd-art{height:190px;background:var(--art,var(--soft))}.wd[data-design=studio] .wd-tile .wd-tx{padding:12px 0 6px}.wd[data-design=studio] .wd-foot{padding:0}
+.wd[data-design=studio] :is(.wd-row,.wd-tile):nth-child(3n+1){--art:color-mix(in srgb,var(--b) 24%,var(--card))}.wd[data-design=studio] :is(.wd-row,.wd-tile):nth-child(3n+2){--art:color-mix(in srgb,var(--b) 10%,#e9e4da)}.wd[data-design=studio] :is(.wd-row,.wd-tile):nth-child(3n){--art:color-mix(in srgb,var(--b) 42%,#d9d9d9)}
+.wd[data-design=studio][data-look=night] :is(.wd-row,.wd-tile){--art:color-mix(in srgb,var(--b) 34%,var(--card))}
+.wd[data-design=studio] .wd-badge{background:none;padding:0;font-size:13px}.wd[data-design=studio] .wd-badge::before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--t);margin-inline-end:6px;vertical-align:1px}
+.wd[data-design=studio] .wd-kv{gap:0}.wd[data-design=studio] .wd-kv div{border-top:1px solid var(--line);padding:13px 0;font-size:16px}
+.wd[data-design=studio] .wd-chips{gap:18px;margin-bottom:18px}.wd[data-design=studio] .wd-chips button{border:0;padding:0 0 3px;border-radius:0;font-size:15px}.wd[data-design=studio] .wd-chips button[aria-pressed=true]{background:none;color:var(--ink);box-shadow:0 2px 0 var(--ink)}
+.wd[data-design=studio] .wd-btn{padding:14px 26px;border-radius:99px;border-color:var(--ink)}
+.wd[data-design=studio] .wd-chart{height:220px}.wd[data-design=studio] .wd-chart i{max-width:none;border-radius:0}
+
+/* Notebook: paper, serif titles, folder tabs and ruled lines instead of boxes. */
+.wd[data-design=notebook]{--r:4px;--serif:'Playfair Display',Georgia,serif;font-size:15px}
+.wd[data-design=notebook]:not([data-look=night]){--bg:#efe6d4;--card:#fbf7ec;--ink:#2b241b;--mut:#6b5e4d;--line:#dacdb5}
+.wd[data-design=notebook] .wd-nav{flex-direction:row;align-items:flex-end;gap:4px;background:var(--bg);border:0;padding:14px 32px 0;overflow:visible}
+.wd[data-design=notebook] .wd-brand{font:italic 700 20px var(--serif);padding:0 26px 10px 0}.wd[data-design=notebook] .wd-brand i{border-radius:50%}
+.wd[data-design=notebook] .wd-nav button{background:color-mix(in srgb,var(--card) 45%,var(--bg));border:1px solid var(--line);border-bottom:0;border-radius:9px 9px 0 0;padding:9px 16px}.wd[data-design=notebook] .wd-nav button svg{display:none}
+.wd[data-design=notebook] .wd-nav button[aria-current=page]{background:var(--card);color:var(--ink);padding-bottom:13px;margin-bottom:-1px;position:relative;box-shadow:inset 0 3px 0 var(--b)}
+.wd[data-design=notebook] .wd-main{background:var(--card);border-top:1px solid var(--line);padding:32px 32px 50px max(32px,calc(50cqi - 430px));box-shadow:inset 0 0 0 0 transparent}
+.wd[data-design=notebook] .wd-head{margin-bottom:26px;padding-bottom:16px;border-bottom:3px double var(--line);max-width:860px}.wd[data-design=notebook] .wd-head h2{font:700 34px/1.15 var(--serif)}.wd[data-design=notebook] .wd-head p{font-size:16px;margin-top:6px}
+.wd[data-design=notebook] .wd-blocks{gap:32px;max-width:860px}
+.wd[data-design=notebook] .wd-card{background:none;border:0;border-radius:0;padding:0}
+.wd[data-design=notebook] :is(.wd-card,.wd-sec)>h3,.wd[data-design=notebook] .wd-title h3{font:700 20px/1.25 var(--serif);margin-bottom:10px}.wd[data-design=notebook] .wd-title h3{margin:0}
+.wd[data-design=notebook] .wd-stats{display:flex;flex-wrap:wrap;gap:0}.wd[data-design=notebook] .wd-stats .wd-card{flex:1;min-width:130px;padding:2px 20px;border-inline-start:1px solid var(--line)}.wd[data-design=notebook] .wd-stats .wd-card:first-child{padding-inline-start:0;border:0}
+.wd[data-design=notebook] .wd-stats b{font:700 30px/1.1 var(--serif);margin:5px 0;color:var(--bt)}
+.wd[data-design=notebook] .wd-rows{border-block:1px solid var(--line)}.wd[data-design=notebook] .wd-row{padding:13px 2px}.wd[data-design=notebook] .wd-row .wd-ic{display:none}
+.wd[data-design=notebook] :is(.wd-row,.wd-tile) .wd-tx b{font:700 17px/1.3 var(--serif)}.wd[data-design=notebook] .wd-tx small{font-size:13.5px}
+.wd[data-design=notebook] .wd-badge{background:none;border:1.5px solid currentColor;border-radius:3px;padding:4px 8px;transform:rotate(-1.5deg)}
+.wd[data-design=notebook] .wd-val{font:700 17px var(--serif)}
+.wd[data-design=notebook] .wd-tiles{gap:18px}.wd[data-design=notebook] .wd-tile{background:color-mix(in srgb,var(--bg) 40%,var(--card));box-shadow:2px 3px 0 var(--line)}
+.wd[data-design=notebook] .wd-kv{gap:0}.wd[data-design=notebook] .wd-kv div{border-bottom:1px dotted var(--mut);padding:10px 0 7px}
+.wd[data-design=notebook] :is(input,select,textarea){background:none;border:0;border-bottom:1.5px solid var(--mut);border-radius:0;padding:7px 2px;font-size:16px}
+.wd[data-design=notebook] .wd-chips button{border-radius:3px;font-style:italic;font-family:var(--serif);font-size:15px;padding:3px 12px}
+.wd[data-design=notebook] .wd-chart i{border-radius:0;background:repeating-linear-gradient(135deg,var(--b) 0 3px,color-mix(in srgb,var(--b) 40%,var(--card)) 3px 7px);border:1.5px solid var(--b);border-bottom:0}.wd[data-design=notebook] .wd-chart{border-bottom:1.5px solid var(--ink)}
+
+/* Pop: the brand colour is the header, chunky cards ride over it, and the menu floats. */
+.wd[data-design=pop]{--r:22px;font-size:15px}
+.wd[data-design=pop]:not([data-look=night]){--bg:color-mix(in srgb,var(--b) 9%,#fff);--card:#fff;--line:color-mix(in srgb,var(--b) 14%,#fff)}
+.wd[data-design=pop] .wd-shell{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+.wd[data-design=pop] .wd-nav{display:contents}
+.wd[data-design=pop] .wd-brand{background:var(--b);color:var(--on);padding:20px max(32px,calc(50cqi - 500px)) 0;font:700 17px 'Space Grotesk',Inter,sans-serif}.wd[data-design=pop] .wd-brand i{background:var(--on);color:var(--b);border-radius:10px}
+.wd[data-design=pop] .wd-main{padding:0 32px 110px}
+.wd[data-design=pop] .wd-head{background:var(--b);color:var(--on);margin:0 -32px -44px;padding:20px max(32px,calc(50cqi - 500px)) 72px;border-radius:0 0 34px 34px}.wd[data-design=pop] .wd-head h2{font:700 34px/1.1 'Space Grotesk',Inter,sans-serif;letter-spacing:-.02em}.wd[data-design=pop] .wd-head p{color:inherit;opacity:.86;font-size:16px}
+.wd[data-design=pop] .wd-blocks{position:relative;gap:18px;max-width:1000px;margin-inline:auto}
+.wd[data-design=pop] .wd-card{border:0;padding:22px;box-shadow:0 6px 22px color-mix(in srgb,var(--b) 13%,transparent)}
+.wd[data-design=pop] :is(.wd-card,.wd-sec)>h3,.wd[data-design=pop] .wd-title h3{font:700 18px/1.2 'Space Grotesk',Inter,sans-serif}
+.wd[data-design=pop] .wd-stats b{font:700 30px/1.1 'Space Grotesk',Inter,sans-serif}
+.wd[data-design=pop] .wd-row{border:0;padding:10px;border-radius:16px}.wd[data-design=pop] .wd-row .wd-ic{width:46px;height:46px;border-radius:50%;background:color-mix(in srgb,var(--b) 20%,var(--card))}
+.wd[data-design=pop] :is(.wd-row,.wd-tile) .wd-tx b{font-weight:700;font-size:15.5px}
+.wd[data-design=pop] .wd-tile{border:0;box-shadow:0 6px 22px color-mix(in srgb,var(--b) 13%,transparent)}.wd[data-design=pop] .wd-art{height:120px;background:color-mix(in srgb,var(--b) 24%,var(--card))}
+.wd[data-design=pop] .wd-sec:first-child>h3{color:var(--on)}
+.wd[data-design=pop] .wd-tabs{display:flex;position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:2;gap:4px;padding:7px;background:#17181d;border-radius:99px;box-shadow:0 10px 30px #0004;max-width:calc(100% - 24px)}
+.wd[data-design=pop] .wd-tabs button{color:#c9ccd4;border-radius:99px;padding:10px 16px;font-weight:600;white-space:nowrap}.wd[data-design=pop] .wd-tabs button:hover{background:#2b2d36}.wd[data-design=pop] .wd-tabs button[aria-current=page]{background:var(--b);color:var(--on)}
+.wd[data-design=pop] .wd-btn{border-radius:99px;padding:13px 24px;font-weight:700}.wd[data-design=pop] :is(input,select,textarea){border-radius:14px;padding:12px 14px}
+.wd[data-design=pop] .wd-chart i{border-radius:99px;max-width:34px}.wd[data-design=pop] .wd-slot{border:0;border-radius:12px;padding:10px 12px}
+.wd[data-design=pop] .wd-toast{bottom:86px;border-radius:99px}
+
+/* Narrow frames keep each design's character; the shared rules in working-demo.css move the menu to the bottom. */
+@container (max-width:620px){
+  /* A third number gets the full width instead of leaving a hole. */
+  .wd:not([data-design=classic]) .wd-stats>:last-child:nth-child(odd){grid-column:1/-1}
+  .wd[data-design=console] .wd-main{padding:0 0 24px}
+  .wd[data-design=console] .wd-brand{font-size:14px;gap:9px;background:#14171e;color:#fff;border:0}.wd[data-design=console] .wd-brand i{width:26px;height:26px}
+  .wd[data-design=console] .wd-tabs{background:#14171e;border:0}.wd[data-design=console] .wd-tabs button{width:auto;height:auto;font-size:11px;gap:3px;padding:6px 2px}.wd[data-design=console] .wd-tabs button[aria-current=page]{box-shadow:inset 0 2px 0 var(--b);background:none}
+  .wd[data-design=console] .wd-row .wd-tx{display:block}.wd[data-design=console] .wd-row .wd-badge{min-width:0}.wd[data-design=console] .wd-row .wd-val{min-width:0}
+  .wd[data-design=console] .wd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wd[data-design=console] .wd-stats .wd-card{border-bottom:1px solid var(--line);margin-bottom:-1px}
+
+  .wd[data-design=studio] .wd-main{padding:22px 20px 34px}.wd[data-design=studio] .wd-head h2{font-size:35px}.wd[data-design=studio] .wd-head{margin-bottom:24px}.wd[data-design=studio] .wd-head p{font-size:15px}
+  .wd[data-design=studio] .wd-brand{border:0;padding:16px 20px 4px!important}.wd[data-design=studio] .wd-tabs button{font-size:13px;padding:10px 2px;border:0}.wd[data-design=studio] .wd-tabs button[aria-current=page]{box-shadow:inset 0 2px 0 var(--b)}
+  .wd[data-design=studio] .wd-tiles,.wd[data-design=studio] .wd-rows{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 14px}.wd[data-design=studio] .wd-row .wd-ic{height:92px}.wd[data-design=studio] .wd-art{height:130px}
+  .wd[data-design=studio] .wd-stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}.wd[data-design=studio] .wd-stats b{font-size:29px}
+
+  .wd[data-design=notebook] .wd-shell{grid-template-rows:auto auto minmax(0,1fr)!important}
+  .wd[data-design=notebook] .wd-brand{background:var(--bg);border:0;padding:14px 18px 8px!important}
+  .wd[data-design=notebook] .wd-tabs{grid-row:2;background:var(--bg);border:0;padding:0 10px;gap:3px}.wd[data-design=notebook] .wd-tabs button{font-size:12.5px;padding:8px 2px}
+  .wd[data-design=notebook] .wd-main{grid-row:3;padding:22px 18px 34px}.wd[data-design=notebook] .wd-head h2{font-size:27px}
+  .wd[data-design=notebook] .wd-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 0}.wd[data-design=notebook] .wd-stats .wd-card{padding:0 14px}.wd[data-design=notebook] .wd-stats .wd-card:nth-child(odd){padding-inline-start:0;border:0}
+  .wd[data-design=notebook] .wd-toast{bottom:14px}
+
+  .wd[data-design=pop] .wd-brand{background:var(--b);border:0;padding:16px 20px 0!important}
+  .wd[data-design=pop] .wd-main{padding:0 16px 100px}.wd[data-design=pop] .wd-head{margin:0 -16px -44px;padding:14px 20px 66px}.wd[data-design=pop] .wd-head h2{font-size:27px}
+  /* Price and status go under the name, so names keep whole words. */
+  .wd[data-design=pop] .wd-row{flex-wrap:wrap;gap:6px 12px}.wd[data-design=pop] .wd-row .wd-tx{flex:1 0 calc(100% - 62px)}.wd[data-design=pop] .wd-row .wd-tx+*{margin-inline-start:58px}
+  .wd[data-design=pop] .wd-tabs{background:#17181d;border:0;padding:6px;width:max-content}.wd[data-design=pop] .wd-tabs button{flex:0 1 auto;flex-direction:row;font-size:0;gap:0;padding:12px 15px}.wd[data-design=pop] .wd-tabs button[aria-current=page]{font-size:13px;gap:7px}
+  .wd[data-design=pop] .wd-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.wd[data-design=pop] .wd-card{padding:17px}
+}

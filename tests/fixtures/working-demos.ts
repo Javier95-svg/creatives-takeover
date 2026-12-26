@@ -61,3 +61,41 @@ export const mercado = {
   ],
   end: { headline: 'Comes de temporada sin pasar por el súper.', cta: 'Pedir la primera' },
 };
+
+/** A money tool with every common block, used to compare the designs. */
+export const latepay = {
+  productName: 'LatePay', tagline: 'Friendly reminders that get freelancers paid.', layout: 'sidebar', look: 'calm', color: '#1f7a5c', icon: 'wallet',
+  screens: [
+    { id: 'invoices', label: 'Invoices', icon: 'file', title: 'Who still owes you', subtitle: 'Four clients are late. Two reminders go out today.', blocks: [
+      { id: 'owed', type: 'stats', items: [{ label: 'Owed to you', value: '$2,610', note: 'Across 4 invoices' }, { label: 'Late', value: '3' }, { label: 'Paid this month', value: '$4,380' }] },
+      { id: 'late', type: 'list', title: 'Open invoices', style: 'rows', filters: ['Late', 'Due soon'], items: [
+        { id: 'alice', title: 'Alice Moreau', meta: 'Logo design, invoice 1023', tag: 'Late', value: '$850', icon: 'user', badge: { label: '12 days late', tone: 'bad' }, action: { type: 'go', screen: 'invoice' } },
+        { id: 'northside', title: 'Northside Bakery', meta: 'Menu photos, invoice 1021', tag: 'Late', value: '$640', icon: 'utensils', badge: { label: '6 days late', tone: 'warn' } },
+        { id: 'kemi', title: 'Kemi Adeyemi', meta: 'Website copy, invoice 1026', tag: 'Late', value: '$420', icon: 'user', badge: { label: '2 days late', tone: 'warn' } },
+        { id: 'harbor', title: 'Harbor Yoga', meta: 'Class posters, invoice 1027', tag: 'Due soon', value: '$700', icon: 'heart', badge: { label: 'Due Friday', tone: 'neutral' } },
+      ] },
+      { id: 'owed-actions', type: 'buttons', items: [{ id: 'new-reminder', label: 'New reminder', primary: true, action: { type: 'go', screen: 'reminders' } }] },
+    ] },
+    { id: 'invoice', label: 'Client', icon: 'user', title: 'Alice Moreau', subtitle: 'Usually pays within a week of the first reminder.', blocks: [
+      { id: 'alice-card', type: 'detail', title: 'Invoice 1023', badge: { label: '12 days late', tone: 'bad' }, rows: [{ label: 'Amount', value: '$850' }, { label: 'For', value: 'Logo design' }, { label: 'Sent', value: '2 December' }] },
+      { id: 'alice-buttons', type: 'buttons', items: [{ id: 'remind', label: 'Send reminder', primary: true, action: { type: 'set', target: 'alice', badge: { label: 'Reminder sent', tone: 'good' }, message: 'Reminder sent to Alice' } }, { id: 'plan', label: 'Change wording', action: { type: 'go', screen: 'reminders' } }] },
+      { id: 'alice-chat', type: 'chat', title: 'Messages', messages: [{ from: 'them', text: 'Sorry, it slipped past me. Can you resend it?' }], suggested: 'Of course, here it is again.', reply: 'Thank you, paying it now.' },
+    ] },
+    { id: 'reminders', label: 'Reminders', icon: 'bell', title: 'Reminders', blocks: [
+      { id: 'queue', type: 'list', title: 'Going out next', style: 'cards', items: [{ id: 'q1', title: 'Friendly nudge', meta: 'Northside Bakery, today', icon: 'message', badge: { label: 'Ready', tone: 'good' } }, { id: 'q2', title: 'Second reminder', meta: 'Kemi Adeyemi, today', icon: 'clock', badge: { label: 'Ready', tone: 'good' } }, { id: 'q3', title: 'Heads up', meta: 'Harbor Yoga, Thursday', icon: 'calendar', badge: { label: 'Planned', tone: 'neutral' } }] },
+      { id: 'reminder-form', type: 'form', title: 'New reminder', fields: [{ id: 'who', label: 'Client', kind: 'select', options: ['Kemi Adeyemi', 'Harbor Yoga'], value: 'Kemi Adeyemi' }, { id: 'words', label: 'Message', kind: 'longtext', value: 'Hi Kemi, a quick note that invoice 1026 is now open.' }], submit: 'Schedule it', action: { type: 'add', list: 'queue', message: 'Reminder scheduled' } },
+    ] },
+    { id: 'income', label: 'Income', icon: 'chart', title: 'Money in', blocks: [
+      { id: 'by-month', type: 'chart', title: 'Paid by month', unit: 'dollars', points: [{ label: 'Aug', value: 2900 }, { label: 'Sep', value: 3400 }, { label: 'Oct', value: 3100 }, { label: 'Nov', value: 4020 }, { label: 'Dec', value: 4380 }] },
+      { id: 'flow', type: 'board', title: 'Where each invoice is', columns: [{ title: 'Sent', cards: [{ id: 'b1', title: 'Harbor Yoga', meta: '$700' }] }, { title: 'Reminded', cards: [{ id: 'b2', title: 'Northside Bakery', meta: '$640' }] }, { title: 'Paid', cards: [{ id: 'b3', title: 'Studio Okafor', meta: '$1,200' }] }] },
+    ] },
+  ],
+  tour: [
+    { screen: 'invoices', target: 'late', title: 'See who is late', body: 'Every unpaid invoice sits on one list, with how long it has waited.' },
+    { screen: 'invoices', target: 'alice', title: 'Open the oldest one', body: 'Press Alice to see what happened so far.' },
+    { screen: 'invoice', target: 'remind', title: 'Send a kind reminder', body: 'Press Send reminder. The words are already written.' },
+    { screen: 'reminders', target: 'reminder-form', title: 'Plan the next one', body: 'Pick a client and press Schedule it.' },
+    { screen: 'reminders', target: 'queue', title: 'It goes out by itself', body: 'The new reminder waits at the top of the queue.' },
+  ],
+  end: { headline: 'Get paid without the awkward emails.', cta: 'Get early access' },
+};

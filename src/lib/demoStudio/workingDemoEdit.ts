@@ -1,5 +1,5 @@
 /** Changing a working demo by hand. Every change returns a new, checked demo, or null when it would break it. */
-import { readWorkingDemo, type WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo.ts';
+import { readWorkingDemo, type Design, type WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo.ts';
 
 type Node = Record<string, unknown> | unknown[];
 
@@ -32,6 +32,10 @@ export function setText(demo: WorkingDemoV1, path: string, value: string): Worki
 
 export function setColor(demo: WorkingDemoV1, color: string): WorkingDemoV1 | null {
   return /^#[0-9a-f]{6}$/i.test(color) ? sound({ ...clone(demo), color }) : null;
+}
+
+export function setDesign(demo: WorkingDemoV1, design: Design): WorkingDemoV1 | null {
+  return sound({ ...clone(demo), design });
 }
 
 /** Moves a tour step. Null when it would leave its place, or when the story would stop making sense. */

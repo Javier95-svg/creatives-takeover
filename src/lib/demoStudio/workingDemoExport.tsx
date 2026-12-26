@@ -5,10 +5,11 @@
  */
 import { createRoot } from 'react-dom/client';
 import css from '@/components/demo-studio/working/working-demo.css?inline';
+import designs from '@/components/demo-studio/working/working-demo-designs.css?inline';
 import WorkingDemoApp from '@/components/demo-studio/working/WorkingDemoApp';
 import { downloadBlob, exportDemoGif, exportDemoVideo, type DemoExportOptions, type ExportStep } from '@/lib/demoStudio/demoExport';
 import { initialDemoState, reduceDemo } from '@/lib/demoStudio/workingDemoRuntime';
-import type { WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo';
+import type { Design, WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo';
 
 const FRAME = { width: 1280, height: 720 };
 /** The encoder writes the caption bottom left; the product keeps clear of it. */
@@ -18,8 +19,25 @@ const PHONE = { width: 400, height: 760, box: { x: 868, y: 24, w: 354, h: 672 } 
 /** What the site's base styles normally do for these elements; the picture stands alone. */
 const BASE = '*,*::before,*::after{box-sizing:border-box;border:0 solid;margin:0;padding:0}svg{display:block;flex:none}button,input,select,textarea{background:none}dl,ol,ul{list-style:none}.wd *{animation:none!important;transition:none!important}';
 
+const FONTS: Partial<Record<Design, [family: string, file: string]>> = {
+  studio: ['Space Grotesk', 'space-grotesk-latin'], pop: ['Space Grotesk', 'space-grotesk-latin'], notebook: ['Playfair Display', 'playfair-display-latin'],
+};
+
+/** A picture cannot fetch a font, so the design's own is written into it. Without it the system font is used. */
+async function fontCss(design: Design): Promise<string> {
+  const font = FONTS[design];
+  if (!font) return '';
+  try {
+    const response = await fetch(`/fonts/${font[1]}.woff2`);
+    if (!response.ok) return '';
+    const file = await response.blob();
+    const data = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(file); });
+    return `@font-face{font-family:'${font[0]}';font-weight:400 900;src:url(${data}) format('woff2')}`;
+  } catch { return ''; }
+}
+
 /** A picture of the product as it stands, drawn by the browser itself from its own markup and styles. */
-async function picture(host: HTMLElement, width: number, height: number): Promise<HTMLImageElement> {
+async function picture(host: HTMLElement, width: number, height: number, font: string): Promise<HTMLImageElement> {
   const copy = host.firstElementChild?.cloneNode(true) as HTMLElement | undefined;
   if (!copy) throw new Error('This demo could not be drawn.');
   // Markup does not carry what was typed or how far a pane was scrolled, so both are written in.
@@ -36,7 +54,7 @@ async function picture(host: HTMLElement, width: number, height: number): Promis
   copy.style.height = `${height}px`;
 
   const markup = new XMLSerializer().serializeToString(copy);
-  const styles = `${BASE}${css}`.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const styles = `${BASE}${font}${css}${designs.replace(/@font-face\s*\{[^}]*\}/g, '')}`.replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px"><style>${styles}</style>${markup}</div></foreignObject></svg>`;
   const image = new Image();
   image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
@@ -55,13 +73,14 @@ async function drawSteps(demo: WorkingDemoV1): Promise<ExportStep[]> {
   const root = createRoot(host);
   try {
     await document.fonts?.ready;
+    const font = await fontCss(demo.design ?? 'classic');
     const steps: ExportStep[] = [];
     for (let index = 0; index < demo.tour.length; index += 1) {
       const state = reduceDemo(demo, initialDemoState(demo), { type: 'jump', step: index });
       const step = demo.tour[index];
       root.render(<WorkingDemoApp key={index} demo={demo} state={{ ...state, fresh: null }} send={() => {}} spotlight={step.target} />);
       await settled();
-      const drawn = await picture(host, size.width, size.height);
+      const drawn = await picture(host, size.width, size.height, font);
 
       const canvas = document.createElement('canvas');
       Object.assign(canvas, FRAME);

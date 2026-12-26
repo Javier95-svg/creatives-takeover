@@ -49,6 +49,8 @@ test('a sentence is enough: describe, play, edit, undo, then the account questio
   await page.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('.wd')).toContainText('Sam Okoye');
   await page.getByRole('button', { name: 'Redo' }).click();
+  await page.getByRole('button', { name: 'Notebook' }).click();
+  await expect(page.locator('.wd')).toHaveAttribute('data-design', 'notebook');
   // Pressing a button in the product while editing picks its words; it does not run it.
   await page.locator('.wd').getByRole('button', { name: 'New booking' }).click();
   await expect(page.getByLabel('Selected text')).toHaveValue('New booking');

@@ -1,5 +1,6 @@
 import { supabase } from '@/integrations/supabase/client';
 import { readWorkingDemo, type WorkingDemoV1 } from '../../../supabase/functions/_shared/working-demo.ts';
+import { withDesign } from './demoDesign.ts';
 import type { DemoStage } from '../../../supabase/functions/_shared/working-demo-generation.ts';
 
 export type { DemoStage };
@@ -68,5 +69,7 @@ async function runOnce(input: WorkingDemoRequest, onStage: (stage: DemoStage) =>
   if (answer?.success === false) throw new Error(answer.error || RETRY);
   // Checked again here: whatever the network returned, only a sound demo is played.
   const { demo } = readWorkingDemo(answer?.demo, { wording: 'founder' });
-  return demo && { demo, meta: answer?.meta };
+  if (!demo) return null;
+  // Asking for a change never changes the design the founder has.
+  return { demo: input.change ? { ...demo, design: input.change.demo.design } : withDesign(demo), meta: answer?.meta };
 }
