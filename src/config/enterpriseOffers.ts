@@ -3,9 +3,9 @@
  * each on its own page, compared on demand (visits, CTA clicks, leads).
  *
  * A: Cohort Tracking System, the live pilot (/enterprise/cohort-tracking).
- * B: Applicant Acquisition Loop (named CRM until 2026-12-13), in early access: our team does the community
- *    research by hand for the first programs while the tool is built
- *    (/enterprise/applicant-acquisition).
+ * B: Applicant Acquisition Loop (named CRM until 2026-12-13), in early access: our team finds matching
+ *    founders and invites them to apply, by hand, for the first programs
+ *    (repositioned 2026-12-26, /enterprise/applicant-acquisition).
  *
  * The nav submenu, the /enterprise overview cards, the navbar button and every
  * experiment event read from here, so an offer can be reworded or switched off
@@ -88,18 +88,18 @@ export const ENTERPRISE_OFFERS: Record<EnterpriseOfferKey, EnterpriseOffer> = {
     enabled: true,
     path: "/enterprise/applicant-acquisition",
     name: "Applicant Acquisition Loop",
-    nav: { label: "Applicant Acquisition", description: "Find and measure the channels that bring you applicants", tone: "amber" },
+    nav: { label: "Applicant Acquisition", description: "More qualified applicants before your deadline", tone: "amber" },
     // Early access: nothing here may read as a live product or promise a number of applicants.
     card: {
       name: "Applicant Acquisition Loop",
       status: "Early access",
-      problem: "Every intake leans on the same newsletter and partner list.",
-      title: "More qualified applicants, from channels you can measure.",
-      valueProp: "An effective way to track, measure, and optimize applicant acquisition performance.",
+      problem: "The right founders don’t know your intake is open.",
+      title: "More qualified applicants. Before your deadline.",
+      valueProp: "We find founders who match your criteria and invite them to apply to your next intake.",
       points: [
-        "Communities where your future applicants already talk",
-        "Posts and outreach tracked to the applications they bring",
-        "A weekly read on which channels to keep",
+        "You decide what counts as a qualified applicant",
+        "We find matching founders and invite them to apply",
+        "One fee per intake, with a maximum you know upfront",
       ],
       link: "See Applicant Acquisition",
     },

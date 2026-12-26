@@ -406,7 +406,7 @@ export const INDEXABLE_ROUTES = [
     path: "/enterprise",
     title: "Enterprise: Solutions for Accelerators and Incubators | Creatives Takeover",
     description:
-      "Two ways we help accelerators, incubators and university programs: track every startup in your cohort, or find and measure the channels that bring you applicants.",
+      "Two ways we help accelerators, incubators and university programs: track every startup in your cohort, or get more qualified applicants before your deadline.",
     changefreq: "monthly",
     priority: 0.9,
     heroHeading: "Two ways we help cohort-based programs.",
@@ -419,32 +419,32 @@ export const INDEXABLE_ROUTES = [
       },
       {
         heading: "Applicant Acquisition Loop (early access)",
-        copy: "More qualified applicants, from channels you can measure. An effective way to track, measure, and optimize applicant acquisition performance: communities where your future applicants already talk, posts and outreach tracked to the applications they bring, and a weekly read on which channels to keep.",
+        copy: "More qualified applicants. Before your deadline. We find founders who match your criteria and invite them to apply to your next intake. You decide what counts as a qualified applicant, and you pay one fee per intake.",
       },
     ],
   },
   {
     path: "/enterprise/applicant-acquisition",
-    title: "Applicant Acquisition Loop for Accelerators | Creatives Takeover",
+    title: "Qualified Applicants for Accelerators | Creatives Takeover",
     description:
-      "Find the communities where your future applicants talk, track which channels bring applications, and keep the ones that work. Early access for cohort-based programs.",
+      "We find founders who match your criteria and invite them to apply before your deadline. You decide what counts as a qualified applicant. One fee per intake.",
     changefreq: "monthly",
     priority: 0.8,
-    heroHeading: "Every channel. Every applicant. Counted.",
+    heroHeading: "More qualified applicants. Before your deadline.",
     heroCopy:
-      "Communities where your future applicants already talk. Posts and outreach tracked to the applications they bring. A weekly read on which channels to keep.",
+      "You decide what counts as a qualified applicant. We find matching founders and invite them to apply. One fee per intake, with a maximum you know upfront.",
     sections: [
       {
-        heading: "Applications come from the same few places every intake.",
-        copy: "Most programs promote each intake through their newsletter, partner list and social accounts, then wait. Few can say which post brought which applicant, so next intake starts from the same guesswork.",
+        heading: "The right founders don’t know your intake is open.",
+        copy: "Most programs promote each intake through their newsletter, partner list and social accounts, then wait. The founders who fit best may never see it before applications close.",
       },
       {
-        heading: "Find the channels. Track them. Keep what works.",
-        copy: "We map where your applicants talk (Reddit, forums, Slack and Discord groups, university boards, newsletters and directories), agree with you where and what to post within each community’s rules, you publish with tracked links to your application page, and every week we report visits, applications started and submitted per channel with a keep, test or drop recommendation. Our team does the research and the weekly report by hand for the first programs while the tool is built. We don’t promise a number of applicants.",
+        heading: "Agree the criteria. Find the founders. Invite them.",
+        copy: "We agree in writing what a qualified applicant is, find founders who match, and invite them to apply with your approval. You get one update every week: founders contacted, replies, applications and how many met your criteria. Our team does this work by hand for the first programs. We don’t promise a number of applicants.",
       },
       {
-        heading: "Join the first programs.",
-        copy: "Early access is scoped to your next intake: a channel map, a weekly report per channel until applications close, and a say in what the tool does first. After the call we send a written proposal with the scope and price.",
+        heading: "One intake. One fee.",
+        copy: "$1,500 per intake, plus $100 for each qualified application, never more than $3,000 per intake. Five sample founders come first, before you pay anything. After the call we send a written proposal with the criteria, the dates and the price.",
       },
     ],
   },

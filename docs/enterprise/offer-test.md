@@ -5,7 +5,7 @@ A GTM validation experiment. The question is which problem cohort-based programs
 | Arm | Offer | Page | State |
 |---|---|---|---|
 | A | Cohort Tracking System | `/enterprise/cohort-tracking` | Live 30-day pilot (unchanged offer) |
-| B | Applicant Acquisition Loop (named CRM until 2026-12-13) | `/enterprise/applicant-acquisition` | Early access: our team does the channel research and weekly report by hand while the tool is built |
+| B | Applicant Acquisition Loop (named CRM until 2026-12-13) | `/enterprise/applicant-acquisition` | Early access: our team finds matching founders and invites them to apply, by hand, for the first programs (repositioned 2026-12-26) |
 
 `/enterprise` is the overview. It shows both offers as equal cards, shuffled on every page view (in memory only), and records the order. The forms and FAQs live on the offer pages, so every lead belongs to one offer. Old links (`/enterprise#talk`, `#report`, `#pilot`, `#how`, `#perks` and the Payment Link return `?pilot=paid`) are forwarded to arm A.
 
@@ -19,7 +19,9 @@ Both arms use the same contact form, the same 30-minute call and the same calend
 
 ## B copy rules
 
-The tool is not built. Never write B as a live product, never promise a number of applicants, and keep the "Concept preview · Fictional data" label on its visuals. Counting started and submitted applications per channel depends on the program's application form recording the link's source; otherwise the report counts visits. `tests/enterprise-offers.test.ts` enforces the main rules.
+B is a service run by our team. Never write it as live software, never promise a number of applicants, never name a customer, and keep the "Concept preview · Fictional data" label on its visuals. The price is public since 2026-12-26: $1,500 per intake plus $100 per qualified application, up to $3,000. Keep it equal to the applicants emails. Recording a source for each application depends on the program's form asking for it.
+
+Repositioned on 2026-12-26: B sold channel tracking before that date and sells qualified applicants after it. Don't compare B's visits, clicks or leads across that date. `tests/enterprise-offers.test.ts` enforces the main rules.
 
 ## Events
 

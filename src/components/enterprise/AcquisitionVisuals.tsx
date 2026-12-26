@@ -9,93 +9,90 @@ import { ACQUISITION_CONCEPT } from "@/data/enterpriseApplicantAcquisitionPage";
  * page copy.
  */
 
-const DECISION_LABEL = { keep: "Keep", test: "Retest", drop: "Drop" } as const;
-
 const rows = ACQUISITION_CONCEPT.rows;
-const total = (key: "visits" | "started" | "submitted") => rows.reduce((sum, row) => sum + row[key], 0);
+const total = (key: "contacted" | "applied" | "qualified") => rows.reduce((sum, row) => sum + row[key], 0);
 const format = (value: number) => value.toLocaleString("en-US");
 
 /**
- * The ribbons from each channel into the visits column. Each channel owns an
+ * The ribbons from each source into the contacted column. Each source owns an
  * equal slot on the left (its ribbon as thick as its share of the biggest
- * channel) and a stacked share of the visits bar on the right.
+ * source) and a stacked share of the contacted bar on the right.
  */
 const VIEW_W = 200;
 const VIEW_H = 500;
 const ribbons = (() => {
   const slot = VIEW_H / rows.length;
-  const maxVisits = Math.max(...rows.map((row) => row.visits));
-  const all = total("visits");
+  const maxContacted = Math.max(...rows.map((row) => row.contacted));
+  const all = total("contacted");
   const stackHeight = VIEW_H * 0.62;
   let stackTop = (VIEW_H - stackHeight) / 2;
   return rows.map((row, index) => {
-    const thickness = Math.max(10, (slot - 16) * (row.visits / maxVisits));
+    const thickness = Math.max(10, (slot - 16) * (row.contacted / maxContacted));
     const leftTop = index * slot + 8;
     const leftBottom = leftTop + thickness;
-    const share = stackHeight * (row.visits / all);
+    const share = stackHeight * (row.contacted / all);
     const rightTop = stackTop;
     const rightBottom = stackTop + share;
     stackTop = rightBottom;
     const mid = VIEW_W / 2;
     return {
-      key: row.channel,
-      decision: row.decision,
+      key: row.source,
       d: `M0 ${leftTop} C ${mid} ${leftTop}, ${mid} ${rightTop}, ${VIEW_W} ${rightTop} L ${VIEW_W} ${rightBottom} C ${mid} ${rightBottom}, ${mid} ${leftBottom}, 0 ${leftBottom} Z`,
     };
   });
 })();
 
-/** The hero board: one intake's channels flowing into visits, started and submitted applications. */
+/** The hero board: where one intake's founders were found, flowing into contacted, applied and qualified. */
 export const FunnelBoard = () => (
-  <figure className="acq-funnel" data-crawler-skip aria-label="Concept preview with fictional data: five channels bring 1,240 visits, 86 started applications and 41 submitted">
+  <figure className="acq-funnel" data-crawler-skip aria-label="Concept preview with fictional data: 240 founders contacted from five sources, 22 applied and 12 qualified">
     <figcaption className="acq-funnel__bar">
-      <span>Spring intake · Channel to application</span>
+      <span>Spring intake · First contact to qualified</span>
       <span className="acq-concept">{ACQUISITION_CONCEPT.label}</span>
     </figcaption>
     <div className="acq-funnel__grid">
       <ol className="acq-funnel__channels">
         {rows.map((row, index) => (
-          <li key={row.channel} className={`acq-funnel__channel acq-shade-${index + 1}`}>
+          <li key={row.source} className={`acq-funnel__channel acq-shade-${index + 1}`}>
             <span>
-              <strong>{row.channel}</strong>
+              <strong>{row.source}</strong>
               <small>{row.kind}</small>
             </span>
-            <b className="acq-funnel__n">{format(row.visits)}</b>
+            <b className="acq-funnel__n">{format(row.contacted)}</b>
           </li>
         ))}
       </ol>
       <svg className="acq-funnel__flow" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} preserveAspectRatio="none" aria-hidden="true">
         {ribbons.map((ribbon, index) => (
-          <path key={ribbon.key} d={ribbon.d} className={ribbon.decision === "drop" ? "is-drop" : `is-${index + 1}`} />
+          <path key={ribbon.key} d={ribbon.d} className={`is-${index + 1}`} />
         ))}
       </svg>
       <dl className="acq-funnel__totals">
         <div>
-          <dt>Visits</dt>
-          <dd>{format(total("visits"))}</dd>
+          <dt>Contacted</dt>
+          <dd>{format(total("contacted"))}</dd>
         </div>
         <div>
-          <dt>Started</dt>
-          <dd>{format(total("started"))}</dd>
+          <dt>Applied</dt>
+          <dd>{format(total("applied"))}</dd>
         </div>
         <div className="is-accent">
-          <dt>Submitted</dt>
-          <dd>{format(total("submitted"))}</dd>
+          <dt>Qualified</dt>
+          <dd>{format(total("qualified"))}</dd>
         </div>
       </dl>
     </div>
   </figure>
 );
 
-/** The weekly read: every channel on one row, with the call on each. */
+/** The weekly update: every source on one row, from contacted to qualified. */
 export const ChannelTable = () => (
   <div className="acq-table" data-crawler-skip>
     <div className="acq-table__bar">
-      <span>Weekly report · {ACQUISITION_CONCEPT.title}</span>
+      <span>Weekly update · {ACQUISITION_CONCEPT.title}</span>
       <span className="acq-concept">{ACQUISITION_CONCEPT.label}</span>
     </div>
     <table>
-      <caption className="sr-only">Concept preview of a weekly channel report, with fictional data</caption>
+      <caption className="sr-only">Concept preview of a weekly update, with fictional data</caption>
       <thead>
         <tr>
           {ACQUISITION_CONCEPT.columns.map((column) => (
@@ -105,18 +102,15 @@ export const ChannelTable = () => (
       </thead>
       <tbody>
         {rows.map((row) => (
-          <tr key={row.channel}>
+          <tr key={row.source}>
             <th scope="row">
-              <strong>{row.channel}</strong>
+              <strong>{row.source}</strong>
               <small>{row.kind}</small>
             </th>
-            <td>{row.posts}</td>
-            <td>{format(row.visits)}</td>
-            <td>{row.started}</td>
-            <td>{row.submitted}</td>
-            <td>
-              <span className={`acq-decision acq-decision--${row.decision}`}>{DECISION_LABEL[row.decision]}</span>
-            </td>
+            <td>{format(row.contacted)}</td>
+            <td>{row.replied}</td>
+            <td>{row.applied}</td>
+            <td>{row.qualified}</td>
           </tr>
         ))}
       </tbody>

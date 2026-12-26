@@ -10,7 +10,7 @@ export const OVERVIEW_PATH = ENTERPRISE_OVERVIEW_PATH;
 
 export const OVERVIEW_SEO = {
   title: 'Enterprise: Solutions for Accelerators and Incubators | Creatives Takeover',
-  description: 'Two ways we help accelerators, incubators and university programs: track every startup in your cohort, or find and measure the channels that bring you applicants.',
+  description: 'Two ways we help accelerators, incubators and university programs: track every startup in your cohort, or get more qualified applicants before your deadline.',
   keywords: 'accelerator software, incubator software, cohort tracking, accelerator applicants, university entrepreneurship programs, program management',
 };
 

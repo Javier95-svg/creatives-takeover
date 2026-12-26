@@ -34,7 +34,7 @@ const HOW_ID = "how";
 const ACCESS_ID = "access";
 const MAIL_SUBJECT = "Early%20access%3A%20Applicant%20Acquisition";
 
-/** "Every channel. Every applicant." as one line per sentence. */
+/** The lead title, one line per sentence. */
 const titleLines = ACQUISITION_HERO.titleLead.split(/(?<=\.)\s+/);
 
 /**
@@ -90,7 +90,7 @@ const EnterpriseApplicantAcquisition = () => {
         <AcquisitionWallpaper />
         <Navigation />
         <main>
-          {/* Hero: the rule, the big headline, the value line, and the channel-to-application board. */}
+          {/* Hero: the rule, the big headline, the value line, and the contact-to-qualified board. */}
           <section className="acq-hero" aria-labelledby="acq-title">
             <div className="acq-wrap">
               <ul className="acq-hero__meta" aria-label={ACQUISITION_HERO.eyebrow}>
@@ -171,7 +171,7 @@ const EnterpriseApplicantAcquisition = () => {
             </div>
           </section>
 
-          {/* What gets measured, above one week's report. */}
+          {/* What the program sees and controls, above one week's update. */}
           <section className="acq-section acq-section--top" aria-labelledby="acq-track">
             <div className="acq-wrap">
               <div className="acq-track__head">
@@ -191,7 +191,7 @@ const EnterpriseApplicantAcquisition = () => {
             </div>
           </section>
 
-          {/* Early access: the orange block. No public price; the call leads to a written proposal. */}
+          {/* Early access: the orange block. Public price since 2026-12-26; the call leads to a written proposal. */}
           <section id={ACCESS_ID} className="acq-section scroll-mt-24" aria-labelledby="acq-access">
             <div className="acq-wrap">
               <div ref={accessRef} className="acq-access" data-reveal="up">

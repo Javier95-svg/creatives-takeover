@@ -99,16 +99,21 @@ test('old /enterprise links still reach the pilot', () => {
 
 test('Applicant Acquisition reads as early access, never as a live product or a promise', () => {
   const copy = JSON.stringify(acquisition) + JSON.stringify(ENTERPRISE_OFFERS.applicant_acquisition);
-  assert.equal(acquisition.ACQUISITION_HERO.valueProp, 'An effective way to track, measure, and optimize applicant acquisition performance.');
+  assert.equal(acquisition.ACQUISITION_HERO.valueProp, 'We find founders who match your criteria and invite them to apply to your next intake.');
   assert.match(acquisition.ACQUISITION_HERO.eyebrow, /Early access/);
   assert.equal(ENTERPRISE_OFFERS.applicant_acquisition.card.status, 'Early access');
-  assert.match(acquisition.ACQUISITION_HOW.honesty, /by hand for the first programs while the tool is built/);
+  assert.match(acquisition.ACQUISITION_HOW.honesty, /by hand for the first programs/);
   assert.match(acquisition.ACQUISITION_HOW.honesty, /don’t promise a number of applicants/);
-  assert.match(acquisition.ACQUISITION_FAQS[0].answer, /^Not yet\./);
+  assert.match(acquisition.ACQUISITION_FAQS[0].answer, /^Not today\./);
   assert.match(acquisition.ACQUISITION_CONCEPT.label, /Fictional data/);
   assert.doesNotMatch(copy, /guarantee|\d+x more|\d+% more|double your|—/i);
-  assert.doesNotMatch(copy, /USD\s?\d|\$\d/);
-  assert.match(acquisition.ACQUISITION_ACCESS.note, /written proposal with the scope and price/);
+  // Public price since 2026-12-26 (Javier): the page and the applicants emails state the same one.
+  const price = acquisition.ACQUISITION_ACCESS.copy + acquisition.ACQUISITION_FAQS.at(-1)?.answer;
+  for (const amount of ['$1,500', '$100', '$3,000']) assert.ok(price.includes(amount), amount);
+  assert.deepEqual([...new Set(copy.match(/\$[\d,]*\d/g))].sort(), ['$1,500', '$100', '$3,000']);
+  // Channel tracking is no longer the offer.
+  assert.doesNotMatch(copy, /tracked link|which channels|channel map|Every channel/i);
+  assert.match(acquisition.ACQUISITION_ACCESS.note, /written proposal with the criteria, the dates and the price/);
   // Concept visuals are skipped by crawler capture and carry the label.
   const visuals = read('src/components/enterprise/AcquisitionVisuals.tsx');
   assert.match(visuals, /className="acq-funnel" data-crawler-skip/);
