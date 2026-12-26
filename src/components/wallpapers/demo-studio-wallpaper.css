@@ -46,7 +46,21 @@
 /* A demo is open: a still trace. No margin beside the text: squared paper only. */
 .dsw[data-quiet] svg { opacity: 0.12; }
 .dsw[data-quiet] :is(.dsw-real, .dsw-scan) { animation-play-state: paused; }
-@container (max-width: 1240px) { .dsw svg { display: none; } }
+@container (max-width: 1240px) { .dsw:not(.dsw-in-page) svg { display: none; } }
+
+/* Beside a tool page's wider column (71rem): the screens peek in from the edges when the margin is narrow. */
+.dsw-in-page { position: absolute; }
+.dsw-in-page svg { --dsw-margin: calc(50cqi - 592px); top: 24px; width: clamp(240px, var(--dsw-margin), 420px); }
+.dsw-in-page .dsw-left { left: min(0px, calc(var(--dsw-margin) - 240px)); }
+.dsw-in-page .dsw-right { right: min(0px, calc(var(--dsw-margin) - 240px)); }
+/* No margin left (laptops): a still, faint trace behind the page's edges. Phones: squared paper only. */
+@container (max-width: 1480px) {
+  .dsw-in-page svg { opacity: 0.2; }
+  .dsw-in-page :is(.dsw-real, .dsw-scan) { animation-play-state: paused; }
+  .dsw-in-page .dsw-left { left: -110px; }
+  .dsw-in-page .dsw-right { right: -110px; }
+}
+@container (max-width: 860px) { .dsw-in-page svg { display: none; } }
 
 .dsw .panel { fill: var(--dsw-panel); stroke: var(--dsw-line); stroke-width: 1.5; }
 .dsw .soft { fill: var(--dsw-soft); }

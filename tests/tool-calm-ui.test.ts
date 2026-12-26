@@ -68,7 +68,7 @@ const CALM_FILES = [
 const VISUAL_RULES: Array<[RegExp, string]> = [
   [/takeover-gradient|bg-gradient-to|radial-gradient/, 'gradient'],
   // The old glowing backdrops; each tool now gets a quiet wallpaper of its own.
-  [/GTMStrategistWallpaper|TractionEngineWallpaper|DemoStudioWallpaper/, 'legacy glow wallpaper'],
+  [/GTMStrategistWallpaper|TractionEngineWallpaper/, 'legacy glow wallpaper'],
   [/\bSparkles\b/, 'Sparkles icon'],
   [/uppercase tracking-/, 'uppercase eyebrow label'],
   [/blur-3xl|animation: 'spin/, 'glow or spinning backdrop'],

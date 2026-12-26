@@ -171,15 +171,20 @@ test('the project page asks for one thing at a time, starting with screens', () 
   assert.match(dashboard, /\/demos\/\$\{demo\.id\}\/edit/);
 });
 
-test('Demo Studio pages use their own colour, storyboard wallpaper and one next step', () => {
+test('Demo Studio pages use their own colour, wallpaper and one next step', () => {
   const css = read('src/index.css');
   assert.match(css, /\.tool-theme-demo \{[\s\S]*--primary: var\(--tool-demo\)/);
-  for (const page of ['src/pages/demo-studio/ProjectsDashboardPage.tsx', 'src/pages/demo-studio/ProjectOverviewPage.tsx']) {
+  // The start page shares its wallpaper with the demo maker at /demo-studio/try.
+  const wallpapers = {
+    'src/pages/demo-studio/ProjectsDashboardPage.tsx': /wallpaper=\{<DemoStudioWallpaper inPage \/>\}/,
+    'src/pages/demo-studio/ProjectOverviewPage.tsx': /wallpaper=\{<DemoStoryboardWallpaper \/>\}/,
+  };
+  for (const [page, wallpaper] of Object.entries(wallpapers)) {
     const source = read(page);
     assert.match(source, /theme="demo"/);
-    assert.match(source, /wallpaper=\{<DemoStoryboardWallpaper \/>\}/);
+    assert.match(source, wallpaper);
     assert.ok((source.match(/<NextStepCard\b/g)?.length ?? 0) <= 2, `${page} renders one next step at a time`);
-    assert.doesNotMatch(source, /DemoStudioWallpaper|GettingStartedChecklist/);
+    assert.doesNotMatch(source, /GettingStartedChecklist/);
   }
   assert.match(read('src/pages/demo-studio/DemoEditorPage.tsx'), /tool-theme-demo/);
 });

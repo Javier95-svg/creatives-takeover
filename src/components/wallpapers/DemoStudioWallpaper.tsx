@@ -78,9 +78,12 @@ const Side = ({ side, Screens }: { side: 'left' | 'right'; Screens: typeof LeftS
   </svg>
 );
 
-/** `quiet` once a demo is open: the page then runs edge to edge. */
-const DemoStudioWallpaper = ({ quiet = false }: { quiet?: boolean }) => (
-  <div className="dsw" aria-hidden="true" data-crawler-skip data-quiet={quiet ? '' : undefined}>
+/**
+ * `quiet` once a demo is open: the page then runs edge to edge.
+ * `inPage` fills the page's own section instead of the window, so it starts beside the workspace menu.
+ */
+const DemoStudioWallpaper = ({ quiet = false, inPage = false }: { quiet?: boolean; inPage?: boolean }) => (
+  <div className={inPage ? 'dsw dsw-in-page' : 'dsw'} aria-hidden="true" data-crawler-skip data-quiet={quiet ? '' : undefined}>
     <Side side="left" Screens={LeftScreens} />
     <Side side="right" Screens={RightScreens} />
   </div>

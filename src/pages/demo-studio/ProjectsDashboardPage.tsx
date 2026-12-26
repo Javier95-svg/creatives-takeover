@@ -23,7 +23,8 @@ import { ToolEmptyState } from '@/components/tool-shell/ToolEmptyState';
 import { ToolPageShell } from '@/components/tool-shell/ToolPageShell';
 import { ToolProjectContext } from '@/components/tool-shell/ToolProjectContext';
 import { useActiveProjectContext } from '@/hooks/useActiveProjectContext';
-import DemoStoryboardWallpaper, { DemoStoryboardChart } from '@/components/wallpapers/DemoStoryboardWallpaper';
+import { DemoStoryboardChart } from '@/components/wallpapers/DemoStoryboardWallpaper';
+import DemoStudioWallpaper from '@/components/wallpapers/DemoStudioWallpaper';
 import { useAuth } from '@/contexts/AuthContext';
 import { createDemo, createProject, getOwnerDemoCounts, listProjects, updateBrief } from '@/lib/demoStudio/api';
 import type { DemoStudioProject } from '@/lib/demoStudio/types';
@@ -224,7 +225,8 @@ export default function ProjectsDashboardPage() {
           context={<ToolProjectContext context={projectContext} />}
           theme="demo"
           outcomeTool="demo"
-          wallpaper={<DemoStoryboardWallpaper />}
+          wallpaper={<DemoStudioWallpaper inPage />}
+          className="min-h-screen"
           headerArt={<DemoStoryboardChart />}
         >
           {loading ? (
