@@ -281,16 +281,41 @@ export function fillText(text: string, row: Pick<Row, 'title' | 'meta' | 'value'
   return whole ? filled : null;
 }
 
+const wordsIn = (...texts: Array<string | undefined>): Set<string> => new Set(texts.join(' ').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((part) => part.length > 2 && !['list', 'block', 'the', 'new', 'add'].includes(part)).map((part) => part.replace(/s$/, '')));
+const inCommon = (a: Set<string>, b: Set<string>): number => [...a].filter((part) => b.has(part)).length;
+
+/** An AI often calls a list "plants" and forgets to give it that id. The words, or there being only one list, tell which it meant. */
+function nameLists(demo: WorkingDemoV1): void {
+  const blocks = demo.screens.flatMap((screen) => screen.blocks);
+  const lists = blocks.filter((block): block is ListBlock => block.type === 'list' && !block.of && block.items.length > 0);
+  const elements = demoElements(demo);
+  const meant = (id: string, count = false): string => {
+    if (!id || elements.has(id) || demo.screens.some((screen) => screen.id === id)) return id;
+    const asked = wordsIn(id);
+    const [best] = lists.map((list) => ({ list, score: inCommon(asked, wordsIn(list.id, list.title)) })).sort((a, b) => b.score - a.score);
+    if (best?.score) return best.list.id;
+    if (lists.length === 1) return lists[0].id;
+    // A number counted from the wrong list would be false, so only an action may fall back on the main list.
+    return count ? id : lists.find((list) => list.statuses || list.items.some((row) => row.details))?.id ?? id;
+  };
+  elements.forEach(({ action }) => { if (action?.type === 'add') action.list = meant(action.list); });
+  blocks.forEach((block) => {
+    if (block.type === 'list' && block.of) block.of = meant(block.of);
+    if (block.type === 'assist' && block.list) block.list = meant(block.list);
+    if (block.type === 'stats') block.items.forEach((item) => { if (item.countOf) item.countOf = meant(item.countOf, true); if (item.sumOf) item.sumOf = meant(item.sumOf, true); });
+  });
+}
+
 /**
  * Connects the parts that depend on each other: views, live numbers, prepared texts and the two sides.
  * What the AI mislabelled is mended or left out, because asking it again costs the founder 10 to 20 seconds.
  */
-function connect(demo: WorkingDemoV1, errors: string[]): void {
+function connect(demo: WorkingDemoV1, errors: string[], byAi: boolean): void {
   const lists = () => demo.screens.flatMap((screen) => screen.blocks.filter((block): block is ListBlock => block.type === 'list'));
   const real = (id: string | undefined) => lists().find((list) => !list.of && (list.id === id || list.items.some((row) => row.id === id)));
   const targeted = (id: string) => demo.tour.some((step) => step.target === id);
   const drop = (screen: DemoScreen, block: Block, why: string) => {
-    if (screen.blocks.length < 2 || targeted(block.id)) errors.push(`${block.id}: ${why}`);
+    if (screen.blocks.length < 2 || (targeted(block.id) && !byAi)) errors.push(`${block.id}: ${why}`);
     else screen.blocks = screen.blocks.filter((item) => item !== block);
   };
   /** A status somebody filters by or sets has to be one the rows can have. */
@@ -384,7 +409,7 @@ function mend(demo: WorkingDemoV1): void {
     if (block.type === 'list' || block.type === 'buttons') block.items.forEach(own);
     if (block.type === 'board') block.columns.forEach((column) => column.cards.forEach(own));
     if (block.type === 'schedule') block.days.forEach((day) => day.slots.forEach(own));
-    if (block.type === 'form') { const filled = block.fields.filter((field) => field.value); if (filled.length) block.fields = filled; }
+    if (block.type === 'form') { const filled = block.fields.filter((field) => field.value); if (filled.length) block.fields = filled; block.fields.forEach((field) => { field.value = field.value.replace(/https?:\/\/|\bwww\./gi, ''); }); }
     // An unusable detail is one line of a row's page; the row is fine without it.
     if (block.type === 'list') block.items.forEach((item) => {
       if (!item.details) return;
@@ -402,6 +427,17 @@ function mend(demo: WorkingDemoV1): void {
 
   const pointed = demoElements(demo);
   const fields = new Set(demo.screens.flatMap((screen) => screen.blocks.flatMap((block) => (block.type === 'form' ? block.fields.map((field) => field.id) : []))));
+  // The step names its screen, so a wrong target can only mean one of the few things there.
+  demo.tour.forEach((step, index) => {
+    if (pointed.has(step.target) || fields.has(step.target)) return;
+    const near = demo.screens.find((screen) => screen.id === step.screen)?.blocks ?? [];
+    const asked = wordsIn(step.target, step.title);
+    const score = (block: Block) => (step.target.includes(block.type) || (block.type === 'form' && step.target.includes('submit')) ? 4 : 0)
+      + inCommon(asked, wordsIn(block.id, 'title' in block ? block.title : '', block.type === 'assist' ? block.button : '', block.type === 'form' ? block.submit : ''))
+      + (pointed.get(block.id)?.interactive ? 0.5 : 0) - (demo.tour[index - 1]?.target === block.id ? 0.7 : 0);
+    const [best] = [...near].sort((a, b) => score(b) - score(a));
+    if (best) step.target = best.id;
+  });
   const found = demo.tour.filter((step) => pointed.has(step.target) || fields.has(step.target));
   if (found.length >= WORKING_DEMO_LIMITS.minTour) demo.tour = found;
   // A sentence with an unproven number can go when another one still explains the step.
@@ -425,7 +461,8 @@ export interface ReadOptions {
 
 /** Reads an untrusted value into a demo. `demo` is null unless every rule holds. */
 export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadOptions = {}): WorkingDemoResult {
-  const raw = obj(value);
+  // The stock company name an AI reaches for, whatever it is told.
+  const raw = obj(wording === 'ai' && !known && value ? JSON.parse(JSON.stringify(value).replace(/\bacme\b/gi, 'Larkfield')) : value);
   const errors: string[] = [];
   const limits = WORKING_DEMO_LIMITS;
   const rawScreens = arr(raw.screens);
@@ -459,7 +496,8 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
     ...(Array.isArray(raw.screenshots) ? { screenshots: arr(raw.screenshots).slice(0, 3).map((shot, index) => ({ index: Number.isInteger(shot.index) ? Number(shot.index) : index, legible: shot.legible !== false, ...optional('note', str(shot.note, 160)) })) } : {}),
   };
 
-  connect(demo, errors);
+  if (wording === 'ai') nameLists(demo);
+  connect(demo, errors, wording === 'ai');
   if (!demo.productName) errors.push('productName is required');
   if (!demo.tagline) errors.push('tagline is required');
   if (!demo.end.headline) errors.push('end.headline is required');
@@ -522,7 +560,8 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
   elements.forEach(({ action, block, screen }, id) => {
     if (block?.type === 'stats') block.items.forEach((item) => { if (item.countOf && !lists.has(item.countOf)) errors.push(`${block.id}: countOf "${item.countOf}" is not a list`); });
     if (block && block.id === id && (['board', 'chat'].includes(block.type) || (block.type === 'assist' && block.done?.badge))) changes += 1;
-    if (block && block.id === id && block.type === 'list' && block.style === 'checklist') changes += 1;
+    // On its own page, a row's status and details can be changed.
+    if (block && block.id === id && block.type === 'list' && (block.style === 'checklist' || (block.statuses && block.items.some((row) => opensPage(block, row))))) changes += 1;
     if (!action) return;
     if (action.type === 'go' && !screenIds.has(action.screen)) errors.push(`${id}: goes to "${action.screen}", which is not a screen`);
     if (action.type === 'go' && action.screen === screen) errors.push(`${id}: goes to the screen it is already on`);

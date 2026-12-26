@@ -170,3 +170,18 @@ test('mechanical slips are repaired without asking the AI again', () => {
   assert.doesNotMatch(demo!.tour[0].body, /40%/);
   assert.deepEqual(readWorkingDemo(demo).demo, demo, 'reading it again changes nothing');
 });
+
+test('a list or a tour target called by the wrong name is matched by its words', () => {
+  const draft = structuredClone(studioflow) as any;
+  const blocks = draft.screens.flatMap((screen: any) => screen.blocks);
+  const form = blocks.find((block: any) => block.type === 'form');
+  const list = form.action.list;
+  form.action.list = 'nothing-like-it';
+  const step = draft.tour.find((item: any) => item.target === form.id);
+  step.target = 'submit-button';
+  const { demo, errors } = readWorkingDemo(draft);
+  assert.deepEqual(errors, []);
+  assert.equal((demo!.screens.flatMap((screen) => screen.blocks).find((block) => block.id === form.id) as any).action.list, list);
+  assert.equal(demo!.tour[draft.tour.indexOf(step)].target, form.id);
+  assert.equal(readWorkingDemo(draft, { wording: 'founder' }).demo, null, 'a slip made by hand is still named to the founder');
+});

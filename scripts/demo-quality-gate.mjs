@@ -18,6 +18,9 @@ const only = process.argv.find((arg) => arg.startsWith('--only='))?.slice(7).spl
 const client = readFileSync('src/integrations/supabase/client.ts', 'utf8');
 const url = process.env.VITE_SUPABASE_URL ?? client.match(/https:\/\/[a-z]+\.supabase\.co/)?.[0];
 const key = process.env.VITE_SUPABASE_KEY ?? client.match(/eyJ[\w-]+\.[\w-]+\.[\w-]+|sb_publishable_[\w-]+/)?.[0];
+/** A key-protected test copy of the generator, for a full run: the public one allows a guest a single demo. */
+const target = process.env.DEMO_GATE_FUNCTION ?? 'demo-studio-generator';
+const gateKey = process.env.DEMO_GATE_KEY;
 if (!url || !key) throw new Error('Set VITE_SUPABASE_URL and VITE_SUPABASE_KEY');
 
 const TEXT = [
@@ -123,8 +126,8 @@ async function run(item) {
   const started = Date.now();
   let status = 0; let body = {};
   for (let attempt = 0; attempt < 4; attempt += 1) {
-    const response = await fetch(`${url}/functions/v1/demo-studio-generator`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
+    const response = await fetch(`${url}/functions/v1/${target}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}`, ...(gateKey ? { 'x-gate-key': gateKey } : {}) },
       body: JSON.stringify({ draft: true, mode: 'working_demo', deep: true, description: item.description, screenshots }), signal: AbortSignal.timeout(120_000),
     }).catch((error) => ({ status: 0, json: async () => ({ error: String(error) }) }));
     status = response.status; body = await response.json().catch(() => ({}));
@@ -148,7 +151,7 @@ async function run(item) {
   return row;
 }
 
-// The generator allows 5 a minute per visitor; start one every 13 seconds.
+// The generator allows 5 a minute per visitor and Gemini's free plan 15 calls; start one every 13 seconds.
 const rows = await Promise.all(cases.map((item, index) => new Promise((resolve) => setTimeout(() => resolve(run(item)), index * 13_000))));
 await browser.close();
 const times = rows.filter((row) => row.out).map((row) => row.seconds).sort((a, b) => a - b);
