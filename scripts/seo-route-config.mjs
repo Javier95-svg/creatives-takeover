@@ -435,16 +435,16 @@ export const INDEXABLE_ROUTES = [
       "You decide what counts as a qualified applicant. We find people who match and invite them to apply. One fee per intake, with a maximum you know upfront.",
     sections: [
       {
-        heading: "The right founders don’t know your intake is open.",
-        copy: "Most programs promote each intake through their newsletter, partner list and social accounts, then wait. The founders who fit best may never see it before applications close.",
+        heading: "The right people don’t know your intake is open.",
+        copy: "Most programs promote each intake through their newsletter, partner list and social accounts, then wait. The people who fit best may never see it before applications close.",
       },
       {
-        heading: "Agree the criteria. Find the founders. Invite them.",
-        copy: "We agree in writing what a qualified applicant is, find founders who match, and invite them to apply with your approval. You get one update every week: founders contacted, replies, applications and how many met your criteria. Our team does this work by hand for the first programs. We don’t promise a number of applicants.",
+        heading: "Agree the criteria. Find the people. Invite them.",
+        copy: "We agree in writing what a qualified applicant is, find people who match, and invite them to apply with your approval. You get one update every week: people contacted, replies, applications and how many met your criteria. Our team does this work by hand for the first programs. We don’t promise a number of applicants.",
       },
       {
         heading: "One intake. One fee.",
-        copy: "$1,500 per intake, plus $100 for each qualified application, never more than $3,000 per intake. Five sample founders come first, before you pay anything. After the call we send a written proposal with the criteria, the dates and the price.",
+        copy: "$1,500 per intake, plus $100 for each qualified application, never more than $3,000 per intake. Five sample applicants come first, before you pay anything. After the call we send a written proposal with the criteria, the dates and the price.",
       },
     ],
   },

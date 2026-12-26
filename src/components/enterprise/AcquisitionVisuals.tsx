@@ -42,9 +42,9 @@ const ribbons = (() => {
   });
 })();
 
-/** The hero board: where one intake's founders were found, flowing into contacted, applied and qualified. */
+/** The hero board: where one intake's applicants were found, flowing into contacted, applied and qualified. */
 export const FunnelBoard = () => (
-  <figure className="acq-funnel" data-crawler-skip aria-label="Concept preview with fictional data: 240 founders contacted from five sources, 22 applied and 12 qualified">
+  <figure className="acq-funnel" data-crawler-skip aria-label="Concept preview with fictional data: 240 people contacted from five sources, 22 applied and 12 qualified">
     <figcaption className="acq-funnel__bar">
       <span>Spring intake · First contact to qualified</span>
       <span className="acq-concept">{ACQUISITION_CONCEPT.label}</span>

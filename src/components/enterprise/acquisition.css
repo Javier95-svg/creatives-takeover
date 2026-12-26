@@ -150,7 +150,7 @@
 
 .acq-hero__title {
   margin: 36px 0 0;
-  font: 700 clamp(40px, 9.2vw, 116px)/0.92 var(--acq-display);
+  font: 700 clamp(40px, 8vw, 106px)/0.92 var(--acq-display);
   letter-spacing: -0.05em;
 }
 .acq-hero__title span { display: block; }

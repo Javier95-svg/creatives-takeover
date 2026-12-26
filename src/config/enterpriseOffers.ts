@@ -4,7 +4,7 @@
  *
  * A: Cohort Tracking System, the live pilot (/enterprise/cohort-tracking).
  * B: Applicant Acquisition Loop (named CRM until 2026-12-13), in early access: our team finds matching
- *    founders and invites them to apply, by hand, for the first programs
+ *    applicants and invites them to apply, by hand, for the first programs
  *    (repositioned 2026-12-26, /enterprise/applicant-acquisition).
  *
  * The nav submenu, the /enterprise overview cards, the navbar button and every
@@ -93,7 +93,7 @@ export const ENTERPRISE_OFFERS: Record<EnterpriseOfferKey, EnterpriseOffer> = {
     card: {
       name: "Applicant Acquisition Loop",
       status: "Early access",
-      problem: "The right founders don’t know your intake is open.",
+      problem: "The right people don’t know your intake is open.",
       title: "More qualified applicants before your deadline.",
       valueProp: "We find people who match your criteria and invite them to apply to your next intake.",
       points: [

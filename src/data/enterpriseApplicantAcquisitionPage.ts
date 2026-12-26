@@ -54,10 +54,10 @@ export const ACQUISITION_HERO = {
 /** The concept board in the hero and the weekly update. Fictional data, labelled as such on the page. */
 export const ACQUISITION_CONCEPT = {
   label: 'Concept preview · Fictional data',
-  title: 'Spring intake · Founders',
+  title: 'Spring intake · Applicants',
   columns: ['Where we found them', 'Contacted', 'Replied', 'Applied', 'Qualified'],
   rows: [
-    { source: 'Founder communities', kind: 'Community', contacted: 70, replied: 16, applied: 8, qualified: 5 },
+    { source: 'Online communities', kind: 'Community', contacted: 70, replied: 16, applied: 8, qualified: 5 },
     { source: 'University networks', kind: 'University', contacted: 60, replied: 13, applied: 6, qualified: 3 },
     { source: 'Startup directories', kind: 'Directory', contacted: 50, replied: 9, applied: 4, qualified: 2 },
     { source: 'Startup events', kind: 'Event', contacted: 35, replied: 8, applied: 3, qualified: 2 },
@@ -67,24 +67,24 @@ export const ACQUISITION_CONCEPT = {
 
 export const ACQUISITION_PROBLEM = {
   eyebrow: 'The problem',
-  title: 'The right founders don’t know your intake is open.',
-  copy: 'Most programs promote each intake through their newsletter, partner list and social accounts, then wait. The founders who fit best may never see it before applications close.',
+  title: 'The right people don’t know your intake is open.',
+  copy: 'Most programs promote each intake through their newsletter, partner list and social accounts, then wait. The people who fit best may never see it before applications close.',
   /** Each point's big mark in the black band. */
   points: [
-    { key: 'reach', mark: 'Same', title: 'The same audience every time', body: 'Your newsletter and partners reach people who already know you. New founders who fit your program are somewhere else.' },
-    { key: 'fit', mark: '?', title: 'More applications, not more fit', body: 'A wider announcement brings more forms to read. It doesn’t mean more founders you would accept.' },
-    { key: 'time', mark: '0', title: 'No time left to search', body: 'Finding founders one by one takes hours your team needs for the cohort it already has.' },
+    { key: 'reach', mark: 'Same', title: 'The same audience every time', body: 'Your newsletter and partners reach people who already know you. New people who fit your program are somewhere else.' },
+    { key: 'fit', mark: '?', title: 'More applications, not more fit', body: 'A wider announcement brings more forms to read. It doesn’t mean more people you would accept.' },
+    { key: 'time', mark: '0', title: 'No time left to search', body: 'Finding people one by one takes hours your team needs for the cohort it already has.' },
   ],
 };
 
 export const ACQUISITION_HOW = {
   eyebrow: 'How early access works',
-  title: 'Agree the criteria. Find the founders. Invite them.',
+  title: 'Agree the criteria. Find the people. Invite them.',
   steps: [
     { key: 'criteria', when: 'Week 1', owner: 'Both teams', title: 'Agree what qualified means', body: 'Stage, sector, location and anything else you need, in writing, before any outreach starts.' },
-    { key: 'list', when: 'Week 1', owner: 'Our team', title: 'Find founders who match', body: 'We search founder communities, university networks, directories, events and launches. You review the list and the message.' },
-    { key: 'invite', when: 'Until applications close', owner: 'Our team', title: 'Invite them to apply', body: 'We contact each founder personally, with your approval, and point them to your existing application form.' },
-    { key: 'update', when: 'Every week', owner: 'Our team', title: 'Send you one clear update', body: 'Founders contacted, replies, applications and how many met your criteria.' },
+    { key: 'list', when: 'Week 1', owner: 'Our team', title: 'Find people who match', body: 'We search online communities, university networks, directories, events and launches. You review the list and the message.' },
+    { key: 'invite', when: 'Until applications close', owner: 'Our team', title: 'Invite them to apply', body: 'We contact each person personally, with your approval, and point them to your existing application form.' },
+    { key: 'update', when: 'Every week', owner: 'Our team', title: 'Send you one clear update', body: 'People contacted, replies, applications and how many met your criteria.' },
   ],
   honesty: 'Our team does this work by hand for the first programs. We don’t promise a number of applicants.',
 };
@@ -94,7 +94,7 @@ export const ACQUISITION_TRACK = {
   points: [
     { key: 'criteria', title: 'Your definition of qualified', body: 'You confirm which applicants met the criteria. We only charge the per application fee for those.' },
     { key: 'approval', title: 'Your approval on every message', body: 'Nothing goes out in your program’s name until you have read it.' },
-    { key: 'source', title: 'A source for each application', body: 'We record where each founder came from, as long as your form asks how they heard about you.' },
+    { key: 'source', title: 'A source for each application', body: 'We record where each applicant came from, as long as your form asks how they heard about you.' },
     { key: 'record', title: 'A record for next time', body: 'You keep the results, so your next intake starts from what worked.' },
   ],
 };
@@ -106,7 +106,7 @@ export const ACQUISITION_ACCESS = {
   label: 'Your early access',
   cardTitle: 'Scoped to your next intake',
   points: [
-    { key: 'sample', text: 'Five sample founders before you pay anything' },
+    { key: 'sample', text: 'Five sample applicants before you pay anything' },
     { key: 'outreach', text: 'Search and personal outreach until applications close' },
     { key: 'update', text: 'One update every week' },
     { key: 'nofee', text: 'No per application fee if nobody qualifies' },
@@ -123,7 +123,7 @@ export const ACQUISITION_CONTACT = {
   steps: [
     { title: 'Send your details', body: 'The form takes about two minutes.' },
     { title: 'Pick a time', body: 'Our calendar opens as soon as you send.' },
-    { title: 'Talk for 30 minutes', body: 'Your closing date, the founders you want and what your last intake cost.' },
+    { title: 'Talk for 30 minutes', body: 'Your closing date, the applicants you want and what your last intake cost.' },
   ],
   formTitle: 'Request early access',
   formCopy: 'Two minutes. No commitment.',
@@ -134,11 +134,11 @@ export const ACQUISITION_CONTACT = {
 };
 
 export const ACQUISITION_FAQS = [
-  { question: 'Is this software?', answer: 'Not today. It is a service: our team finds the founders, contacts them and sends you a weekly update. You don’t need to install or learn anything.' },
-  { question: 'How do you find the founders?', answer: 'We search public founder communities, university networks, startup directories, events and product launches for people who match the criteria you gave us. You review the list before we contact anyone.' },
-  { question: 'Will you spam founders with our program?', answer: 'No. We write to each founder individually, only when they match your criteria, and we stop as soon as someone asks. You approve the message first.' },
+  { question: 'Is this software?', answer: 'Not today. It is a service: our team finds the people, contacts them and sends you a weekly update. You don’t need to install or learn anything.' },
+  { question: 'How do you find applicants?', answer: 'We search public online communities, university networks, startup directories, events and product launches for people who match the criteria you gave us. You review the list before we contact anyone.' },
+  { question: 'Will you spam people with our program?', answer: 'No. We write to each person individually, only when they match your criteria, and we stop as soon as someone asks. You approve the message first.' },
   { question: 'What counts as a qualified applicant?', answer: 'You decide. Before we start, we agree the criteria in writing, such as stage, sector and location. An application counts only if it meets them.' },
-  { question: 'Do you promise a number of applicants?', answer: 'No. We commit to the work: the search, the outreach and a weekly update. Founders decide whether to apply, and you decide who gets in.' },
-  { question: 'Does it replace our application software?', answer: 'No. Keep your application form and review process. Founders apply through your existing page.' },
+  { question: 'Do you promise a number of applicants?', answer: 'No. We commit to the work: the search, the outreach and a weekly update. Applicants decide whether to apply, and you decide who gets in.' },
+  { question: 'Does it replace our application software?', answer: 'No. Keep your application form and review process. Applicants apply through your existing page.' },
   { question: 'How much does it cost?', answer: '$1,500 per intake, plus $100 for each qualified application, up to a maximum of $3,000 per intake. If nobody qualifies, you pay only the $1,500.' },
 ];
