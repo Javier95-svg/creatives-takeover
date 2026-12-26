@@ -373,6 +373,44 @@ export function demoElements(demo: Pick<WorkingDemoV1, 'screens'>): Map<string, 
   return map;
 }
 
+/** Drops or straightens what an AI got mechanically wrong. Asking it again costs the founder 8 to 20 seconds; wording it must rewrite still goes back. */
+function mend(demo: WorkingDemoV1): void {
+  // References mean the first holder of an id, so later ones take a new name.
+  const taken = new Set<string>();
+  const own = (part: { id: string }) => { const base = part.id; for (let copy = 2; taken.has(part.id); copy += 1) part.id = `${base}-${copy}`; taken.add(part.id); };
+  demo.screens.forEach(own);
+  demo.screens.forEach((screen) => screen.blocks.forEach((block) => {
+    own(block);
+    if (block.type === 'list' || block.type === 'buttons') block.items.forEach(own);
+    if (block.type === 'board') block.columns.forEach((column) => column.cards.forEach(own));
+    if (block.type === 'schedule') block.days.forEach((day) => day.slots.forEach(own));
+    if (block.type === 'form') { const filled = block.fields.filter((field) => field.value); if (filled.length) block.fields = filled; }
+    // An unusable detail is one line of a row's page; the row is fine without it.
+    if (block.type === 'list') block.items.forEach((item) => {
+      if (!item.details) return;
+      item.details = item.details.filter(({ label, value }) => ![label, value].some((text) => LINK.test(text) || FILLER.test(text) || placeholderCopyPattern.test(text) || forbiddenCopyTerms.some((word) => text.toLowerCase().includes(word))));
+      if (!item.details.length) delete item.details;
+    });
+  }));
+
+  const elements = demoElements(demo);
+  const leadsNowhere = (action: DemoAction | undefined, screen: string) => (action?.type === 'go' && (action.screen === screen || !demo.screens.some((other) => other.id === action.screen))) || (action?.type === 'set' && !elements.get(action.target)?.badgeable);
+  demo.screens.forEach((screen) => screen.blocks.forEach((block) => {
+    if (block.type === 'list') block.items.forEach((item) => { if (leadsNowhere(item.action, screen.id)) delete item.action; });
+    if (block.type === 'buttons') { const working = block.items.filter((item) => !leadsNowhere(item.action, screen.id)); if (working.length) block.items = working; }
+  }));
+
+  const pointed = demoElements(demo);
+  const fields = new Set(demo.screens.flatMap((screen) => screen.blocks.flatMap((block) => (block.type === 'form' ? block.fields.map((field) => field.id) : []))));
+  const found = demo.tour.filter((step) => pointed.has(step.target) || fields.has(step.target));
+  if (found.length >= WORKING_DEMO_LIMITS.minTour) demo.tour = found;
+  // A sentence with an unproven number can go when another one still explains the step.
+  demo.tour.forEach((step) => {
+    const kept = (step.body.match(/[^.!?]+(?:[.!?]+(?=\s|$)|[.!?]+|$)/g) ?? []).filter((sentence) => !CLAIM.test(sentence)).join('').trim();
+    if (kept.length >= 20) step.body = kept;
+  });
+}
+
 export interface WorkingDemoResult { demo: WorkingDemoV1 | null; errors: string[] }
 
 export interface ReadOptions {
@@ -426,6 +464,8 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
   if (!demo.tagline) errors.push('tagline is required');
   if (!demo.end.headline) errors.push('end.headline is required');
 
+  if (wording === 'ai') mend(demo);
+
   // Ids are the wiring, so a repeated one would send a click to the wrong place.
   const seen = new Set<string>();
   const claimId = (id: string) => { if (seen.has(id)) errors.push(`id "${id}" is used twice; every id must be unique`); seen.add(id); };
@@ -471,6 +511,13 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
   });
   // Two steps in a row on one control read as "here it is", then "use it".
   demo.tour.forEach((step, index) => { if (elements.get(step.target)?.action && demo.tour[index + 1]?.target === step.target) step.look = true; });
+  // An added row the tour never shows: point at the form instead of asking for a press nobody sees the result of.
+  if (wording === 'ai') demo.tour.forEach((step, index) => {
+    const action = elements.get(step.target)?.action;
+    const shown = action?.type === 'add' ? elements.get(action.list)?.screen : undefined;
+    const next = demo.tour[index + 1];
+    if (shown && (next ? elements.get(next.target)?.screen : undefined) !== shown) step.look = true;
+  });
   let changes = 0;
   elements.forEach(({ action, block, screen }, id) => {
     if (block?.type === 'stats') block.items.forEach((item) => { if (item.countOf && !lists.has(item.countOf)) errors.push(`${block.id}: countOf "${item.countOf}" is not a list`); });

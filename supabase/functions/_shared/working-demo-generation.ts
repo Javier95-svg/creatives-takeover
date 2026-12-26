@@ -21,6 +21,8 @@ export type GenerateJson = (request: { system: string; prompt: string; images: s
 export interface WorkingDemoOutcome {
   demo: WorkingDemoV1;
   repaired: boolean;
+  /** What the first answer got wrong, so the usual slips can be repaired by our code instead. */
+  faults?: string[];
   inputTokens: number;
   outputTokens: number;
 }
@@ -54,7 +56,7 @@ DEPTH (this is what makes the demo feel real)
 1. Record pages. Choose the one list the product is about. Give each of its rows "details":[{"label":"","value":""}], 3 or 4 of them, the same labels in every row, saying more than the row does. Pressing such a row opens its own page automatically, so leave out "action" on these rows and never design a screen for one single record.
 2. Statuses. Give that list "statuses":[{"label":"","tone":""}], 3 or 4 short states a row moves through, the state of a new row first. Every row's badge is one of them, spelled the same.
 3. Views. To show some of those rows on another screen, use {"type":"list","title":"","style":"rows|cards","of":"id of that list","status":"one of its statuses"} without "items". Never copy rows into a second list.
-4. Live numbers. A stats item can have "countOf":"list id" or "sumOf":"list id" (adds up the "value" of its rows, for money, hours or units, never for ratings), with "status":"only rows in this state" or "except":"rows not in this state". Also fill in "value". Use live numbers wherever a number depends on the rows.
+4. Live numbers. A stats item can have "countOf":"list id" or "sumOf":"list id" (adds up the "value" of its rows, for money, hours or units, never for ratings; write every amount with its unit or currency, like "$180"), with "status":"only rows in this state" or "except":"rows not in this state". Also fill in "value". Use live numbers wherever a number depends on the rows.
 5. Something it writes. When the product would write, summarise, check or suggest something, add one block {"type":"assist","title":"","button":"verb phrase","list":"id of that list","text":"what the product writes, 25 to 60 words","done":{"label":"what to do with it","badge":{"label":"one of the statuses","tone":""},"message":"confirmation"}}. "text" must work for every row: put {title}, {value} or {a detail label} where the row's own facts go, and no other fact about one row. In the tour, point two steps in a row at this block: the first asks for it, the second reads the result.
 6. Two sides. Only when two different people use the product (client and owner, patient and nurse, buyer and seller), add "sides":["Client","Owner"] and "side":"Client" or "Owner" on every screen, at least one each. What one side sends with a form must land in a list the other side sees, and the tour crosses over to show it arrive. For a product with one kind of user, leave "sides" out.
 7. Always add "words":{"back":"","edit":"","save":"","status":"","search":"","sort":"","empty":"Nothing here yet","value":""}, translated into the language of PRODUCT.
@@ -152,6 +154,7 @@ export async function generateWorkingDemo(input: WorkingDemoInput, generate: Gen
 
   let text = first.text;
   let answer = check(text);
+  const faults = answer.errors.slice(0, 20);
   for (let repair = 0; !answer.demo && repair < MAX_REPAIRS; repair += 1) {
     const left = TOTAL_MS - (Date.now() - started);
     if (left < MIN_REPAIR_MS) break;
@@ -171,7 +174,7 @@ Return the whole corrected JSON object. Fix every point above and change nothing
     usage = { inputTokens: usage.inputTokens + (next.inputTokens ?? 0), outputTokens: usage.outputTokens + (next.outputTokens ?? 0) };
     text = next.text;
     const fixed = check(text);
-    if (fixed.demo) return { demo: fixed.demo, repaired: true, ...usage };
+    if (fixed.demo) return { demo: fixed.demo, repaired: true, faults, ...usage };
     answer = fixed;
   }
   if (!answer.demo) throw new WorkingDemoError('The demo did not pass our checks.', answer.errors);

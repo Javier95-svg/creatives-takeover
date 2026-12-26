@@ -601,7 +601,7 @@ async function buildWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: b
     return reply(200, {
       success: true,
       demo: result.demo,
-      meta: { repaired: result.repaired, ms: Date.now() - started, inputTokens: result.inputTokens, outputTokens: result.outputTokens },
+      meta: { repaired: result.repaired, ...(result.faults ? { faults: result.faults } : {}), ms: Date.now() - started, inputTokens: result.inputTokens, outputTokens: result.outputTokens },
     });
   } catch (error) {
     const known = error instanceof WorkingDemoError ? error : null;

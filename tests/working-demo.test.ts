@@ -93,7 +93,15 @@ test('the checker names each kind of fault', () => {
     [/must point at "bookings" to show the result/, (d) => { d.tour.splice(3, 1); }],
     [/not a known block/, (d) => { d.screens[0].blocks[0] = { type: 'html', body: '<script>alert(1)</script>' }; }],
   ];
-  for (const [pattern, change] of cases) assert.ok(broken(change).some((error) => pattern.test(error)), String(pattern));
+  // A slip our code repairs is only a fault when a founder makes it by hand, so both readings count.
+  const mended = /ghost|used twice|example value|to show the result/;
+  for (const [pattern, change] of cases) {
+    const draft = structuredClone(bookly) as any;
+    change(draft);
+    const [asked, byHand] = [readWorkingDemo(draft), readWorkingDemo(draft, { wording: 'founder' })];
+    assert.ok([...asked.errors, ...byHand.errors].some((error) => pattern.test(error)), String(pattern));
+    if (mended.test(pattern.source)) assert.ok(asked.demo, `${pattern} should be repaired: ${asked.errors}`);
+  }
   for (const junk of [null, 'x', [], {}, { screens: 'no' }]) assert.equal(readWorkingDemo(junk).demo, null);
 });
 
@@ -139,13 +147,14 @@ test('harmless slips are tidied instead of rejected', () => {
 
 test('one repair, told exactly what broke, then an honest error', async () => {
   const bad = structuredClone(bookly) as any;
-  bad.tour[1].target = 'ghost';
+  bad.tagline = 'Cut no-shows by 40%';
   const prompts: string[] = [];
   const answers = [bad, bookly];
   const result = await generateWorkingDemo({ description: 'A booking app' }, async ({ prompt }) => { prompts.push(prompt); return { text: JSON.stringify(answers.shift()), inputTokens: 10, outputTokens: 20 }; });
   assert.equal(result.repaired, true);
   assert.deepEqual([result.inputTokens, result.outputTokens], [20, 40]);
-  assert.match(prompts[1], /target "ghost" does not exist/);
+  assert.match(prompts[1], /claim nobody has proven/);
+  assert.match(result.faults?.[0] ?? '', /claim nobody has proven/);
 
   let calls = 0;
   await assert.rejects(

@@ -151,3 +151,22 @@ test('only pages that can draw it ask for depth', () => {
   assert.doesNotMatch(workingDemoPrompt({ description: 'x' }), /DEPTH/);
   assert.match(workingDemoPrompt({ description: 'x', deep: true }), /DEPTH[\s\S]*RULES/);
 });
+
+test('mechanical slips are repaired without asking the AI again', () => {
+  const draft = structuredClone(studioflow) as any;
+  const lists = draft.screens.flatMap((screen: any) => screen.blocks).filter((block: any) => block.type === 'list' && block.items?.some((row: any) => row.details));
+  const [row, other] = lists[0].items;
+  const kept = row.details.length;
+  row.details.push({ label: 'Site', value: 'https://lena.example' });
+  row.action = { type: 'go', screen: 'nowhere' };
+  other.id = row.id;
+  draft.tour[0].body += ' It saves 40% of your day.';
+  const { demo, errors } = readWorkingDemo(draft);
+  assert.deepEqual(errors, []);
+  const fixed = demo!.screens.flatMap((screen) => screen.blocks).find((block) => block.id === lists[0].id) as any;
+  assert.equal(fixed.items[0].details.length, kept);
+  assert.equal(fixed.items[0].action, undefined);
+  assert.notEqual(fixed.items[0].id, fixed.items[1].id);
+  assert.doesNotMatch(demo!.tour[0].body, /40%/);
+  assert.deepEqual(readWorkingDemo(demo).demo, demo, 'reading it again changes nothing');
+});

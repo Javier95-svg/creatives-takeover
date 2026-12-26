@@ -143,7 +143,7 @@ async function run(item) {
   const lists = blocks.filter((block) => block.type === 'list');
   const depth = { rows: lists.some((list) => list.items.some((item) => item.details)), statuses: lists.some((list) => list.statuses?.length > 1), views: lists.some((list) => list.of), live: blocks.some((block) => block.type === 'stats' && block.items.some((item) => item.countOf || item.sumOf)), writes: blocks.some((block) => block.type === 'assist'), sides: Boolean(demo?.sides) };
   if (body.demo) writeFileSync(`${out}/${item.id}.json`, JSON.stringify(body.demo, null, 1));
-  const row = { id: item.id, name: item.name, passed, depth, seconds: (body.meta?.ms ?? Date.now() - started) / 1000, repaired: body.meta?.repaired ?? null, in: body.meta?.inputTokens ?? 0, out: body.meta?.outputTokens ?? 0, note: passed ? '' : missed ? 'missed the unreadable screen' : dead.length ? `dead: ${dead}` : madeUp || (item.clear === false && demo) ? 'guessed at unreadable screens' : errors.slice(0, 3).join(' | ') };
+  const row = { id: item.id, name: item.name, passed, depth, seconds: (body.meta?.ms ?? Date.now() - started) / 1000, repaired: body.meta?.repaired ?? null, faults: body.meta?.faults ?? [], in: body.meta?.inputTokens ?? 0, out: body.meta?.outputTokens ?? 0, note: passed ? '' : missed ? 'missed the unreadable screen' : dead.length ? `dead: ${dead}` : madeUp || (item.clear === false && demo) ? 'guessed at unreadable screens' : errors.slice(0, 3).join(' | ') };
   console.log(`${passed ? 'ok  ' : 'FAIL'} ${String(row.id).padStart(2)} ${row.seconds.toFixed(1)}s ${row.repaired ? 'repaired ' : ''}${row.name.slice(0, 60)}${row.note ? `  -> ${row.note}` : ''}`);
   return row;
 }
