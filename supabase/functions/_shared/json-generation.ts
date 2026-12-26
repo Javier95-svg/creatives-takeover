@@ -61,6 +61,11 @@ export interface TextGenerationRequest {
    * for callers that write their own ledger rows (customer research).
    */
   feature?: string | false;
+  /**
+   * For answers a visitor is waiting on: when Gemini reports it is busy, or has not
+   * answered after this long, the first fallback starts too and the first good answer wins.
+   */
+  hedgeAfterMs?: number;
   /** Images as data URLs (data:image/png;base64,...). Providers without vision are skipped. */
   images?: string[];
 }
@@ -85,6 +90,8 @@ export interface JsonGenerationResult {
 
 /** Leave the fallbacks enough time to answer when Gemini uses its share and fails. */
 const FALLBACK_RESERVE_MS = 15_000;
+/** What a backup running beside Gemini leaves for the providers after it. */
+const BACKUP_RESERVE_MS = 8_000;
 
 // ---------------------------------------------------------------------------
 // Dead keys: skip a provider for a while after an auth or "no credits" answer.
@@ -218,6 +225,7 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
     .filter((provider) => !images.length || VISION_PROVIDERS.has(provider.name));
   let lastError: unknown = null;
 
+  const askGemini = async (onTrouble: () => void): Promise<JsonGenerationResult> => {
   if (!paused && !isOpen("gemini") && Deno.env.get("GEMINI_API_KEY")?.trim()) {
     const geminiDeadline = deadline - (fallbacks.length && request.timeoutMs > FALLBACK_RESERVE_MS * 2 ? FALLBACK_RESERVE_MS : 0);
     for (let attempt = 0; attempt <= RETRY_PAUSES_MS.length; attempt++) {
@@ -242,6 +250,7 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
         return answer;
       } catch (error) {
         lastError = error;
+        onTrouble();
         if (isDeadGeminiKey(error)) trip("gemini", request.label);
         const wait = RETRY_PAUSES_MS[attempt];
         const retry = wait !== undefined && isTransientGeminiError(error)
@@ -252,6 +261,35 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
         await pause(wait);
       }
     }
+  }
+  throw lastError ?? new Error(`${request.label}: Gemini is not available`);
+  };
+
+  const backup = request.hedgeAfterMs ? fallbacks[0] : undefined;
+  if (backup) {
+    let start = () => {};
+    const started = new Promise<void>((resolve) => { start = resolve; });
+    const timer = setTimeout(start, request.hedgeAfterMs);
+    const askBackup = started.then(async () => {
+      try {
+        const answer = await callChatCompletions(backup, request, Math.max(1_000, deadline - Date.now() - (fallbacks.length > 1 ? BACKUP_RESERVE_MS : 0)), json);
+        recordSpend(request, answer);
+        return answer;
+      } catch (error) {
+        if (isDeadKeyError(error)) trip(backup.name, request.label);
+        console.error(`${request.label}: ${backup.name} failed alongside Gemini:`, error instanceof Error ? error.message.slice(0, 200) : error);
+        throw error;
+      }
+    });
+    try {
+      return await Promise.any([askGemini(start).catch((error) => { start(); throw error; }), askBackup]);
+    } catch {
+      fallbacks.shift(); // Already tried.
+    } finally {
+      clearTimeout(timer);
+    }
+  } else {
+    try { return await askGemini(() => {}); } catch { /* The fallbacks are next. */ }
   }
 
   // OpenAI-compatible fallbacks, in order, each given a share of the time left.

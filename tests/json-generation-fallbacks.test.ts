@@ -179,3 +179,39 @@ test('Groq\'s model comes from the key\'s live list, never a retired hard-coded 
   assert.equal(pickGroqModel(['llama-guard-4-12b', 'openai/gpt-oss-120b', 'qwen/qwen3-32b']), 'openai/gpt-oss-120b');
   assert.equal(pickGroqModel(['whisper-large-v3', 'playai-tts']), null);
 });
+
+// 2026-12-26: Gemini was busy and a demo took 50 seconds, because the backup only
+// started after every Gemini attempt had failed, with too little time left to answer.
+test('with a hedge, the backup starts beside a slow or busy Gemini, and not beside a healthy one', async () => {
+  const later = (ms: number, response: () => Response) => new Promise<Response>((resolve) => setTimeout(() => resolve(response()), ms));
+  const gemini = () => Response.json({ candidates: [{ content: { parts: [{ text: '{"ok":"gemini"}' }] }, finishReason: 'STOP' }] });
+  let geminiReply: () => Response | Promise<Response> = gemini;
+  let lovableReply: () => Response | Promise<Response> = () => chat('{"ok":true}');
+  await withProviders(ALL_KEYS, (url) => {
+    if (url.includes('generativelanguage')) return geminiReply();
+    if (url.includes('ai.gateway.lovable.dev')) return lovableReply();
+    return chat('{"ok":"groq"}');
+  }, async (called) => {
+    const { generateJsonText } = await import('../supabase/functions/_shared/json-generation.ts');
+    const ask = () => { called.length = 0; return generateJsonText({ ...request, hedgeAfterMs: 60 }); };
+    assert.equal((await ask()).provider, 'gemini');
+    await later(90, gemini);
+    assert.ok(!called.includes('lovable'), 'a healthy Gemini costs no second call');
+
+    geminiReply = () => later(400, gemini);
+    assert.equal((await ask()).provider, 'lovable', 'slow Gemini');
+    lovableReply = () => later(900, () => chat('{}'));
+    assert.equal((await ask()).provider, 'gemini', 'whichever is first');
+
+    geminiReply = () => Response.json({ error: { code: 503, message: 'high demand' } }, { status: 503 });
+    lovableReply = () => chat('{"ok":true}');
+    const started = Date.now();
+    assert.equal((await generateJsonText({ ...request, hedgeAfterMs: 30_000 })).provider, 'lovable', 'busy Gemini');
+    assert.ok(Date.now() - started < 1_500, 'without waiting for the retry');
+
+    lovableReply = () => new Response('down', { status: 500 });
+    geminiReply = busyGemini;
+    assert.equal((await ask()).provider, 'groq');
+    assert.equal(called.filter((name) => name === 'lovable').length, 1, 'a failed backup is not asked twice');
+  });
+});

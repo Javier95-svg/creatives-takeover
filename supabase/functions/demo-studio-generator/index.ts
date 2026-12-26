@@ -592,6 +592,8 @@ async function buildWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: b
       geminiModels: request.repair ? FAST_JSON_MODELS.slice(0, 2).reverse() : FAST_JSON_MODELS.slice(0, 2),
       timeoutMs: request.timeoutMs,
       openaiModel: "gpt-4o",
+      // A normal answer takes about 8 seconds, so this only runs when Gemini is struggling.
+      hedgeAfterMs: 12_000,
     }), onStage);
     return reply(200, {
       success: true,
