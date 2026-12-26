@@ -29,7 +29,9 @@ export type Tone = typeof TONES[number];
 export type IconName = typeof ICONS[number];
 
 export interface Badge { label: string; tone: Tone }
-export interface Row { id: string; title: string; meta?: string; icon?: IconName; badge?: Badge; tag?: string; value?: string; action?: DemoAction }
+export interface Detail { label: string; value: string }
+/** Pressing a row without an action opens its own page, drawn by us from `details`. */
+export interface Row { id: string; title: string; details?: Detail[]; meta?: string; icon?: IconName; badge?: Badge; tag?: string; value?: string; action?: DemoAction }
 
 export type DemoAction =
   /** Open another screen. */
@@ -43,21 +45,33 @@ export type DemoAction =
 
 export interface Field { id: string; label: string; kind: 'text' | 'longtext' | 'select' | 'date' | 'number'; value: string; options?: string[] }
 
+export interface StatItem { label: string; value: string; note?: string; countOf?: string; /** Adds up the values of a list's rows. */ sumOf?: string; /** Count or add only rows with this status, or without it. */ status?: string; except?: string }
+export type ListBlock = Extract<Block, { type: 'list' }>;
+export type AssistBlock = Extract<Block, { type: 'assist' }>;
+
 export type Block =
   | { id: string; type: 'text'; title?: string; body: string }
-  | { id: string; type: 'stats'; items: Array<{ label: string; value: string; note?: string; countOf?: string }> }
-  | { id: string; type: 'list'; title: string; style: 'rows' | 'cards' | 'checklist'; filters?: string[]; /** The word for "All", in the demo's language. */ all?: string; items: Row[] }
+  | { id: string; type: 'stats'; items: StatItem[] }
+  | { id: string; type: 'list'; title: string; style: 'rows' | 'cards' | 'checklist'; filters?: string[]; /** The word for "All", in the demo's language. */ all?: string; items: Row[];
+    /** The statuses a row can have. The first is the one a new row starts with. */ statuses?: Badge[];
+    /** A view: shows the rows of this other list, only those with `status` when it is set. It has no rows of its own. */ of?: string; status?: string }
   | { id: string; type: 'detail'; title: string; badge?: Badge; rows: Array<{ label: string; value: string }> }
   | { id: string; type: 'board'; title: string; columns: Array<{ title: string; cards: Array<{ id: string; title: string; meta?: string }> }> }
   | { id: string; type: 'chart'; title: string; unit?: string; points: Array<{ label: string; value: number }> }
   | { id: string; type: 'schedule'; title: string; days: Array<{ label: string; slots: Array<{ id: string; time: string; title: string }> }> }
   | { id: string; type: 'chat'; title: string; messages: Array<{ from: 'me' | 'them'; text: string }>; suggested: string; reply: string }
   | { id: string; type: 'form'; title: string; fields: Field[]; submit: string; action: DemoAction }
+  /** Something the product writes or suggests. The text is prepared, with {title}, {value} or {Detail label} filled in from a row of `list`. */
+  | { id: string; type: 'assist'; title: string; button: string; text: string; list?: string; done?: { label: string; badge?: Badge; message?: string } }
   | { id: string; type: 'buttons'; items: Array<{ id: string; label: string; primary?: boolean; action: DemoAction }> };
 
-export interface DemoScreen { id: string; label: string; icon: IconName; title: string; subtitle?: string; blocks: Block[] }
+export interface DemoScreen { id: string; label: string; icon: IconName; title: string; subtitle?: string; blocks: Block[]; /** Who sees this screen, one of the demo's `sides`. Without it, both do. */ side?: string }
 export interface TourStep { screen: string; target: string; title: string; body: string; /** Only shows the control; the next step uses it. */ look?: true }
 export interface ScreenshotNote { index: number; legible: boolean; note?: string }
+
+/** The few words our own controls need, in the demo's language. */
+export const WORDS = { back: 'Back', edit: 'Edit', save: 'Save', status: 'Status', search: 'Search', sort: 'Sort', empty: 'Nothing here yet', value: 'Value' } as const;
+export type Word = keyof typeof WORDS;
 
 export interface WorkingDemoV1 {
   kind: 'working_demo';
@@ -72,15 +86,19 @@ export interface WorkingDemoV1 {
   screens: DemoScreen[];
   tour: TourStep[];
   end: { headline: string; cta: string };
+  /** The two people who use the product, when there are two: "Client" and "Owner". */
+  sides?: [string, string];
+  words?: Partial<Record<Word, string>>;
   screenshots?: ScreenshotNote[];
 }
 
-export const WORKING_DEMO_LIMITS = { minScreens: 3, maxScreens: 5, maxBlocks: 5, maxItems: 8, minTour: 4, maxTour: 6 } as const;
+export const WORKING_DEMO_LIMITS = { minScreens: 3, maxScreens: 5, maxBlocks: 5, maxItems: 8, maxDetails: 6, maxStatuses: 5, minTour: 4, maxTour: 6 } as const;
 
 // ---------------------------------------------------------------------------
 // Reading the model's answer: tidy what is harmless, report what is not.
 
 type Raw = Record<string, unknown>;
+const same = (a: string | undefined, b: string | undefined): boolean => Boolean(a) && a?.toLowerCase() === b?.toLowerCase();
 const obj = (value: unknown): Raw => (value && typeof value === 'object' && !Array.isArray(value) ? value as Raw : {});
 const arr = (value: unknown): Raw[] => (Array.isArray(value) ? value.map(obj) : []);
 const str = (value: unknown, max: number): string =>
@@ -114,6 +132,8 @@ function readAction(value: unknown): DemoAction | undefined {
 }
 
 const MAX = WORKING_DEMO_LIMITS.maxItems;
+const readDetails = (value: unknown, max: number): Detail[] =>
+  arr(value).map((row) => ({ label: str(row.label, 32), value: str(row.value, 120) })).filter((row) => row.label && row.value).slice(0, max);
 
 function readBlock(raw: Raw, fallbackId: string): Block | null {
   const id = idOf(raw.id) || fallbackId;
@@ -125,9 +145,10 @@ function readBlock(raw: Raw, fallbackId: string): Block | null {
       return body ? { id, type: 'text', body, ...optional('title', title) } : null;
     }
     case 'stats': {
-      const items = arr(raw.items).slice(0, 4).map((item): { label: string; value: string; note?: string; countOf?: string } => ({
+      const items = arr(raw.items).slice(0, 4).map((item): StatItem => ({
         label: str(item.label, 32), value: str(item.value, 24), ...optional('note', str(item.note, 40)), ...optional('countOf', idOf(item.countOf)),
-      })).filter((item) => item.label && (item.value || item.countOf));
+        ...optional('sumOf', idOf(item.sumOf)), ...optional('status', str(item.status, 24)), ...optional('except', str(item.except, 24)),
+      })).filter((item) => item.label && (item.value || item.countOf || item.sumOf));
       return items.length ? { id, type: 'stats', items } : null;
     }
     case 'list': {
@@ -141,14 +162,17 @@ function readBlock(raw: Raw, fallbackId: string): Block | null {
           id: child(item.id, index), title: str(item.title, 70), ...optional('meta', str(item.meta, 100)), ...optional('tag', str(item.tag, 20)),
           ...optional('value', repeats ? '' : value), ...(item.icon ? { icon: oneOf(item.icon, ICONS, 'check') } : {}),
           ...(badge ? { badge } : {}), ...(action ? { action } : {}),
+          ...((details) => (details.length ? { details } : {}))(readDetails(item.details, WORKING_DEMO_LIMITS.maxDetails)),
         };
       }).filter((item) => item.title);
       // A filter that matches no row would empty the list, so it is dropped.
       const used = filters.filter((filter) => items.some((item) => item.tag === filter));
-      return items.length ? { id, type: 'list', title, style: oneOf(raw.style, ['rows', 'cards', 'checklist'] as const, 'rows'), items, ...(used.length > 1 ? { filters: used, all: str(raw.all, 14) || 'All' } : {}) } : null;
+      const of = idOf(raw.of);
+      const statuses = (Array.isArray(raw.statuses) ? raw.statuses : []).flatMap((item) => readBadge(item) ?? []).filter((item, index, all) => all.findIndex((other) => same(other.label, item.label)) === index).slice(0, WORKING_DEMO_LIMITS.maxStatuses);
+      return items.length || of ? { id, type: 'list', title, style: oneOf(raw.style, ['rows', 'cards', 'checklist'] as const, 'rows'), items, ...(statuses.length ? { statuses } : {}), ...(of ? { of, ...optional('status', str(raw.status, 24)) } : {}), ...(used.length > 1 ? { filters: used, all: str(raw.all, 14) || 'All' } : {}) } : null;
     }
     case 'detail': {
-      const rows = arr(raw.rows).slice(0, MAX).map((row) => ({ label: str(row.label, 32), value: str(row.value, 120) })).filter((row) => row.label && row.value);
+      const rows = readDetails(raw.rows, MAX);
       const badge = readBadge(raw.badge);
       return rows.length ? { id, type: 'detail', title, rows, ...(badge ? { badge } : {}) } : null;
     }
@@ -188,6 +212,13 @@ function readBlock(raw: Raw, fallbackId: string): Block | null {
       const action = readAction(raw.action);
       return fields.length && action ? { id, type: 'form', title, fields, submit: str(raw.submit, 30), action } : null;
     }
+    case 'assist': {
+      const text = str(raw.text, 500);
+      const done = obj(raw.done);
+      const badge = readBadge(done.badge);
+      const label = str(done.label, 32);
+      return text && str(raw.button, 32) ? { id, type: 'assist', title, button: str(raw.button, 32), text, ...optional('list', idOf(raw.list)), ...(label ? { done: { label, ...(badge ? { badge } : {}), ...optional('message', str(done.message, 100)) } } : {}) } : null;
+    }
     case 'buttons': {
       const items = arr(raw.items).slice(0, 3).flatMap((item, index) => {
         const action = readAction(item.action);
@@ -205,7 +236,7 @@ function readBlock(raw: Raw, fallbackId: string): Block | null {
 const NEEDS: Record<string, string> = {
   text: 'needs a body', stats: 'needs items with a label and a value', list: 'needs items with a title', detail: 'needs rows with a label and a value',
   board: 'needs at least 2 columns and a card', chart: 'needs at least 2 points with numbers', schedule: 'needs at least 2 days and a slot',
-  chat: 'needs messages', form: 'needs labelled fields and an action that does something', buttons: 'every button needs a label and an action that does something',
+  chat: 'needs messages', assist: 'needs a button and a text', form: 'needs labelled fields and an action that does something', buttons: 'every button needs a label and an action that does something',
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -215,16 +246,125 @@ const CLAIM = /\b\d+(?:[.,]\d+)?\s?(?:%|percent\b|x\b(?!\d))|\btrusted by\b|\blo
 const FILLER = /\blorem ipsum\b|\bjohn doe\b|\bjane doe\b|\b(?:item|example|sample|placeholder|product|user|client|task|option|card) ?(?:#|no\.? ?)?\d{1,2}\b|\bfoo\b|\bacme\b/i;
 const LINK = /https?:\/\/|\bwww\./i;
 
+/** Rows open their own page once the list says more about them than it shows. All of its rows do, so none feels broken. */
+export const opensPage = (list: ListBlock, row: Row): boolean => !row.action && list.style !== 'checklist' && list.items.some((item) => item.details?.length);
+
+/** The list whose rows a block shows: itself, or the one it is a view of. */
+export function sourceList(demo: Pick<WorkingDemoV1, 'screens'>, id: string): ListBlock | undefined {
+  const lists = demo.screens.flatMap((screen) => screen.blocks.filter((block): block is ListBlock => block.type === 'list'));
+  const list = lists.find((block) => block.id === id);
+  return list?.of ? lists.find((block) => block.id === list.of) : list;
+}
+
+/** Reads "$1,200", "1.200 €" or "45 min". Null for dates, times and words. */
+export function readAmount(text: string | undefined): { before: string; number: number; after: string; thousands?: string; decimals: number } | null {
+  const parts = (text ?? '').trim().match(/^([^\d]*)(\d[\d.,' \u00a0\u202f]*\d|\d)([^\d]*)$/);
+  if (!parts) return null;
+  const decimal = parts[2].match(/[.,](\d{1,2})$/);
+  const whole = decimal ? parts[2].slice(0, -decimal[0].length) : parts[2];
+  const number = Number(`${whole.replace(/\D/g, '')}.${decimal?.[1] ?? 0}`);
+  const thousands = whole.match(/\D/)?.[0] ?? (decimal?.[0][0] === ',' ? '.' : undefined);
+  return { before: parts[1].trimStart(), number: /[-\u2212]\s*$|^\s*[-\u2212]/.test(parts[1]) ? -number : number, after: parts[3].trimEnd(), ...(thousands ? { thousands } : {}), decimals: decimal ? 2 : 0 };
+}
+
+export const PLACEHOLDER = /\{([^{}]{1,40})\}/g;
+
+/** The prepared text for one row. Null when the row lacks something the text needs. */
+export function fillText(text: string, row: Pick<Row, 'title' | 'meta' | 'value' | 'badge' | 'details'> | null): string | null {
+  let whole = true;
+  const filled = text.replace(PLACEHOLDER, (_, name: string) => {
+    const key = name.trim().toLowerCase();
+    const value = row && ({ title: row.title, meta: row.meta, value: row.value, status: row.badge?.label }[key] ?? row.details?.find((detail) => detail.label.toLowerCase() === key)?.value);
+    if (!value) whole = false;
+    return value || '';
+  });
+  return whole ? filled : null;
+}
+
+/**
+ * Connects the parts that depend on each other: views, live numbers, prepared texts and the two sides.
+ * What the AI mislabelled is mended or left out, because asking it again costs the founder 10 to 20 seconds.
+ */
+function connect(demo: WorkingDemoV1, errors: string[]): void {
+  const lists = () => demo.screens.flatMap((screen) => screen.blocks.filter((block): block is ListBlock => block.type === 'list'));
+  const real = (id: string | undefined) => lists().find((list) => !list.of && (list.id === id || list.items.some((row) => row.id === id)));
+  const targeted = (id: string) => demo.tour.some((step) => step.target === id);
+  const drop = (screen: DemoScreen, block: Block, why: string) => {
+    if (screen.blocks.length < 2 || targeted(block.id)) errors.push(`${block.id}: ${why}`);
+    else screen.blocks = screen.blocks.filter((item) => item !== block);
+  };
+  /** A status somebody filters by or sets has to be one the rows can have. */
+  const allow = (list: ListBlock, badge: Badge): string => {
+    const known = (list.statuses ??= list.items.flatMap((row) => row.badge ?? []).filter((item, index, all) => all.findIndex((other) => same(other.label, item.label)) === index).slice(0, WORKING_DEMO_LIMITS.maxStatuses - 1));
+    const found = known.find((item) => same(item.label, badge.label)) ?? list.items.find((row) => same(row.badge?.label, badge.label))?.badge;
+    if (!found) known.push(badge);
+    return found?.label ?? badge.label;
+  };
+
+  // A list that names a list that is not there still works when it brought its own rows.
+  lists().forEach((list) => { if (list.of && (list.of === list.id || !lists().some((other) => other.id === list.of && other.items.length && !other.of))) { const source = real(list.of); if (source && source !== list) list.of = source.id; else { delete list.of; delete list.status; } } });
+  demo.screens.forEach((screen) => [...screen.blocks].forEach((block) => {
+    if (block.type === 'list') {
+      const source = block.of ? real(block.of) : undefined;
+      if (source) {
+        block.items = [];
+        delete block.filters; delete block.all; delete block.statuses;
+        if (block.style === 'checklist') block.style = 'rows';
+        if (block.status) block.status = allow(source, { label: block.status, tone: 'neutral' });
+      } else if (!block.items.length) drop(screen, block, '"of" must name another list, or the list needs items');
+    }
+    if (block.type === 'stats') {
+      block.items = block.items.filter((item) => {
+        const source = sourceList(demo, item.sumOf ?? '') ?? real(item.sumOf);
+        if (item.sumOf && source) {
+          const amounts = source.items.flatMap((row) => readAmount(row.value) ?? []);
+          // Adding dollars to hours would be a wrong number, which is worse than a still one.
+          if (amounts.length > 1 && amounts.every((amount) => amount.before === amounts[0].before && amount.after === amounts[0].after)) item.sumOf = lists().some((list) => list.id === item.sumOf) ? item.sumOf : source.id;
+          else delete item.sumOf;
+        } else delete item.sumOf;
+        if (item.sumOf) delete item.countOf;
+        const counted = source && item.sumOf ? source : sourceList(demo, item.countOf ?? '') ?? real(item.countOf);
+        for (const key of ['status', 'except'] as const) {
+          if (!item[key]) continue;
+          if (counted && (item.sumOf || item.countOf)) item[key] = allow(counted, { label: item[key], tone: 'neutral' });
+          else delete item[key];
+        }
+        return Boolean(item.value || item.countOf || item.sumOf);
+      });
+      if (!block.items.length) drop(screen, block, 'needs items with a label and a value');
+    }
+    if (block.type === 'assist') {
+      const source = block.list ? sourceList(demo, block.list) ?? real(block.list) : undefined;
+      if (source) {
+        block.list = source.id;
+        if (block.done?.badge) block.done.badge = { ...block.done.badge, label: allow(source, block.done.badge) };
+      } else { delete block.list; if (block.done) delete block.done.badge; }
+      const fits = source ? source.items.some((row) => fillText(block.text, row)) : fillText(block.text, null);
+      if (!fits) drop(screen, block, 'its text uses a {placeholder} that is not "title", "value" or the label of a detail in the rows of its "list"');
+    }
+  }));
+
+  if (demo.sides) {
+    const [one, two] = demo.sides;
+    demo.screens.forEach((screen) => { if (!screen.side) return; const side = demo.sides?.find((name) => same(name, screen.side)); if (side) screen.side = side; else delete screen.side; });
+    if (same(one, two) || ![one, two].every((side) => demo.screens.some((screen) => screen.side === side))) delete demo.sides;
+  }
+  if (!demo.sides) demo.screens.forEach((screen) => { delete screen.side; });
+}
+
 /** Everything a viewer can press or that a tour can point at, with its screen. */
-export interface DemoElement { screen: string; block: Block | null; action?: DemoAction; interactive: boolean; badgeable: boolean }
+export interface DemoElement { screen: string; block: Block | null; action?: DemoAction; interactive: boolean; badgeable: boolean; /** A row that opens its own page. */ opens?: boolean }
 
 export function demoElements(demo: Pick<WorkingDemoV1, 'screens'>): Map<string, DemoElement> {
   const map = new Map<string, DemoElement>();
   for (const screen of demo.screens) {
     for (const block of screen.blocks) {
       const put = (id: string, rest: Partial<DemoElement> = {}) => map.set(id, { screen: screen.id, block, interactive: false, badgeable: false, ...rest });
-      put(block.id, { interactive: ['form', 'board', 'chat'].includes(block.type) || (block.type === 'list' && (block.style === 'checklist' || Boolean(block.filters))), ...(block.type === 'form' ? { action: block.action } : {}), badgeable: block.type === 'detail' });
-      if (block.type === 'list') block.items.forEach((item) => put(item.id, { action: item.action, interactive: Boolean(item.action) || block.style === 'checklist', badgeable: true }));
+      put(block.id, { interactive: ['form', 'board', 'chat', 'assist'].includes(block.type) || (block.type === 'list' && (block.style === 'checklist' || Boolean(block.filters))), ...(block.type === 'form' ? { action: block.action } : {}), badgeable: block.type === 'detail' });
+      if (block.type === 'list') block.items.forEach((item) => {
+        const opens = opensPage(block, item);
+        put(item.id, { action: item.action, interactive: Boolean(item.action) || block.style === 'checklist' || opens, badgeable: true, ...(opens ? { opens } : {}) });
+      });
       if (block.type === 'buttons') block.items.forEach((item) => put(item.id, { action: item.action, interactive: true }));
       if (block.type === 'board') block.columns.forEach((column) => column.cards.forEach((card) => put(card.id, { interactive: true })));
       if (block.type === 'schedule') block.days.forEach((day) => day.slots.forEach((slot) => put(slot.id)));
@@ -263,7 +403,7 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
       return read ? [read] : [];
     });
     if (!blocks.length) errors.push(`screens.${id}: needs at least one block`);
-    return { id, label: str(screen.label, 18) || str(screen.title, 18), icon: oneOf(screen.icon, ICONS, 'home'), title: str(screen.title, 60), blocks, ...optional('subtitle', str(screen.subtitle, 120)) };
+    return { id, ...optional('side', str(screen.side, 16)), label: str(screen.label, 18) || str(screen.title, 18), icon: oneOf(screen.icon, ICONS, 'home'), title: str(screen.title, 60), blocks, ...optional('subtitle', str(screen.subtitle, 120)) };
   });
   if (rawScreens.length < limits.minScreens || rawScreens.length > limits.maxScreens) errors.push(`screens: needs ${limits.minScreens} to ${limits.maxScreens}, got ${rawScreens.length}`);
 
@@ -276,9 +416,12 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
     screens,
     tour: arr(raw.tour).slice(0, limits.maxTour).map((step) => ({ screen: idOf(step.screen), target: idOf(step.target), title: str(step.title, 60), body: str(step.body, 200), ...(step.look === true ? { look: true as const } : {}) })),
     end: { headline: str(obj(raw.end).headline, 90), cta: str(obj(raw.end).cta, 32) || 'Get early access' },
+    ...((sides) => (sides.length === 2 ? { sides: sides as [string, string] } : {}))((Array.isArray(raw.sides) ? raw.sides : []).map((side) => str(side, 16)).filter(Boolean)),
+    ...((words) => (words.length ? { words: Object.fromEntries(words) } : {}))((Object.keys(WORDS) as Word[]).flatMap((word) => { const text = str(obj(raw.words)[word], 24); return text ? [[word, text]] : []; })),
     ...(Array.isArray(raw.screenshots) ? { screenshots: arr(raw.screenshots).slice(0, 3).map((shot, index) => ({ index: Number.isInteger(shot.index) ? Number(shot.index) : index, legible: shot.legible !== false, ...optional('note', str(shot.note, 160)) })) } : {}),
   };
 
+  connect(demo, errors);
   if (!demo.productName) errors.push('productName is required');
   if (!demo.tagline) errors.push('tagline is required');
   if (!demo.end.headline) errors.push('end.headline is required');
@@ -331,7 +474,7 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
   let changes = 0;
   elements.forEach(({ action, block, screen }, id) => {
     if (block?.type === 'stats') block.items.forEach((item) => { if (item.countOf && !lists.has(item.countOf)) errors.push(`${block.id}: countOf "${item.countOf}" is not a list`); });
-    if (block && block.id === id && ['board', 'chat'].includes(block.type)) changes += 1;
+    if (block && block.id === id && (['board', 'chat'].includes(block.type) || (block.type === 'assist' && block.done?.badge))) changes += 1;
     if (block && block.id === id && block.type === 'list' && block.style === 'checklist') changes += 1;
     if (!action) return;
     if (action.type === 'go' && !screenIds.has(action.screen)) errors.push(`${id}: goes to "${action.screen}", which is not a screen`);
@@ -373,8 +516,10 @@ export function readWorkingDemo(value: unknown, { wording = 'ai', known }: ReadO
   // The words around the product make promises; the rows inside it are sample data.
   const pitch: Array<[string, string]> = [['tagline', demo.tagline], ['end.headline', demo.end.headline], ...demo.tour.flatMap((step, index): Array<[string, string]> => [[`tour step ${index + 1}`, step.title], [`tour step ${index + 1}`, step.body]])];
   pitch.forEach(([where, text]) => { if (!known?.has(text) && CLAIM.test(text)) errors.push(`${where}: states a number or claim nobody has proven ("${text.match(CLAIM)?.[0].trim()}")`); });
-  walk({ ...demo, color: '', screenshots: [] }, (text, path) => {
-    if (known?.has(text)) return;
+  const templates = new Set(screens.flatMap((screen) => screen.blocks.flatMap((block) => (block.type === 'assist' ? [block.text] : []))));
+  walk({ ...demo, color: '', screenshots: [] }, (found, path) => {
+    if (known?.has(found)) return;
+    const text = templates.has(found) ? found.replace(PLACEHOLDER, 'it') : found;
     if (LINK.test(text)) errors.push(`${path}: remove the web address`);
     if (placeholderCopyPattern.test(text) || FILLER.test(text)) errors.push(`${path}: "${text.slice(0, 40)}" is filler; write a realistic value`);
     const term = forbiddenCopyTerms.find((word) => text.toLowerCase().includes(word));
@@ -391,7 +536,7 @@ export function demoWording(demo: WorkingDemoV1): Set<string> {
   return words;
 }
 
-const ID_KEYS = new Set(['id', 'screen', 'target', 'list', 'countOf', 'kind', 'type', 'icon']);
+const ID_KEYS = new Set(['id', 'screen', 'target', 'list', 'countOf', 'sumOf', 'of', 'design', 'kind', 'type', 'icon']);
 function walk(value: unknown, visit: (text: string, path: string) => void, path = 'demo') {
   if (typeof value === 'string') { if (value) visit(value, path); return; }
   if (Array.isArray(value)) { value.forEach((item, index) => walk(item, visit, `${path}.${index}`)); return; }

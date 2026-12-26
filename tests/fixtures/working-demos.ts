@@ -99,3 +99,36 @@ export const latepay = {
   ],
   end: { headline: 'Get paid without the awkward emails.', cta: 'Get early access' },
 };
+
+/** Every kind of depth: row pages, statuses, a view, live numbers, a prepared text and two sides. */
+export const studioflow = {
+  productName: 'Studioflow', tagline: 'Clients ask, you answer, everyone sees where it stands.', layout: 'sidebar', look: 'calm', color: '#7c3aed', icon: 'camera',
+  sides: ['Client', 'Owner'], words: { back: 'Back', edit: 'Edit', save: 'Save', status: 'Status', search: 'Search', sort: 'Sort', empty: 'Nothing here yet', value: 'Price' },
+  screens: [
+    { id: 'ask', side: 'Client', label: 'Book', icon: 'calendar', title: 'Book a shoot', blocks: [
+      { id: 'ask-form', type: 'form', title: 'Tell us what you need', fields: [{ id: 'name', label: 'Your name', kind: 'text', value: 'Ines Duarte' }, { id: 'kind', label: 'Shoot', kind: 'select', options: ['Portrait', 'Product'], value: 'Product' }, { id: 'budget', label: 'Budget', kind: 'number', value: '600' }], submit: 'Send request', action: { type: 'add', list: 'jobs', message: 'Request sent' } },
+    ] },
+    { id: 'mine', side: 'Client', label: 'Confirmed', icon: 'check', title: 'Confirmed shoots', blocks: [{ id: 'confirmed', type: 'list', title: 'On the calendar', style: 'rows', of: 'jobs', status: 'Confirmed' }] },
+    { id: 'desk', side: 'Owner', label: 'Jobs', icon: 'inbox', title: 'All jobs', blocks: [
+      { id: 'totals', type: 'stats', items: [{ label: 'Waiting for you', value: '2', countOf: 'jobs', status: 'Requested' }, { label: 'Booked income', value: '$1,250', sumOf: 'jobs', status: 'Confirmed' }, { label: 'Still open', value: '$1,730', sumOf: 'jobs', except: 'Confirmed' }] },
+      { id: 'jobs', type: 'list', title: 'Jobs', style: 'rows', statuses: [{ label: 'Requested', tone: 'warn' }, { label: 'Quoted', tone: 'brand' }, { label: 'Confirmed', tone: 'good' }], items: [
+        { id: 'lena', title: 'Lena Fischer', meta: 'Ceramics, 12 pieces', value: '$480', icon: 'camera', badge: { label: 'Requested', tone: 'warn' }, details: [{ label: 'Shoot', value: 'Product' }, { label: 'Day', value: 'Friday' }, { label: 'Place', value: 'Studio 2' }] },
+        { id: 'omar', title: 'Omar Haddad', meta: 'Team portraits', value: '$1,250', icon: 'users', badge: { label: 'Confirmed', tone: 'good' }, details: [{ label: 'Shoot', value: 'Portrait' }, { label: 'Day', value: 'Monday' }, { label: 'Place', value: 'His office' }] },
+        { id: 'tess', title: 'Tess Lindqvist', meta: 'Bakery menu', value: '$320', icon: 'utensils', badge: { label: 'Quoted', tone: 'brand' }, details: [{ label: 'Shoot', value: 'Product' }, { label: 'Day', value: 'Wednesday' }, { label: 'Place', value: 'The bakery' }] },
+        { id: 'rafa', title: 'Rafa Molina', meta: 'New profile photo', value: '$180', icon: 'user', badge: { label: 'Requested', tone: 'warn' }, details: [{ label: 'Shoot', value: 'Portrait' }, { label: 'Day', value: 'Thursday' }, { label: 'Place', value: 'Studio 1' }] },
+        { id: 'aya', title: 'Aya Mori', meta: 'Tea packaging', value: '$750', icon: 'package', badge: { label: 'Quoted', tone: 'brand' }, details: [{ label: 'Shoot', value: 'Product' }, { label: 'Day', value: 'Tuesday' }, { label: 'Place', value: 'Studio 2' }] },
+      ] },
+    ] },
+    { id: 'reply', side: 'Owner', label: 'Replies', icon: 'message', title: 'Answer a request', blocks: [
+      { id: 'writer', type: 'assist', title: 'Quote', button: 'Write the quote', list: 'jobs', text: 'Hi {title}, thank you for asking. A {Shoot} shoot on {Day} at {Place} comes to {value}, with edited photos three days later. Shall I hold the date for you?', done: { label: 'Send quote', badge: { label: 'Quoted', tone: 'brand' }, message: 'Quote sent' } },
+    ] },
+  ],
+  tour: [
+    { screen: 'ask', target: 'ask-form', title: 'A client asks', body: 'Ines fills in one short form. Press Send request.' },
+    { screen: 'desk', target: 'jobs', title: 'You see it arrive', body: 'Now you are the owner, and her request is at the top.' },
+    { screen: 'desk', target: 'lena', title: 'Open any job', body: 'Press Lena to see everything about her shoot.' },
+    { screen: 'reply', target: 'writer', title: 'Let it write the quote', body: 'Press Write the quote and watch.' },
+    { screen: 'reply', target: 'writer', title: 'Ready to send', body: 'The facts come from the job. Press Send quote.' },
+  ],
+  end: { headline: 'Every request answered the same day.', cta: 'Get early access' },
+};

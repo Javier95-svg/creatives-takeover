@@ -36,6 +36,8 @@
 /* Its panels touch the frame, so the tour marks them from the inside. */
 .wd[data-design=console] [data-spot]{outline-offset:-3px}
 
+.wd[data-design=console] .wd-back{margin:0;padding:10px 18px 0;font-size:12.5px}
+
 /* Studio: a menu on top, one very large headline, pictures first. */
 .wd[data-design=studio]{--r:0px;font-size:15px}
 .wd[data-design=studio]:not([data-look=night]){--bg:#fff;--card:#fff;--line:#e3e3e0;--ink:#121212;--mut:#5f5f5b}
@@ -89,6 +91,9 @@
 .wd[data-design=notebook] .wd-chips button{border-radius:3px;font-style:italic;font-family:var(--serif);font-size:15px;padding:3px 12px}
 .wd[data-design=notebook] .wd-chart i{border-radius:0;background:repeating-linear-gradient(135deg,var(--b) 0 3px,color-mix(in srgb,var(--b) 40%,var(--card)) 3px 7px);border:1.5px solid var(--b);border-bottom:0}.wd[data-design=notebook] .wd-chart{border-bottom:1.5px solid var(--ink)}
 
+.wd[data-design=notebook] .wd-tools input{padding-inline-start:26px;font-size:14px}.wd[data-design=notebook] .wd-tools label svg{inset-inline-start:2px}
+.wd[data-design=notebook] .wd-written{background:repeating-linear-gradient(transparent 0 25px,var(--line) 25px 26px);line-height:26px;padding:0 2px 6px}
+
 /* Pop: the brand colour is the header, chunky cards ride over it, and the menu floats. */
 .wd[data-design=pop]{--r:22px;font-size:15px}
 .wd[data-design=pop]:not([data-look=night]){--bg:color-mix(in srgb,var(--b) 9%,#fff);--card:#fff;--line:color-mix(in srgb,var(--b) 14%,#fff)}
@@ -107,9 +112,12 @@
 .wd[data-design=pop] .wd-sec:first-child>h3{color:var(--on)}
 .wd[data-design=pop] .wd-tabs{display:flex;position:absolute;bottom:18px;left:50%;transform:translateX(-50%);z-index:2;gap:4px;padding:7px;background:#17181d;border-radius:99px;box-shadow:0 10px 30px #0004;max-width:calc(100% - 24px)}
 .wd[data-design=pop] .wd-tabs button{color:#c9ccd4;border-radius:99px;padding:10px 16px;font-weight:600;white-space:nowrap}.wd[data-design=pop] .wd-tabs button:hover{background:#2b2d36}.wd[data-design=pop] .wd-tabs button[aria-current=page]{background:var(--b);color:var(--on)}
-.wd[data-design=pop] .wd-btn{border-radius:99px;padding:13px 24px;font-weight:700}.wd[data-design=pop] :is(input,select,textarea){border-radius:14px;padding:12px 14px}
+.wd[data-design=pop] .wd-btn{border-radius:99px;padding:13px 24px;font-weight:700}.wd[data-design=pop] :is(input,select,textarea){border-radius:14px;padding:12px 14px}.wd[data-design=pop] input[type=search]{padding-left:36px}
 .wd[data-design=pop] .wd-chart i{border-radius:99px;max-width:34px}.wd[data-design=pop] .wd-slot{border:0;border-radius:12px;padding:10px 12px}
 .wd[data-design=pop] .wd-toast{bottom:86px;border-radius:99px}
+
+/* The way back sits on the brand colour, above the row's name. */
+.wd[data-design=pop] .wd-back{display:flex;margin:0 -32px;width:calc(100% + 64px);padding:16px max(32px,calc(50cqi - 500px)) 0;background:var(--b);color:var(--on);opacity:1}.wd[data-design=pop] .wd-back:hover{color:var(--on);text-decoration:underline}.wd[data-design=pop] .wd-back+.wd-head{padding-top:8px}
 
 /* Narrow frames keep each design's character; the shared rules in working-demo.css move the menu to the bottom. */
 @container (max-width:620px){
@@ -134,7 +142,7 @@
   .wd[data-design=notebook] .wd-toast{bottom:14px}
 
   .wd[data-design=pop] .wd-brand{background:var(--b);border:0;padding:16px 20px 0!important}
-  .wd[data-design=pop] .wd-main{padding:0 16px 100px}.wd[data-design=pop] .wd-head{margin:0 -16px -44px;padding:14px 20px 66px}.wd[data-design=pop] .wd-head h2{font-size:27px}
+  .wd[data-design=pop] .wd-main{padding:0 16px 100px}.wd[data-design=pop] .wd-back{margin:0 -16px;width:calc(100% + 32px);padding:12px 20px 0}.wd[data-design=pop] .wd-head{margin:0 -16px -44px;padding:14px 20px 66px}.wd[data-design=pop] .wd-head h2{font-size:27px}
   /* Price and status go under the name, so names keep whole words. */
   .wd[data-design=pop] .wd-row{flex-wrap:wrap;gap:6px 12px}.wd[data-design=pop] .wd-row .wd-tx{flex:1 0 calc(100% - 62px)}.wd[data-design=pop] .wd-row .wd-tx+*{margin-inline-start:58px}
   .wd[data-design=pop] .wd-tabs{background:#17181d;border:0;padding:6px;width:max-content}.wd[data-design=pop] .wd-tabs button{flex:0 1 auto;flex-direction:row;font-size:0;gap:0;padding:12px 15px}.wd[data-design=pop] .wd-tabs button[aria-current=page]{font-size:13px;gap:7px}

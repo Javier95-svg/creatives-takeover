@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
-import { moveStep, readText, removeStep, setColor, setDesign, setText } from '@/lib/demoStudio/workingDemoEdit';
+import { detailPaths, moveStep, readText, removeStep, setColor, setDesign, setText } from '@/lib/demoStudio/workingDemoEdit';
 import { DESIGNS, WORKING_DEMO_LIMITS, type Design, type WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
 
 const COLORS = ['#1f7a5c', '#2563eb', '#7c3aed', '#be185d', '#c2410c', '#b58900', '#0f766e', '#334155'];
@@ -74,6 +74,14 @@ export default function WorkingDemoEditor({ demo, change, undo, redo, canUndo, c
         <TextField key={selected} innerRef={field} label="Selected text" value={readText(demo, selected)} onChange={(value) => attempt(setText(demo, selected, value), 'This text cannot be empty.', selected)} />
       ) : (
         <p className="text-sm text-muted-foreground">Click any text in the demo to change it.</p>
+      )}
+
+      {selected && detailPaths(demo, selected).length > 0 && (
+        <fieldset className="space-y-3 border-l-2 border-border pl-3">
+          <legend className="sr-only">On this row's own page</legend>
+          <p className="text-sm text-muted-foreground" aria-hidden="true">On this row's own page</p>
+          {detailPaths(demo, selected).map(({ label, path }) => <TextField single key={path} label={label} value={readText(demo, path)} onChange={(value) => attempt(setText(demo, path, value), 'This text cannot be empty.', path)} />)}
+        </fieldset>
       )}
 
       <form className="space-y-2" onSubmit={(event) => { event.preventDefault(); const words = request.trim(); if (words && !asking) void onAsk(words).then(() => setRequest('')).catch(() => {}); }}>

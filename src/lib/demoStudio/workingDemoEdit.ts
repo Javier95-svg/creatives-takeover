@@ -27,7 +27,27 @@ export function setText(demo: WorkingDemoV1, path: string, value: string): Worki
     const block = keys.slice(0, -1).reduce<unknown>((node, key) => (node as Record<string, unknown>)[key], next) as { items: Array<{ tag?: string }> };
     block.items.forEach((row) => { if (row.tag === before) row.tag = text; });
   }
+  // A side's name is what its screens carry, and a status's name is what views and totals look for.
+  if (keys[0] === 'sides') next.screens.forEach((screen) => { if (screen.side === before) screen.side = text; });
+  if (keys[keys.length - 1] === 'badge') renameStatus(next, before, text);
   return sound(next);
+}
+
+function renameStatus(node: unknown, before: string, after: string): void {
+  if (!node || typeof node !== 'object') return;
+  const item = node as Record<string, unknown>;
+  if (item.label === before && typeof item.tone === 'string') item.label = after;
+  for (const key of ['status', 'except']) if (item[key] === before) item[key] = after;
+  Object.values(item).forEach((child) => renameStatus(child, before, after));
+}
+
+/** The details behind a selected row, as paths, so they can be changed without opening its page. */
+export function detailPaths(demo: WorkingDemoV1, selected: string): Array<{ label: string; path: string }> {
+  const row = selected.match(/^screens\.(\d+)\.blocks\.(\d+)\.items\.(\d+)\./);
+  if (!row) return [];
+  const block = demo.screens[Number(row[1])]?.blocks[Number(row[2])];
+  if (block?.type !== 'list') return [];
+  return (block.items[Number(row[3])]?.details ?? []).map((detail, index) => ({ label: detail.label, path: `${row[0]}details.${index}.value` }));
 }
 
 export function setColor(demo: WorkingDemoV1, color: string): WorkingDemoV1 | null {

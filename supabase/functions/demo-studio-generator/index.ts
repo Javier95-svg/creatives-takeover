@@ -42,6 +42,8 @@ interface DemoStudioGeneratorRequest {
   screenshots?: string[];
   /** Working demo only: send progress as it happens. */
   stream?: boolean;
+  /** Working demo only: sent by pages that can draw row pages, views, prepared texts and two sides. */
+  deep?: boolean;
   /** Working demo only: the demo to change, and the change in the founder's words. */
   demo?: unknown;
   change?: string;
@@ -575,6 +577,7 @@ async function buildWorkingDemo(body: DemoStudioGeneratorRequest, aiAvailable: b
   try {
     const result = await generateWorkingDemo({
       description,
+      deep: body.deep === true,
       audience: cleanString(body.brief?.audience, 300),
       problem: cleanString(body.brief?.problem, 300),
       screenshots: current ? [] : usableScreenshots(body),

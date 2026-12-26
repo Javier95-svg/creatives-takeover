@@ -1,11 +1,13 @@
 import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type MouseEvent, type ReactNode } from 'react';
 import {
-  Activity, BarChart3, Bell, BookOpen, Calendar, Camera, Check, Clock, Code, CreditCard, Dumbbell, File, Flag, Folder, Globe, GraduationCap,
+  Activity, ArrowDownUp, BarChart3, Bell, BookOpen, Calendar, Camera, Check, Clock, Code, CreditCard, Dumbbell, File, Flag, Folder, Globe, GraduationCap,
   Heart, Home, Inbox, Leaf, Lock, MapPin, MessageCircle, Music, Package, Play, Search, Settings, Shield, ShoppingBag, ShoppingCart, Star, Tag,
   Truck, User, Users, Utensils, Wallet, Wrench, Zap, type LucideIcon,
 } from 'lucide-react';
-import type { Badge, Block, IconName, Row, WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
-import { inkOn, type DemoEvent, type DemoState } from '@/lib/demoStudio/workingDemoRuntime';
+import { fillText, opensPage, readAmount, sourceList, type AssistBlock, type Badge, type Block, type IconName, type ListBlock, type Row, type WorkingDemoV1 } from '../../../../supabase/functions/_shared/working-demo';
+import { findRow, inkOn, liveStat, rowsOf, type DemoEvent, type DemoState } from '@/lib/demoStudio/workingDemoRuntime';
+import AssistView from './AssistView';
+import RecordPage, { word } from './RecordPage';
 import './working-demo.css';
 import './working-demo-designs.css';
 
@@ -49,16 +51,19 @@ export default function WorkingDemoApp({ demo, state, send, spotlight, editing }
     const target = wanted ? pane.querySelector<HTMLElement>(`[data-wd="${CSS.escape(wanted)}"]`) : null;
     const top = target ? pane.scrollTop + target.getBoundingClientRect().top - pane.getBoundingClientRect().top - Math.max(24, (pane.clientHeight - target.offsetHeight) / 2) : 0;
     pane.scrollTo({ top: Math.max(0, top) });
-  }, [spotlight, state.fresh, screen.id]);
+  }, [spotlight, state.fresh, screen.id, state.record]);
 
   const mark: ViewProps['mark'] = (id) => ({ 'data-wd': id, 'data-spot': spotlight === id ? '' : undefined, 'data-fresh': state.fresh === id ? '' : undefined });
   const style = { '--b': demo.color, '--on': inkOn(demo.color) } as CSSProperties;
 
   const at = `screens.${demo.screens.indexOf(screen)}`;
+  // Editing is about the screens themselves, so no row page is open then.
+  const record = !editing && state.record ? findRow(demo, state, state.record) : null;
+  const helpers = record ? demo.screens.flatMap((item) => item.blocks).filter((block): block is AssistBlock => block.type === 'assist' && block.list === record.list.id && Boolean(state.written[block.id]?.row === record.row.id || fillText(block.text, record.row))) : [];
   // While editing, a press picks the text under it and never runs the product. The menu still opens screens.
   const pick = editing && ((event: MouseEvent<HTMLElement>) => {
     const from = event.target as HTMLElement;
-    const inMenu = Boolean(from.closest('.wd-tabs'));
+    const inMenu = Boolean(from.closest('.wd-tabs, .wd-sides'));
     const text = from.closest<HTMLElement>('[data-edit]') ?? from.closest('button, .wd-row, .wd-tile')?.querySelector<HTMLElement>('[data-edit]');
     if (!inMenu) { event.preventDefault(); event.stopPropagation(); }
     if (text?.dataset.edit) editing.onSelect(text.dataset.edit);
@@ -67,22 +72,33 @@ export default function WorkingDemoApp({ demo, state, send, spotlight, editing }
   return (
     <Editing.Provider value={editing ? editing.selected : false}>
     <div className="wd" data-look={demo.look} data-design={demo.design ?? 'classic'} data-layout={demo.design && demo.design !== 'classic' ? undefined : phone ? 'sidebar' : demo.layout} data-editing={editing ? '' : undefined} style={style} onClickCapture={pick}>
+      {demo.sides && (
+        <div className="wd-sides" role="group" aria-label={demo.sides.join(' / ')}>
+          {demo.sides.map((side, index) => <button key={side} type="button" aria-pressed={state.side === side} onClick={() => send({ type: 'side', side })}><T at={`sides.${index}`}>{side}</T></button>)}
+        </div>
+      )}
       <div className="wd-shell">
         <nav className="wd-nav" aria-label={demo.productName}>
           <div className="wd-brand"><i><Icon name={demo.icon} size={16} /></i><T at="productName">{demo.productName}</T></div>
           <div className="wd-tabs">
-            {demo.screens.map((item, index) => (
+            {demo.screens.map((item, index) => (!item.side || item.side === state.side) && (
               <button key={item.id} type="button" title={demo.design === 'console' ? item.label : undefined} aria-current={item.id === screen.id ? 'page' : undefined} onClick={() => send({ type: 'open', screen: item.id })}>
                 <Icon name={item.icon} /><T at={`screens.${index}.label`}>{item.label}</T>
               </button>
             ))}
           </div>
         </nav>
-        <div className="wd-main" ref={main} key={screen.id}>
+        <div className="wd-main" ref={main} key={`${screen.id}/${record?.row.id ?? ''}`}>
+          {record ? (
+            <RecordPage demo={demo} list={record.list} row={record.row} send={send} mark={mark} badge={record.row.badge && <BadgePill badge={record.row.badge} />}>
+              {helpers.map((block) => <AssistView key={block.id} demo={demo} block={block} state={state} send={send} mark={mark} about={record.row} heading={block.title} button={block.button} done={block.done?.label} />)}
+            </RecordPage>
+          ) : <>
           <header className="wd-head"><h2><T at={`${at}.title`}>{screen.title}</T></h2>{screen.subtitle && <p><T at={`${at}.subtitle`}>{screen.subtitle}</T></p>}</header>
           <div className="wd-blocks">
             {screen.blocks.map((block, index) => <BlockView key={block.id} at={`${at}.blocks.${index}`} demo={demo} block={block} state={state} send={send} mark={mark} />)}
           </div>
+          </>}
         </div>
       </div>
       {state.toast && <Toast key={state.toast.id} text={state.toast.text} onDone={() => send({ type: 'dismiss' })} />}
@@ -107,10 +123,10 @@ function BlockView({ demo, block, state, send, mark, at }: ViewProps & { demo: W
     case 'text': return card(<p><T at={`${at}.body`}>{block.body}</T></p>);
     case 'stats': return (
       <div className="wd-stats" {...mark(block.id)}>
-        {block.items.map((item, index) => <div className="wd-card" key={index}><span><T at={`${at}.items.${index}.label`}>{item.label}</T></span><b>{item.countOf ? countRows(demo, state, item.countOf) : <T at={`${at}.items.${index}.value`}>{item.value}</T>}</b>{item.note && <small><T at={`${at}.items.${index}.note`}>{item.note}</T></small>}</div>)}
+        {block.items.map((item, index) => <div className="wd-card" key={index}><span><T at={`${at}.items.${index}.label`}>{item.label}</T></span><b>{liveStat(demo, state, item) ?? <T at={`${at}.items.${index}.value`}>{item.value}</T>}</b>{item.note && <small><T at={`${at}.items.${index}.note`}>{item.note}</T></small>}</div>)}
       </div>
     );
-    case 'list': return <ListView at={at} block={block} state={state} send={send} mark={mark} />;
+    case 'list': return <ListView demo={demo} at={at} block={block} state={state} send={send} mark={mark} />;
     case 'detail': {
       const badge = state.badges[block.id] ?? block.badge;
       return <section className="wd-card" {...mark(block.id)}><div className="wd-title"><h3>{heading}</h3>{badge && <BadgePill badge={badge} at={`${at}.badge.label`} />}</div><dl className="wd-kv">{block.rows.map((row, index) => <div key={index}><dt><T at={`${at}.rows.${index}.label`}>{row.label}</T></dt><dd><T at={`${at}.rows.${index}.value`}>{row.value}</T></dd></div>)}</dl></section>;
@@ -134,40 +150,60 @@ function BlockView({ demo, block, state, send, mark, at }: ViewProps & { demo: W
     }
     case 'schedule': return card(<div className="wd-week">{block.days.map((day, index) => <div key={index}><h4><T at={`${at}.days.${index}.label`}>{day.label}</T></h4>{day.slots.map((slot, place) => <div className="wd-slot" key={slot.id} {...mark(slot.id)}><b><T at={`${at}.days.${index}.slots.${place}.time`}>{slot.time}</T></b><T at={`${at}.days.${index}.slots.${place}.title`}>{slot.title}</T></div>)}</div>)}</div>);
     case 'chat': return <ChatView at={at} block={block} state={state} send={send} mark={mark} />;
+    case 'assist': return <AssistBlockView demo={demo} at={at} block={block} state={state} send={send} mark={mark} />;
     case 'form': return <FormView at={at} block={block} state={state} send={send} mark={mark} />;
     case 'buttons': return <div className="wd-btns" {...mark(block.id)}>{block.items.map((item, index) => <button type="button" className="wd-btn" data-primary={item.primary} key={item.id} {...mark(item.id)} onClick={() => send({ type: 'press', id: item.id })}><T at={`${at}.items.${index}.label`}>{item.label}</T></button>)}</div>;
   }
 }
 
-function countRows(demo: WorkingDemoV1, state: DemoState, list: string): number {
-  const block = demo.screens.flatMap((screen) => screen.blocks).find((item) => item.id === list);
-  if (block?.type !== 'list') return 0;
-  const rows = block.items.length + (state.added[list]?.length ?? 0);
-  return block.style === 'checklist' ? rows - Object.keys(state.checked).filter((id) => state.checked[id] && block.items.some((item) => item.id === id)).length : rows;
+function AssistBlockView({ demo, block, state, send, mark, at }: ViewProps & { demo: WorkingDemoV1; block: AssistBlock }) {
+  const editing = useContext(Editing) !== false;
+  return <AssistView demo={demo} block={block} state={state} send={send} mark={mark} heading={<T at={`${at}.title`}>{block.title}</T>} button={<T at={`${at}.button`}>{block.button}</T>} raw={editing ? <T at={`${at}.text`}>{block.text}</T> : undefined} done={<T at={`${at}.done.label`}>{block.done?.label}</T>} />;
 }
 
-function ListView({ block, state, send, mark, at }: ViewProps & { block: Extract<Block, { type: 'list' }> }) {
+/** Lists this long get a search box and an order. */
+const LONG = 5;
+type Order = 'given' | 'name' | 'value';
+
+function ListView({ demo, block, state, send, mark, at }: ViewProps & { demo: WorkingDemoV1; block: ListBlock }) {
+  const [query, setQuery] = useState('');
+  const [order, setOrder] = useState<Order>('given');
+  const source = sourceList(demo, block.id) ?? block;
   const filter = state.filters[block.id] ?? '';
-  const rows = [...(state.added[block.id] ?? []), ...block.items].filter((row) => !filter || row.tag === filter);
-  const badgeOf = (row: Row) => state.badges[row.id] ?? row.badge;
-  const own = (row: Row) => `${at}.items.${block.items.indexOf(row)}`;
+  const all = rowsOf(demo, state, block.id);
+  const wanted = query.trim().toLowerCase();
+  const rows = all.filter((row) => (!filter || row.tag === filter) && (!wanted || [row.title, row.meta, row.value, row.badge?.label, ...(row.details ?? []).map((detail) => detail.value)].some((text) => text?.toLowerCase().includes(wanted))));
+  if (order === 'name') rows.sort((a, b) => a.title.localeCompare(b.title));
+  if (order === 'value') rows.sort((a, b) => (readAmount(b.value)?.number ?? -Infinity) - (readAmount(a.value)?.number ?? -Infinity));
+  const orders: Order[] = ['given', 'name', ...(all.some((row) => readAmount(row.value)) ? ['value' as const] : [])];
+  const badgeOf = (row: Row) => row.badge;
+  // A view shows another list's rows, so their words live there.
+  const home = source === block ? at : demo.screens.flatMap((screen, index) => screen.blocks.map((item, place) => (item === source ? `screens.${index}.blocks.${place}` : ''))).find(Boolean);
+  const own = (row: Row) => `${home}.items.${source.items.findIndex((item) => item.id === row.id)}`;
   const heading = block.title ? <h3><T at={`${at}.title`}>{block.title}</T></h3> : null;
   const text = (row: Row) => <span className="wd-tx"><b><T at={`${own(row)}.title`}>{row.title}</T></b>{row.meta && <small><T at={`${own(row)}.meta`}>{row.meta}</T></small>}</span>;
   const end = (row: Row) => { const badge = badgeOf(row); return <>{row.value && <span className="wd-val"><T at={`${own(row)}.value`}>{row.value}</T></span>}{badge && <BadgePill badge={badge} at={`${own(row)}.badge.label`} />}</>; };
-  const chips = block.filters && (
-    <div className="wd-chips">{['', ...block.filters].map((name) => <button type="button" key={name || '*'} aria-pressed={filter === name} onClick={() => send({ type: 'filter', list: block.id, filter: name })}>{name ? <T at={`${at}.filters.${block.filters?.indexOf(name)}`}>{name}</T> : block.all || 'All'}</button>)}</div>
+  const tools = block.style !== 'checklist' && all.length >= LONG && (
+    <div className="wd-tools">
+      <label><Search size={14} aria-hidden /><input type="search" aria-label={word(demo, 'search')} placeholder={word(demo, 'search')} value={query} onChange={(event) => setQuery(event.target.value.slice(0, 60))} /></label>
+      <button type="button" onClick={() => setOrder(orders[(orders.indexOf(order) + 1) % orders.length])}><ArrowDownUp size={14} aria-hidden />{word(demo, 'sort')}{order === 'name' ? ': A–Z' : order === 'value' ? ': 9–1' : ''}</button>
+    </div>
   );
+  const empty = !rows.length && <p className="wd-empty">{word(demo, 'empty')}</p>;
+  const chips = <>{tools}{block.filters && (
+    <div className="wd-chips">{['', ...block.filters].map((name) => <button type="button" key={name || '*'} aria-pressed={filter === name} onClick={() => send({ type: 'filter', list: block.id, filter: name })}>{name ? <T at={`${at}.filters.${block.filters?.indexOf(name)}`}>{name}</T> : block.all || 'All'}</button>)}</div>
+  )}</>;
   if (block.style === 'checklist') {
     return <section className="wd-card" {...mark(block.id)}>{heading}{chips}<div className="wd-rows">{rows.map((row) => <button type="button" role="checkbox" aria-checked={Boolean(state.checked[row.id])} className="wd-row" key={row.id} {...mark(row.id)} onClick={() => send({ type: 'check', id: row.id })}><span className="wd-tick"><Check size={14} /></span>{text(row)}{end(row)}</button>)}</div></section>;
   }
   // Only rows that do something are buttons.
-  const wrap = (row: Row, className: string, children: ReactNode) => row.action
+  const wrap = (row: Row, className: string, children: ReactNode) => row.action || opensPage(source, row)
     ? <button type="button" className={className} key={row.id} {...mark(row.id)} onClick={() => send({ type: 'press', id: row.id })}>{children}</button>
     : <div className={className} key={row.id} {...mark(row.id)}>{children}</div>;
   if (block.style === 'cards') {
-    return <section className="wd-sec" {...mark(block.id)}>{heading}{chips}<div className="wd-tiles">{rows.map((row) => wrap(row, 'wd-tile', <><span className="wd-art"><Icon name={row.icon ?? 'star'} size={28} /></span>{text(row)}<span className="wd-foot">{end(row)}</span></>))}</div></section>;
+    return <section className="wd-sec" {...mark(block.id)}>{heading}{chips}<div className="wd-tiles">{rows.map((row) => wrap(row, 'wd-tile', <><span className="wd-art"><Icon name={row.icon ?? 'star'} size={28} /></span>{text(row)}<span className="wd-foot">{end(row)}</span></>))}</div>{empty}</section>;
   }
-  return <section className="wd-card" {...mark(block.id)}>{heading}{chips}<div className="wd-rows">{rows.map((row) => wrap(row, 'wd-row', <>{row.icon && <span className="wd-ic"><Icon name={row.icon} /></span>}{text(row)}{end(row)}</>))}</div></section>;
+  return <section className="wd-card" {...mark(block.id)}>{heading}{chips}<div className="wd-rows">{rows.map((row) => wrap(row, 'wd-row', <>{row.icon && <span className="wd-ic"><Icon name={row.icon} /></span>}{text(row)}{end(row)}</>))}</div>{empty}</section>;
 }
 
 function FormView({ block, send, mark, at }: ViewProps & { block: Extract<Block, { type: 'form' }> }) {

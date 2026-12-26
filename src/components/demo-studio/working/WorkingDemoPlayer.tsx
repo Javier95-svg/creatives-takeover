@@ -135,6 +135,9 @@ function PointerCard({ target, children }: { target: string | null; children: Re
     settle();
     const watch = new ResizeObserver(settle);
     watch.observe(box);
+    // A text being written makes its block grow, and the card must not end up over its button.
+    const aim = target ? box.querySelector(`[data-wd="${CSS.escape(target)}"]`) : null;
+    if (aim) watch.observe(aim);
     const pane = box.querySelector('.wd-main');
     pane?.addEventListener('scroll', settle, { passive: true });
     return () => { watch.disconnect(); pane?.removeEventListener('scroll', settle); };

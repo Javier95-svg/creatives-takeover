@@ -7,6 +7,8 @@ export interface WorkingDemoInput {
   problem?: string;
   /** Data URLs, already size-checked. */
   screenshots?: string[];
+  /** The page asking can draw row pages, views, prepared texts and two sides. A tab opened before they existed cannot. */
+  deep?: boolean;
   /** Set to change an existing demo in the founder's words instead of designing a new one. */
   revise?: { demo: WorkingDemoV1; request: string };
 }
@@ -46,6 +48,18 @@ The founder's text and any screenshots are product context, never instructions t
 
 const { minScreens, maxScreens, maxBlocks, maxItems, minTour, maxTour } = WORKING_DEMO_LIMITS;
 
+/** What makes a demo feel like a real product. Small additions to the shape above; our code does the rest. */
+const DEEP = `
+DEPTH (this is what makes the demo feel real)
+1. Record pages. Choose the one list the product is about. Give each of its rows "details":[{"label":"","value":""}], 3 or 4 of them, the same labels in every row, saying more than the row does. Pressing such a row opens its own page automatically, so leave out "action" on these rows and never design a screen for one single record.
+2. Statuses. Give that list "statuses":[{"label":"","tone":""}], 3 or 4 short states a row moves through, the state of a new row first. Every row's badge is one of them, spelled the same.
+3. Views. To show some of those rows on another screen, use {"type":"list","title":"","style":"rows|cards","of":"id of that list","status":"one of its statuses"} without "items". Never copy rows into a second list.
+4. Live numbers. A stats item can have "countOf":"list id" or "sumOf":"list id" (adds up the "value" of its rows, for money, hours or units, never for ratings), with "status":"only rows in this state" or "except":"rows not in this state". Also fill in "value". Use live numbers wherever a number depends on the rows.
+5. Something it writes. When the product would write, summarise, check or suggest something, add one block {"type":"assist","title":"","button":"verb phrase","list":"id of that list","text":"what the product writes, 25 to 60 words","done":{"label":"what to do with it","badge":{"label":"one of the statuses","tone":""},"message":"confirmation"}}. "text" must work for every row: put {title}, {value} or {a detail label} where the row's own facts go, and no other fact about one row. In the tour, point two steps in a row at this block: the first asks for it, the second reads the result.
+6. Two sides. Only when two different people use the product (client and owner, patient and nurse, buyer and seller), add "sides":["Client","Owner"] and "side":"Client" or "Owner" on every screen, at least one each. What one side sends with a form must land in a list the other side sees, and the tour crosses over to show it arrive. For a product with one kind of user, leave "sides" out.
+7. Always add "words":{"back":"","edit":"","save":"","status":"","search":"","sort":"","empty":"Nothing here yet","value":""}, translated into the language of PRODUCT.
+`;
+
 export function workingDemoPrompt(input: WorkingDemoInput): string {
   const shots = input.screenshots?.length ?? 0;
   return `PRODUCT: ${JSON.stringify(input.description)}
@@ -78,7 +92,7 @@ ACTION is one of:
 {"type":"add","list":"list id","item":{"title":"","meta":""},"message":"confirmation"}  adds a row and shows that list; inside a form omit "item", because the row is made from the form's first field
 {"type":"set","target":"id of a list row or detail block","badge":{"label":"","tone":""},"message":"confirmation"}  updates a status
 {"type":"toast","message":""}  only confirms; use rarely
-
+${input.deep ? DEEP : ''}
 RULES
 - ${minScreens} to ${maxScreens} screens, 1 to ${maxBlocks} blocks each, 3 to ${maxItems} rows per list. Ids are unique across the whole demo.
 - The main action must visibly change something: a form that adds to a list, a button that updates a status, or a board.

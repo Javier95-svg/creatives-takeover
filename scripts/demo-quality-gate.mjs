@@ -6,7 +6,7 @@
  *   node --experimental-strip-types scripts/demo-quality-gate.mjs [outDir] [--only=3,21] [--set=b]
  *
  * Passes when at least 90% come back sound (first try or repaired), every
- * control works, and the median is under 45 seconds.
+ * control works, and the median is 12 seconds or less.
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
@@ -125,7 +125,7 @@ async function run(item) {
   for (let attempt = 0; attempt < 4; attempt += 1) {
     const response = await fetch(`${url}/functions/v1/demo-studio-generator`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', apikey: key, Authorization: `Bearer ${key}` },
-      body: JSON.stringify({ draft: true, mode: 'working_demo', description: item.description, screenshots }), signal: AbortSignal.timeout(120_000),
+      body: JSON.stringify({ draft: true, mode: 'working_demo', deep: true, description: item.description, screenshots }), signal: AbortSignal.timeout(120_000),
     }).catch((error) => ({ status: 0, json: async () => ({ error: String(error) }) }));
     status = response.status; body = await response.json().catch(() => ({}));
     if (status !== 429) break;
@@ -139,8 +139,11 @@ async function run(item) {
   const sound = Boolean(demo) && !dead.length && !missed && !madeUp;
   // null: hard but not impossible, so reading it truly and saying it is unreadable are both right.
   const passed = item.clear ? sound : item.clear === null ? sound || flagged : flagged;
+  const blocks = demo?.screens.flatMap((screen) => screen.blocks) ?? [];
+  const lists = blocks.filter((block) => block.type === 'list');
+  const depth = { rows: lists.some((list) => list.items.some((item) => item.details)), statuses: lists.some((list) => list.statuses?.length > 1), views: lists.some((list) => list.of), live: blocks.some((block) => block.type === 'stats' && block.items.some((item) => item.countOf || item.sumOf)), writes: blocks.some((block) => block.type === 'assist'), sides: Boolean(demo?.sides) };
   if (body.demo) writeFileSync(`${out}/${item.id}.json`, JSON.stringify(body.demo, null, 1));
-  const row = { id: item.id, name: item.name, passed, seconds: (body.meta?.ms ?? Date.now() - started) / 1000, repaired: body.meta?.repaired ?? null, in: body.meta?.inputTokens ?? 0, out: body.meta?.outputTokens ?? 0, note: passed ? '' : missed ? 'missed the unreadable screen' : dead.length ? `dead: ${dead}` : madeUp || (item.clear === false && demo) ? 'guessed at unreadable screens' : errors.slice(0, 3).join(' | ') };
+  const row = { id: item.id, name: item.name, passed, depth, seconds: (body.meta?.ms ?? Date.now() - started) / 1000, repaired: body.meta?.repaired ?? null, in: body.meta?.inputTokens ?? 0, out: body.meta?.outputTokens ?? 0, note: passed ? '' : missed ? 'missed the unreadable screen' : dead.length ? `dead: ${dead}` : madeUp || (item.clear === false && demo) ? 'guessed at unreadable screens' : errors.slice(0, 3).join(' | ') };
   console.log(`${passed ? 'ok  ' : 'FAIL'} ${String(row.id).padStart(2)} ${row.seconds.toFixed(1)}s ${row.repaired ? 'repaired ' : ''}${row.name.slice(0, 60)}${row.note ? `  -> ${row.note}` : ''}`);
   return row;
 }
@@ -154,8 +157,9 @@ const mean = (field) => done.reduce((sum, row) => sum + row[field], 0) / (done.l
 const summary = {
   passed: rows.filter((row) => row.passed).length, total: rows.length, repaired: rows.filter((row) => row.repaired).length,
   medianSeconds: times[Math.floor(times.length / 2)] ?? null, slowest: times.at(-1) ?? null,
+  depth: Object.fromEntries(['rows', 'statuses', 'views', 'live', 'writes', 'sides'].map((part) => [part, rows.filter((row) => row.depth[part]).length])),
   meanTokensIn: Math.round(mean('in')), meanTokensOut: Math.round(mean('out')),
 };
-summary.gate = summary.passed / summary.total >= 0.9 && summary.medianSeconds < 45 && !rows.some((row) => row.note.startsWith('dead')) ? 'PASS' : 'FAIL';
+summary.gate = summary.passed / summary.total >= 0.9 && summary.medianSeconds <= 12 && !rows.some((row) => row.note.startsWith('dead')) ? 'PASS' : 'FAIL';
 writeFileSync(`${out}/summary.json`, JSON.stringify({ summary, rows }, null, 1));
 console.log(summary);

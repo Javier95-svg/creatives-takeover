@@ -10,6 +10,8 @@ function pressNow(demo: WorkingDemoV1, step: number): string {
   const block = element?.block;
   if (look || !element?.interactive || !block) return 'Read the card, then press Next.';
   if (block.type === 'buttons') return `Press "${block.items.find((item) => item.id === target)?.label ?? 'the outlined button'}", or Next.`;
+  if (block.type === 'assist') return `Press "${block.button}" and watch it write, or press Next.`;
+  if (element.opens) return 'Press the outlined row to open it, or press Next.';
   if (block.type === 'form') return `Fill in the form and press "${block.submit}", or press Next.`;
   if (block.type === 'chat') return 'Send the message that is ready for you, or press Next.';
   if (block.type === 'board') return 'Press the outlined card to move it along, or press Next.';

@@ -48,7 +48,7 @@ export async function generateWorkingDemo(input: WorkingDemoRequest, onStage: (s
 async function runOnce(input: WorkingDemoRequest, onStage: (stage: DemoStage) => void): Promise<WorkingDemoGeneration | null> {
   const { data, error } = await supabase.functions.invoke('demo-studio-generator', {
     body: {
-      draft: true, mode: 'working_demo', stream: true, description: input.description.trim(),
+      draft: true, mode: 'working_demo', stream: true, deep: true, description: input.description.trim(),
       brief: { audience: input.audience, problem: input.problem }, screenshots: input.screenshots,
       ...(input.change ? { demo: input.change.demo, change: input.change.request } : {}),
     },
