@@ -54,7 +54,7 @@ export async function trackDemoEvent(type: DemoEventType, args: TrackArgs = {}):
 
 export async function submitDemoResponse(input: {
   demoId: string;
-  response: 'interested' | 'not_for_me' | 'book_call' | 'commitment';
+  response: 'interested' | 'not_for_me' | 'book_call';
   objection?: string;
 }) {
   const { data, error } = await supabase.functions.invoke('demo-studio-event', { body: input });

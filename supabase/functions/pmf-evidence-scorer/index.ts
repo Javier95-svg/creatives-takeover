@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { CREDIT_COSTS } from '../_shared/credit-constants.ts';
 import { checkAndDeductCredits, getUserFromAuth, refundCredits } from '../_shared/credit-deduction.ts';
 import { resolveCreditIdempotencyKey } from '../_shared/request-idempotency.ts';
-import { assessPmfEvidence, PMF_SIGNAL_THRESHOLDS } from '../_shared/pmf-evidence.ts';
+import { assessPmfEvidence, countDemoAnswers, PMF_SIGNAL_THRESHOLDS } from '../_shared/pmf-evidence.ts';
 import { emitBusinessEvent, resolveAnalyticsErrorCode } from '../_shared/analytics.ts';
 import { generateJsonText } from '../_shared/json-generation.ts';
 import { loadProjectContext } from '../_shared/project-context.ts';
@@ -82,7 +82,8 @@ interface DemoEvidence {
   interested: number;
   rejected: number;
   bookings: number;
-  commitments: number;
+  /** People who asked for a call or gave a reason. */
+  answers: number;
   objections: string[];
   windowDays: number;
 }
@@ -102,7 +103,8 @@ async function fetchDemoEvidence(
       .eq('owner_id', userId)
       .eq('validation_context_id', validationContextId);
     if (demoProjectId) projectQuery = projectQuery.eq('id', demoProjectId);
-    const { data: projects } = await projectQuery.limit(1);
+    // A case can hold several demos of the same product, so all of them count.
+    const { data: projects } = await projectQuery.limit(50);
     const projectIds = ((projects ?? []) as Array<{ id: string }>).map((p) => p.id);
     if (projectIds.length === 0) return null;
 
@@ -116,6 +118,7 @@ async function fetchDemoEvidence(
         .select('type, viewer_hash')
         .in('project_id', projectIds)
         .eq('verified', true)
+        .eq('owner_view', false)
         .not('viewer_hash', 'is', null)
         .match(demoId ? { demo_id: demoId } : {})
         .gte('created_at', sinceIso)
@@ -125,6 +128,7 @@ async function fetchDemoEvidence(
         .select('email')
         .in('project_id', projectIds)
         .eq('verified', true)
+        .eq('owner_view', false)
         .match(demoId ? { demo_id: demoId } : {})
         .gte('created_at', sinceIso),
       supabase
@@ -132,6 +136,7 @@ async function fetchDemoEvidence(
         .select('response,objection,viewer_hash')
         .in('project_id', projectIds)
         .eq('verified', true)
+        .eq('owner_view', false)
         .match(demoId ? { demo_id: demoId } : {})
         .gte('created_at', sinceIso),
     ]);
@@ -155,7 +160,7 @@ async function fetchDemoEvidence(
     const signups = new Set(((signupsRes.data ?? []) as Array<{ email: string }>).map((row) => row.email.toLowerCase())).size;
     const responses = (responsesRes.data ?? []) as Array<{ response: string; objection: string | null; viewer_hash: string }>;
 
-    if (views.count === 0 && signups === 0) return null;
+    if (views.count === 0 && signups === 0 && responses.length === 0) return null;
 
     return {
       projectCount: projectIds.length,
@@ -168,7 +173,7 @@ async function fetchDemoEvidence(
       interested: responses.filter((row) => row.response === 'interested').length,
       rejected: responses.filter((row) => row.response === 'not_for_me').length,
       bookings: responses.filter((row) => row.response === 'book_call').length,
-      commitments: responses.filter((row) => row.response === 'commitment').length,
+      answers: countDemoAnswers(responses),
       objections: responses.map((row) => row.objection || '').filter(Boolean).slice(0, 10),
       windowDays: 90,
     };
@@ -516,11 +521,11 @@ serve(async (req) => {
       ? `Auto-collected from the founder's live Demo Studio demos over the last ${demoEvidence.windowDays} days (${demoEvidence.projectCount} project${demoEvidence.projectCount === 1 ? '' : 's'}):
 • Demo views: ${demoEvidence.views} (${demoEvidence.uniqueViewers} unique viewers)
 • Demo completions: ${demoEvidence.completions} (${demoEvidence.completionRate}% completion rate)
-• CTA clicks after watching: ${demoEvidence.ctaClicks}
-• Leads/signups captured: ${demoEvidence.signups}`
+• End button clicks: ${demoEvidence.ctaClicks}
+• Emails left: ${demoEvidence.signups}`
       : 'No live demo behavioral data was available for this run.';
     const demoReactionBlock = demoEvidence
-      ? `Explicit responses: ${demoEvidence.interested} interested, ${demoEvidence.rejected} rejected, ${demoEvidence.bookings} call bookings, ${demoEvidence.commitments} commitment actions.` +
+      ? `Explicit responses: ${demoEvidence.interested} interested, ${demoEvidence.rejected} rejected, ${demoEvidence.bookings} asked for a call. ${demoEvidence.answers} people gave an answer that counts as evidence.` +
         (demoEvidence.objections.length ? ` Optional objections: ${demoEvidence.objections.join(' | ')}` : '')
       : '';
 
@@ -528,19 +533,15 @@ serve(async (req) => {
     // hosted survey responses and verified product behavior carry 0.75 each;
     // corroborating research carries 0.25 and can never substitute for direct proof.
     const surveySignalCount = survey?.total ?? 0;
-    const demoBehaviorSignalCount = demoEvidence
-      ? Math.min(10, Math.max(
-          demoEvidence.completions,
-          demoEvidence.ctaClicks,
-          demoEvidence.signups,
-          demoEvidence.interested + demoEvidence.rejected + demoEvidence.bookings + demoEvidence.commitments,
-        ))
-      : 0;
+    // Views, completions and clicks are attention, not demand: shown, never counted.
+    const demoBehaviorSignalCount = Math.min(10, demoEvidence?.answers ?? 0);
+    const demoEmailCount = Math.min(10, demoEvidence?.signups ?? 0);
     const researchSignalCount = marketSources.length;
     const evidenceAssessment = assessPmfEvidence({
       interviews,
       surveyResponses: surveySignalCount,
       verifiedDemoBehaviors: demoBehaviorSignalCount,
+      demoEmails: demoEmailCount,
       researchSources: researchSignalCount,
     });
     const weightedEvidenceSignalCount = evidenceAssessment.weightedSignals;
@@ -702,7 +703,7 @@ Minimum interview threshold to move to Building: ${MIN_INTERVIEWS_FOR_READY}
 Weighted evidence signals: ${weightedEvidenceSignalCount}
 Evidence grade: ${evidenceGrade.replace('_', ' ')}
 Signal ladder: ${PMF_SIGNAL_THRESHOLDS.directional} directional, ${PMF_SIGNAL_THRESHOLDS.emerging} emerging patterns, ${DECISION_GRADE_SIGNAL_THRESHOLD} decision grade
-Source weights in this run: ${loggedInterviewCount} interviews × 1.0, ${surveySignalCount} hosted survey responses × 0.75, ${demoBehaviorSignalCount} verified demo behaviors × 0.75, ${researchSignalCount} research sources × 0.25
+Source weights in this run: ${loggedInterviewCount} interviews × 1.0, ${surveySignalCount} hosted survey responses × 0.75, ${demoBehaviorSignalCount} demo answers × 0.75, ${demoEmailCount} demo emails × 0.25, ${researchSignalCount} research sources × 0.25
 
 STRUCTURED INTERVIEW LOG:
 ${interviewLogSummary}
@@ -736,7 +737,7 @@ ${demoReactionBlock}
 
 When scoring DEMAND PROOF and CONSISTENCY, and when writing the diagnosis, explicitly note whether this external signal corroborates or contradicts the founder's reported evidence, and reference source numbers like [1], [2] where relevant. Populate marketEvidenceSummary accordingly (empty string if no external evidence was retrieved). Do NOT inflate scores solely because external interest exists — the founder's own structured interviews remain the primary source of truth. The REAL USER SURVEY, however, IS first-class direct demand evidence: when present, weight it heavily in Demand Proof and Consistency (a survey ≥40% "very disappointed" is a strong positive signal; well below 40% is a strong negative one) and reference the % and verbatims explicitly.
 
-LIVE DEMO BEHAVIOR is also first-class BEHAVIORAL evidence — people acted, they didn't just talk. When present: demo completions, CTA clicks, and captured leads/signups strengthen Demand Proof (reference the actual numbers). A low completion rate (<30%) on 20+ unique viewers is a negative signal about solution framing and belongs in gaps or contradictions. Raw demo views alone are reach, not demand — never count views by themselves as demand behavior.
+LIVE DEMO BEHAVIOR shows what viewers did. Only answers support Demand Proof: people who asked for a call, or gave a reason for their yes or no (reference the actual numbers; a "not for me" with a reason is evidence against demand, not for it). Emails are weak interest. Completions and end button clicks are attention only and must never raise Demand Proof. A low completion rate (<30%) on 20+ unique viewers is a negative signal about solution framing and belongs in gaps or contradictions. Raw demo views alone are reach, not demand — never count views by themselves as demand behavior.
 
 Apply the scoring rubric to this evidence and return the PMF readiness JSON. Make the final recommendation founder-friendly and concrete.`;
 

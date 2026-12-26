@@ -56,10 +56,28 @@ export function resolvePmfEvidenceGrade(signalCount: number, directSignalCount: 
   return 'insufficient';
 }
 
+/**
+ * How many people a demo got a real answer from: one per viewer. Asking for a
+ * call counts, and so does any answer with a reason. Watching to the end or
+ * pressing a button is attention, and a bare "interested" costs nothing, so
+ * neither is evidence of demand.
+ */
+export function countDemoAnswers(responses: Array<{ response: string; objection?: string | null; viewer_hash?: string | null }>): number {
+  const people = new Set<string>();
+  for (const row of responses) {
+    if (!row.viewer_hash) continue;
+    if (row.response === 'book_call' || ((row.response === 'interested' || row.response === 'not_for_me') && row.objection?.trim())) people.add(row.viewer_hash);
+  }
+  return people.size;
+}
+
 export function assessPmfEvidence<T extends PmfInterviewEvidence>(input: {
   interviews: T[];
   surveyResponses: number;
+  /** People who answered a demo; see countDemoAnswers. */
   verifiedDemoBehaviors: number;
+  /** Emails left on a demo: curiosity, so they weigh little. */
+  demoEmails?: number;
   researchSources: number;
 }): PmfEvidenceAssessment<T> {
   const byFingerprint = new Map<string, T>();
@@ -73,7 +91,8 @@ export function assessPmfEvidence<T extends PmfInterviewEvidence>(input: {
   const interviewWeights = uniqueInterviews.map(gradePmfInterview);
   const interviewSignals = interviewWeights.reduce((sum, weight) => sum + weight, 0);
   const surveySignals = Math.max(0, input.surveyResponses) * 0.75;
-  const demoSignals = Math.min(10, Math.max(0, input.verifiedDemoBehaviors)) * 0.75;
+  const demoSignals = Math.min(10, Math.max(0, input.verifiedDemoBehaviors)) * 0.75
+    + Math.min(10, Math.max(0, input.demoEmails ?? 0)) * 0.25;
   const researchSignals = Math.min(5, Math.max(0, input.researchSources)) * 0.25;
   const directWeightedSignals = Math.floor(interviewSignals + surveySignals + demoSignals);
   const weightedSignals = Math.floor(directWeightedSignals + researchSignals);

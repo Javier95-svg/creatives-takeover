@@ -280,7 +280,7 @@ function ValidationTab({ founder }: { founder: Founder }) {
           <ul className="mt-3 grid gap-1 text-sm">
             <li className="flex justify-between"><span>Interviews × 1</span><span className="ca-num">{founder.interviews.length}</span></li>
             <li className="flex justify-between"><span>Survey responses × 0.75</span><span className="ca-num">{survey?.responses ?? 0}</span></li>
-            <li className="flex justify-between"><span>Verified demo actions × 0.75 (max 10)</span><span className="ca-num">{founder.demo.published ? Math.min(10, founder.demo.verifiedSignups) : 0}</span></li>
+            <li className="flex justify-between"><span>Demo emails × 0.25 (max 10)</span><span className="ca-num">{founder.demo.published ? Math.min(10, founder.demo.verifiedSignups) : 0}</span></li>
           </ul>
           <p className="mt-2 text-xs text-muted-foreground">Same weights and thresholds as PMF Lab: 5 directional, 10 emerging, 25 decision-grade.</p>
         </Card>

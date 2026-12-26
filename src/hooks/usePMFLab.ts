@@ -193,6 +193,8 @@ export interface PMFReadinessAnalysis {
     completionRate: number;
     ctaClicks: number;
     signups: number;
+    /** People who asked for a call or gave a reason. Missing on scores from before 2026-12-26. */
+    answers?: number;
     windowDays: number;
   };
 }
@@ -511,7 +513,7 @@ export function usePMFLab(scope?: PMFArtifactScope | null) {
                 capturedAt: nextAnalysis.generatedAt,
                 confidence: 0.8,
                 provenance: 'demo_studio_events',
-                label: `${nextAnalysis.demoEvidence.completions} demo completions and ${nextAnalysis.demoEvidence.signups} leads`,
+                label: `${nextAnalysis.demoEvidence.answers ?? 0} demo answers and ${nextAnalysis.demoEvidence.signups} emails`,
               }]
             : []),
           ...(nextAnalysis.dataSources ?? []).map((source, index) => ({

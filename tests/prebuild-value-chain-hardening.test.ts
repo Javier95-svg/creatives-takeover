@@ -45,7 +45,8 @@ test('Demo completion action follows the selected validation goal', () => {
   assert.match(player, /sendResponse\('interested'\)/);
   assert.match(player, /sendResponse\('not_for_me'\)/);
   assert.match(player, /demoGoal === 'book_calls'/);
-  assert.match(player, /'commitment'/);
+  // A click on a "buy" button is a click. It used to be saved as a commitment.
+  assert.doesNotMatch(player, /'commitment'/);
   assert.match(launch, /demoGoal === 'collect_signups'/);
 });
 

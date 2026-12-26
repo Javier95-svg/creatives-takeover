@@ -82,7 +82,7 @@ function ScreenshotDemoPlayer({
     : rawCtaHref ? normalizePostUrl(rawCtaHref) : null;
   const demoGoal = theme?.demoGoal ?? 'collect_signups';
 
-  const sendResponse = async (response: 'book_call' | 'commitment') => {
+  const sendResponse = async (response: 'book_call') => {
     if (mode !== 'live' || !demoId) return;
     try {
       await submitDemoResponse({ demoId, response });
@@ -251,12 +251,12 @@ function ScreenshotDemoPlayer({
                           demoId,
                           meta: { placement: 'demo_complete', embedded },
                         });
-                        if (demoGoal === 'book_calls' || demoGoal === 'sell_product') {
+                        // A click on any other end button is only a click, not a commitment.
+                        if (demoGoal === 'book_calls') {
                           event.preventDefault();
-                          const response = demoGoal === 'book_calls' ? 'book_call' : 'commitment';
                           // Inside an iframe, navigating the frame loads the founder's own
                           // site into the embed, where their framing headers blank it.
-                          void sendResponse(response).finally(() => {
+                          void sendResponse('book_call').finally(() => {
                             if (embedded) {
                               window.open(resolvedCtaHref, '_blank', 'noopener,noreferrer');
                             } else {

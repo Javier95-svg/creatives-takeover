@@ -96,3 +96,12 @@ export async function getPrebuildContext(userId: string, contextId: string) {
   if (error) throw error;
   return data as unknown as PrebuildValidationContext | null;
 }
+
+/** An open case without an ICP that already carries this name. */
+export async function findCaseByLabel(userId: string, label: string): Promise<string | null> {
+  const { data, error } = await (supabase.from(CONTEXT_TABLE) as any).select('id')
+    .eq('user_id', userId).eq('label', label.trim()).eq('status', 'active').is('icp_analysis_id', null)
+    .order('created_at', { ascending: false }).limit(1).maybeSingle();
+  if (error) throw error;
+  return (data as { id: string } | null)?.id ?? null;
+}

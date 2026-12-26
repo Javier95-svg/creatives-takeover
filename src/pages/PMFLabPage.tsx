@@ -313,10 +313,7 @@ export default function PMFLabPage() {
 
   const interviewCount = interviewStore.interviews.length;
   const surveyResponses = surveyAggregate.total || evidence?.survey_results_count || 0;
-  const demoBehaviors = analysis?.demoEvidence
-    ? Math.max(analysis.demoEvidence.completions, analysis.demoEvidence.ctaClicks, analysis.demoEvidence.signups)
-    : 0;
-  const signalCount = countPmfSignals({ interviews: interviewCount, surveyResponses, demoBehaviors });
+  const signalCount = countPmfSignals({ interviews: interviewCount, surveyResponses, demoBehaviors: analysis?.demoEvidence?.answers, demoEmails: analysis?.demoEvidence?.signups });
   const hasResult = Boolean(analysis) || trend.length > 0;
   const progress = { interviewCount, hasSurvey: Boolean(survey), surveyResponses, hasResult };
   const nextStep = getPmfNextStep(progress);

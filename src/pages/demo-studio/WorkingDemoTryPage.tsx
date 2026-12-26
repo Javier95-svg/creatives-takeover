@@ -61,6 +61,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
   const [audience, setAudience] = useState('');
   const [problem, setProblem] = useState('');
   const [fromIcp, setFromIcp] = useState(false);
+  const icp = useRef<{ id: string; audience: string } | null>(null);
   const [shots, setShots] = useState<Shot[]>([]);
   /** The screenshots this demo was made from, to compare it with. */
   const [originals, setOriginals] = useState<OriginalShot[]>([]);
@@ -96,9 +97,10 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
   useEffect(() => {
     if (authLoading || draft || guest || emailed || sent) return;
     let active = true;
-    void resolveIcpSource({ userId: user?.id ?? null, draftId: params.get('icp') }).then((icp) => {
-      if (!active || !icp) return;
-      const brief = icpArtifactToDemoBrief(icp.artifact);
+    void resolveIcpSource({ userId: user?.id ?? null, draftId: params.get('icp') }).then((found) => {
+      if (!active || !found) return;
+      const brief = icpArtifactToDemoBrief(found.artifact);
+      if (found.draftId) icp.current = { id: found.draftId, audience: brief.patch.audience || '' };
       setAudience((now) => now || brief.patch.audience || '');
       setProblem((now) => now || brief.patch.problem || '');
       setDescription((now) => now || brief.tryDescription);
@@ -186,7 +188,8 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
       setStored(null);
       setOriginals((result.demo.screenshots ?? []).filter((shot, at, all) => shot.legible && shots[shot.index] && all.findIndex((other) => other.index === shot.index) === at)
         .map((shot) => ({ url: shots[shot.index].url, note: shot.note, number: shot.index + 1 })));
-      show({ description, demo: result.demo });
+      // Linked to the ICP only while the demo is still for that ICP's customer.
+      show({ description, demo: result.demo, icpAnalysisId: icp.current && icp.current.audience === audience ? icp.current.id : null });
     } catch (failure) {
       if (run.current !== mine) return;
       captureEvent('working_demo_failed', { screenshots: shots.length });

@@ -34,12 +34,12 @@ export const interviewsUpTo = (founder: Founder, day: number) => founder.intervi
 
 export const isVerified = (provenance: Provenance) => provenance === 'platform' || provenance === 'customer';
 
-/** Weighted PMF signals as PMF Lab counts them: interview 1, survey 0.75, demo 0.75 (max 10 demo). */
+/** Weighted PMF signals as PMF Lab counts them: interview 1, survey 0.75, demo emails 0.25 (max 10). */
 export function signalsFor(founder: Founder, upToDay = Number.POSITIVE_INFINITY): number {
   return countPmfSignals({
     interviews: interviewsUpTo(founder, upToDay).length,
     surveyResponses: founder.survey && founder.survey.day <= upToDay ? founder.survey.responses : 0,
-    demoBehaviors: founder.demo.published && (founder.demo.publishedDay ?? 0) <= upToDay ? founder.demo.verifiedSignups : 0,
+    demoEmails: founder.demo.published && (founder.demo.publishedDay ?? 0) <= upToDay ? founder.demo.verifiedSignups : 0,
   });
 }
 

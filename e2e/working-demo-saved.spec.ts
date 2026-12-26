@@ -77,3 +77,24 @@ test('a signed-in founder makes a demo inside the workspace, with one menu', asy
   await expect(page.getByRole('link', { name: 'Join Today' })).toHaveCount(0);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/try-in.png`, fullPage: true });
 });
+
+for (const [name, theirs] of [['made from their ICP joins that ICP’s case', true], ['carrying someone else’s ICP gets a case of its own', false]] as const) {
+  test(`a demo ${name}`, async ({ page }) => {
+    await signIn(page);
+    await serve(page, 'published');
+    const made: Record<string, any> = {};
+    await page.route(/\/rest\/v1\/(prebuild_validation_contexts|icp_analysis_results|demo_studio_projects)/, async (route) => {
+      const request = route.request();
+      const table = new URL(request.url()).pathname.split('/').pop()!;
+      const send = (value: unknown) => route.fulfill({ status: 200, headers: cors, body: JSON.stringify(value) });
+      if (request.method() === 'POST') { made[table] = [request.postDataJSON()].flat()[0]; return send({ id: table === 'demo_studio_projects' ? 'p1' : 'case-1', ...made[table] }); }
+      if (request.method() === 'GET' && table === 'icp_analysis_results') return send(theirs ? { id: 'icp-1', analysis_data: { nicheProfile: { nicheName: 'Salon owners' } }, target_audience: 'Salon owners', business_description: 'A booking app' } : null);
+      return request.method() === 'GET' && table === 'prebuild_validation_contexts' ? send(null) : route.fallback();
+    });
+    await page.addInitScript((value) => sessionStorage.setItem('ct_working_demo_draft', value), JSON.stringify({ kind: 'working_demo', description: 'A booking app', demo: bookly, icpAnalysisId: 'icp-1' }));
+    await page.goto('/demo-studio/try?hydrate=1');
+    await expect(page).toHaveURL(/\/demos\/d1\/build/, { timeout: 30000 });
+    expect(made.prebuild_validation_contexts).toMatchObject({ label: 'Bookly', icp_analysis_id: theirs ? 'icp-1' : null, is_explicitly_unscoped: !theirs });
+    expect(made.demo_studio_projects).toMatchObject({ validation_context_id: 'case-1', source_icp_analysis_id: theirs ? 'icp-1' : null });
+  });
+}
