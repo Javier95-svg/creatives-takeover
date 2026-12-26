@@ -544,7 +544,7 @@ function App() {
                         <Route path="/demo-studio/projects/:id" element={<RouteErrorBoundary routeName="Demo Studio Project"><DemoStudioProjectOverviewPage /></RouteErrorBoundary>} />
                         <Route path="/demo-studio/projects/:id/brief" element={<RouteErrorBoundary routeName="Demo Brief"><DemoStudioBriefPage /></RouteErrorBoundary>} />
                         <Route path="/demo-studio/projects/:projectId/demos/:demoId/edit" element={<RouteErrorBoundary routeName="Demo Editor"><ToolRouteWithCreditGate><DemoStudioEditorPage /></ToolRouteWithCreditGate></RouteErrorBoundary>} />
-                        <Route path="/demo-studio/projects/:projectId/demos/:demoId/build" element={<RouteErrorBoundary routeName="Demo"><WorkingDemoEditPage /></RouteErrorBoundary>} />
+                        <Route path="/demo-studio/projects/:projectId/demos/:demoId/build" element={<RouteErrorBoundary routeName="Demo"><ToolRouteWithCreditGate><WorkingDemoEditPage /></ToolRouteWithCreditGate></RouteErrorBoundary>} />
                         <Route path="/demo-studio/projects/:projectId/demos/:demoId/analytics" element={<RouteErrorBoundary routeName="Demo Analytics"><DemoStudioAnalyticsPage /></RouteErrorBoundary>} />
                         <Route path="/demo-studio/projects/:id/vsl" element={<RouteErrorBoundary routeName="VSL Studio"><DemoStudioVslStudioPage /></RouteErrorBoundary>} />
                         <Route path="/demo-studio/projects/:id/launch" element={<RouteErrorBoundary routeName="Launch Composer"><DemoStudioLaunchComposerPage /></RouteErrorBoundary>} />

@@ -46,6 +46,18 @@ test('a saved demo is edited, saved and published by its owner', async ({ page }
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/saved.png`, fullPage: true });
 });
 
+test('a published demo opens with its link and what to do next', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await signIn(page);
+  await serve(page, 'published');
+  await page.goto('/demo-studio/projects/p1/demos/d1/build');
+  await expect(page.locator('#demo-link')).toHaveValue(/\/demo\/demo1234$/, { timeout: 30000 });
+  await expect(page.getByText('Now find people to show it to')).toBeVisible();
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/share-page.jpg`, type: 'jpeg', quality: 86 });
+  expect(errors).toEqual([]);
+});
+
 test('a stranger opens the link, plays to the end and sees the mark', async ({ page }) => {
   await serve(page, 'published');
   await page.goto('/demo/demo1234');
