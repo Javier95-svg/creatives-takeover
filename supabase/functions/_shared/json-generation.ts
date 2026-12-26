@@ -62,8 +62,9 @@ export interface TextGenerationRequest {
    */
   feature?: string | false;
   /**
-   * For answers a visitor is waiting on: when Gemini reports it is busy, or has not
-   * answered after this long, the first fallback starts too and the first good answer wins.
+   * For answers a visitor is waiting on. Only the first Gemini model is asked at
+   * first; when it reports trouble, or has not answered after this long, the other
+   * Gemini models and the first fallback start beside it. The first answer wins.
    */
   hedgeAfterMs?: number;
   /** Images as data URLs (data:image/png;base64,...). Providers without vision are skipped. */
@@ -225,13 +226,13 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
     .filter((provider) => !images.length || VISION_PROVIDERS.has(provider.name));
   let lastError: unknown = null;
 
-  const askGemini = async (onTrouble: () => void): Promise<JsonGenerationResult> => {
+  const askGemini = async (models: GeminiModelSpec[], onTrouble: () => void): Promise<JsonGenerationResult> => {
   if (!paused && !isOpen("gemini") && Deno.env.get("GEMINI_API_KEY")?.trim()) {
     const geminiDeadline = deadline - (fallbacks.length && request.timeoutMs > FALLBACK_RESERVE_MS * 2 ? FALLBACK_RESERVE_MS : 0);
     for (let attempt = 0; attempt <= RETRY_PAUSES_MS.length; attempt++) {
       try {
         const result = await callGemini({
-          models: request.geminiModels ?? FAST_JSON_MODELS,
+          models,
           systemInstruction: request.system,
           parts: [{ text: request.prompt }, ...images.map(inlineImage).filter((part): part is NonNullable<typeof part> => part !== null)],
           temperature: request.temperature,
@@ -265,14 +266,18 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
   throw lastError ?? new Error(`${request.label}: Gemini is not available`);
   };
 
-  const backup = request.hedgeAfterMs ? fallbacks[0] : undefined;
-  if (backup) {
+  const models = request.geminiModels ?? FAST_JSON_MODELS;
+  if (request.hedgeAfterMs) {
+    const backup = fallbacks[0];
+    const began = Date.now();
     let start = () => {};
     const started = new Promise<void>((resolve) => { start = resolve; });
     const timer = setTimeout(start, request.hedgeAfterMs);
-    const askBackup = started.then(async () => {
+    const askBackup = async () => {
+      if (!backup) throw new Error("no backup provider");
+      await started;
       try {
-        const answer = await callChatCompletions(backup, request, Math.max(1_000, deadline - Date.now() - (fallbacks.length > 1 ? BACKUP_RESERVE_MS : 0)), json);
+        const answer = await callChatCompletions(backup, request, Math.max(1_000, deadline - Date.now() - (fallbacks.length > 1 ? BACKUP_RESERVE_MS : 0)), json, true);
         recordSpend(request, answer);
         return answer;
       } catch (error) {
@@ -280,16 +285,22 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
         console.error(`${request.label}: ${backup.name} failed alongside Gemini:`, error instanceof Error ? error.message.slice(0, 200) : error);
         throw error;
       }
-    });
+    };
     try {
-      return await Promise.any([askGemini(start).catch((error) => { start(); throw error; }), askBackup]);
+      const answer = await Promise.any([
+        askGemini(models.slice(0, 1), start).catch((error) => { start(); throw error; }),
+        ...(models.length > 1 ? [started.then(() => askGemini(models.slice(1), () => {}))] : []),
+        askBackup(),
+      ]);
+      console.log(`${request.label}: ${answer.model} answered first, after ${Date.now() - began}ms`);
+      return answer;
     } catch {
       fallbacks.shift(); // Already tried.
     } finally {
       clearTimeout(timer);
     }
   } else {
-    try { return await askGemini(() => {}); } catch { /* The fallbacks are next. */ }
+    try { return await askGemini(models, () => {}); } catch { /* The fallbacks are next. */ }
   }
 
   // OpenAI-compatible fallbacks, in order, each given a share of the time left.
@@ -366,7 +377,7 @@ export function chatFallbacks(openaiModel: string, options: { skipPaid?: boolean
   return providers.filter((provider) => !isOpen(provider.name));
 }
 
-async function callChatCompletions(provider: ChatProvider, request: TextGenerationRequest, timeoutMs: number, json: boolean): Promise<JsonGenerationResult> {
+async function callChatCompletions(provider: ChatProvider, request: TextGenerationRequest, timeoutMs: number, json: boolean, quick = false): Promise<JsonGenerationResult> {
   provider.model = await chatModel(provider);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -380,6 +391,8 @@ async function callChatCompletions(provider: ChatProvider, request: TextGenerati
         ...(json ? { response_format: { type: "json_object" } } : {}),
         temperature: request.temperature,
         max_tokens: request.maxTokens,
+        // Its model reasons before it writes, which took over 30 seconds for a demo (2026-12-26).
+        ...(quick && provider.name === "lovable" ? { reasoning_effort: "none" } : {}),
         messages: [
           { role: "system", content: request.system },
           {
