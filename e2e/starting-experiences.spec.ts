@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { SAMPLE_ICP_PREVIEW_SAMPLES } from '../src/components/icp/sampleIcpPreviewData';
 import { test, expect, type Page } from '@playwright/test';
+import { bookly } from '../tests/fixtures/working-demos';
 
 const description = 'A scheduling tool for independent hairdressers';
 const token = 'a'.repeat(43);
@@ -15,20 +16,18 @@ const ref = { artifactId: '20000000-0000-0000-0000-000000000001', resumeToken: t
 
 async function mocks(page: Page, options: { failFirst?: boolean; delay?: number } = {}) {
   let generations = 0;
-  let current = draft;
   const calls: Array<Record<string, unknown>> = [];
   await page.route('**/functions/v1/**', async route => {
     const name = new URL(route.request().url()).pathname.split('/').pop();
     const body = route.request().postDataJSON() ?? {};
     calls.push({ name, ...body });
-    if (name === 'demo-studio-generator' && body.mode === 'story') {
+    if (name === 'demo-studio-generator' && body.mode === 'working_demo') {
       generations++;
       if (options.delay) await new Promise(resolve => setTimeout(resolve, options.delay));
-      if (options.failFirst && generations === 1) return route.fulfill({ status: 502, json: { success: false, error: 'Story generation is temporarily unavailable.' } });
-      return route.fulfill({ json: { success: true, draft: { ...draft, description: body.description } } });
+      if (options.failFirst && generations === 1) return route.fulfill({ status: 502, json: { success: false, error: 'Demos are temporarily unavailable.' } });
+      return route.fulfill({ headers: { 'content-type': 'text/event-stream' }, body: `data: ${JSON.stringify({ success: true, demo: bookly, meta: {} })}\n\n` });
     }
-    if (body.operation === 'create_story') { current = body.draft; return route.fulfill({ json: { success: true, ...ref } }); }
-    if (body.operation === 'load_story') return route.fulfill({ json: { success: true, draft: current, ...ref } });
+    if (body.operation === 'create_demo') return route.fulfill({ json: { success: true, ...ref } });
     if (name === 'icp-analyzer' && body.operation === 'build_draft') return route.fulfill({ json: {
       success: true, status: 'draft_ready', resumeToken: token, guestArtifactId: ref.artifactId, expiresAt: ref.expiresAt,
       artifact: { version: 5, generatedAt: new Date().toISOString(), founderInputs: { mode: 'fast', fastDescription: body.fastInput.description, guided: null },
@@ -42,52 +41,49 @@ async function mocks(page: Page, options: { failFirst?: boolean; delay?: number 
   return { calls, generations: () => generations };
 }
 
-test('one Product sentence renders a copyable story in place; signup preserves it and login keeps the return', async ({ page, context }) => {
-  const api = await mocks(page, { delay: 350 });
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+const build = async (page: Page) => {
   await page.goto('/');
-  await expect(page.getByRole('tab', { name: 'Idea', exact: true })).toHaveAttribute('aria-selected', 'true');
   await page.getByRole('tab', { name: 'Product', exact: true }).click();
   await page.getByRole('textbox', { name: 'What are you building?', exact: true }).fill(description);
   await page.getByRole('button', { name: 'Build my demo', exact: true }).dblclick();
-  await expect(page.getByRole('heading', { name: draft.productName, exact: true })).toBeVisible();
-  await page.locator('#get-started').screenshot({ path: '.cache/starting-experiences-desktop.png', animations: 'disabled' });
+};
+
+test('one Product sentence becomes a playable demo, once, and signup keeps it', async ({ page }) => {
+  const api = await mocks(page, { delay: 350 });
+  await build(page);
+  await expect(page.getByRole('status')).toContainText('Designing the screens');
+  await expect(page.getByText(description, { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: bookly.productName })).toBeVisible();
+  await expect(page).toHaveURL(/\/demo-studio\/try\?source=hero-product$/);
   expect(api.generations()).toBe(1);
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('input[type=file]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Copy story', exact: true }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(draft.pitch);
-  await page.getByRole('button', { name: 'Save my demo story', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('ct_demo_story_v1') || '{}').ref.resumeToken)).toBe(token);
+  expect(api.calls.find(call => call.mode === 'working_demo')?.description).toBe(description);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: bookly.productName })).toBeVisible();
+  expect(api.generations()).toBe(1);
+  await page.getByRole('button', { name: 'Save and share' }).click();
+  await expect(page.getByRole('dialog')).toContainText('Get your share link');
   await page.getByRole('link', { name: 'I already have an account' }).click();
   await expect(page).toHaveURL(/\/login\?.*return=/);
-  const returnPath = new URL(page.url()).searchParams.get('return');
-  expect(returnPath).toBe(`/start/product?guest=${token}`);
-  expect(api.calls.some(call => call.operation === 'create_story')).toBe(true);
+  expect(new URL(page.url()).searchParams.get('return')).toBe(`/demo-studio/try?hydrate=1&guest=${token}`);
 });
 
-test('refresh and corrections retain Product work without another generation', async ({ page }) => {
+test('a second Product sentence makes a new demo, not the last one again', async ({ page }) => {
   const api = await mocks(page);
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Product', exact: true }).click();
-  await page.getByRole('textbox', { name: 'What are you building?', exact: true }).fill(description);
-  await page.getByRole('button', { name: 'Build my demo', exact: true }).click();
-  await expect(page.getByRole('heading', { name: draft.productName, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Save my demo story' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
-  await page.getByText('Edit your story (optional)', { exact: true }).click();
-  await page.getByLabel('Customer', { exact: true }).fill('Mobile hairdressers');
-  await page.reload();
-  await expect(page.getByText('Mobile hairdressers', { exact: true }).first()).toBeVisible();
-  expect(api.generations()).toBe(1);
-  await page.getByRole('button', { name: 'Save my demo story' }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  const creates = api.calls.filter(call => call.operation === 'create_story');
-  expect(creates).toHaveLength(2);
-  expect((creates[1].draft as typeof draft).brief.audience).toBe('Mobile hairdressers');
+  await build(page);
+  await expect(page.getByRole('heading', { level: 1, name: bookly.productName })).toBeVisible();
+  await build(page);
+  await expect(page.getByRole('heading', { level: 1, name: bookly.productName })).toBeVisible();
+  expect(api.generations()).toBe(2);
+});
+
+test('a failed demo keeps the description and can be tried again', async ({ page }) => {
+  const api = await mocks(page, { failFirst: true });
+  await build(page);
+  await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
+  await expect(page.getByLabel('Describe your product')).toHaveValue(description);
+  await page.getByRole('button', { name: 'Make my demo' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: bookly.productName })).toBeVisible();
+  expect(api.generations()).toBe(2);
 });
 
 test('Idea returns to the existing free ICP Builder analysis with the description carried over', async ({ page }) => {
@@ -114,19 +110,6 @@ test('Idea returns to the existing free ICP Builder analysis with the descriptio
   expect(api.calls.some(call => call.operation === 'start_hero_generation')).toBe(false);
 });
 
-test('generation failure retries with the description retained', async ({ page }) => {
-  const api = await mocks(page, { failFirst: true });
-  await page.goto('/');
-  await page.getByRole('tab', { name: 'Product', exact: true }).click();
-  await page.getByRole('textbox', { name: 'What are you building?', exact: true }).fill(description);
-  await page.getByRole('button', { name: 'Build my demo', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('temporarily unavailable');
-  await expect(page.getByRole('textbox', { name: 'What are you building?', exact: true })).toHaveValue(description);
-  await page.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(page.getByRole('heading', { name: draft.productName, exact: true })).toBeVisible();
-  expect(api.generations()).toBe(2);
-});
-
 test('original single input and toggle fit mobile, keyboard submits, and Join Today opens signup', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mocks(page);
@@ -139,7 +122,7 @@ test('original single input and toggle fit mobile, keyboard submits, and Join To
   await page.getByRole('tab', { name: 'Product', exact: true }).click();
   await page.getByRole('textbox', { name: 'What are you building?', exact: true }).fill(description);
   await page.getByRole('textbox', { name: 'What are you building?', exact: true }).press('Enter');
-  await expect(page.getByRole('heading', { name: draft.productName, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: bookly.productName })).toBeVisible();
   // Join Today goes to signup, on mobile and desktop (restored 2026-10-17).
   await page.getByRole('button', { name: 'Open navigation menu' }).click();
   await page.getByRole('link', { name: 'Join Today', exact: true }).click();
@@ -212,10 +195,9 @@ test('an expired resume link explains recovery without asking for screenshots or
   await expect(page.getByRole('button', { name: 'Assess viability', exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Product', exact: true }).click();
   await page.getByRole('button', { name: 'Build my demo', exact: true }).click();
-  await expect(page.getByRole('heading', { name: draft.productName, exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: bookly.productName })).toBeVisible();
   expect(api.generations()).toBe(1);
   expect(api.calls.some(call => call.operation === 'start_hero_generation')).toBe(false);
-  await expect(page).toHaveURL(/\/$/);
  });
 
 for (const mobile of [false, true]) {

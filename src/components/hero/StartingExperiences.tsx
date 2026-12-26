@@ -5,7 +5,7 @@ import { useCTAAttribution } from '@/hooks/useCTAAttribution';
 import { RouteErrorBoundary } from '@/components/RouteErrorBoundary';
 import { classifyHeroInput, trackHeroInputFocused, trackHeroInputSubmitted } from '@/lib/heroFunnel';
 import { captureEvent } from '@/lib/analytics';
-import { DEFAULT_HERO_MODE, HERO_MODE_ACCOUNT_TYPE } from '@/lib/heroFunnelRules';
+import { DEFAULT_HERO_MODE, HERO_DEMO_PATH, HERO_MODE_ACCOUNT_TYPE } from '@/lib/heroFunnelRules';
 import HeroIdeaInput, { type HeroIdeaInputHandle } from './HeroIdeaInput';
 import { HeroSampleReportLink, HeroStartExamples } from './HeroStartHelpers';
 import { rememberIntendedAccountType } from '@/lib/intendedAccountType';
@@ -15,7 +15,6 @@ import { createEmptyIcpBuilderSession, persistIcpBuilderSession } from '@/lib/ic
 import { readStartingExperience, saveStartingExperience, STARTING_EXPERIENCE_VERSION, type StartingExperience, type StartingMode } from '@/lib/startingExperience';
 
 const IdeaResult = lazy(() => import('./HeroResultIsland'));
-const ProductResult = lazy(() => import('./ProductStoryResult'));
 
 export default function StartingExperiences() {
   const { isAuthenticated, user } = useAuth();
@@ -26,10 +25,10 @@ export default function StartingExperiences() {
     const token = new URLSearchParams(location.search).get('resume');
     return token ? { mode: 'idea' as const, description: '', resumeToken: token, runId: Date.now(), savedAt: Date.now() } : readStartingExperience();
   });
-  // Old compact-result links remain resumable; new Idea starts use ICP Builder.
-  const [run, setRun] = useState<StartingExperience | null>(() =>
-    initial?.mode === 'product' || new URLSearchParams(location.search).has('resume') ? initial : null);
-  const [restoring, setRestoring] = useState(Boolean(initial));
+  // Old compact-result links remain resumable; new Idea starts use ICP Builder and
+  // new Product starts use Demo Studio.
+  const [run] = useState<StartingExperience | null>(() =>
+    new URLSearchParams(location.search).has('resume') ? initial : null);
   const [mode, setMode] = useState<StartingMode>(initial?.mode ?? DEFAULT_HERO_MODE);
   // The field starts empty unless a result is restored beside it. Idea runs
   // hand off to ICP Builder, so prefilling the last stored idea (kept for a
@@ -67,7 +66,7 @@ export default function StartingExperiences() {
     const classification = classifyHeroInput(description, mode);
     trackHeroInputSubmitted({ char_count: description.length, has_url: classification.hasUrl, routed_to: classification.route, source: 'homepage_hero', mode });
     captureEvent('starting_experience_submitted', { mode, source: 'homepage_hero', experience_version: STARTING_EXPERIENCE_VERSION,
-      output_kind: mode === 'idea' ? 'customer_decision_brief' : 'demo_story', char_count: description.length });
+      output_kind: mode === 'idea' ? 'customer_decision_brief' : 'working_demo', char_count: description.length });
     if (mode === 'idea') {
       // Restore the established free analysis flow, including its score and
       // ICP draft UI. A new submission must not reopen another idea's draft.
@@ -77,13 +76,8 @@ export default function StartingExperiences() {
       navigate(buildIcpSeedReturnPath(description));
       return;
     }
-    busyMode.current = mode;
-    setBusy(true);
-    setRestoring(false);
-    setRun(next);
-    requestAnimationFrame(() => document.getElementById('starting-result')?.scrollIntoView({
-      block: 'start', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-    }));
+    // Demo Studio starts making the demo on arrival: nothing to type or press twice.
+    navigate(HERO_DEMO_PATH, { state: { describe: description } });
   }
 
   function artifactReady(resumeToken: string) {
@@ -109,14 +103,11 @@ export default function StartingExperiences() {
         onSubmit={() => submit(mode)} onFirstFocus={trackHeroInputFocused} busy={busy}
         emptyExtras={<HeroStartExamples mode={mode} onPick={pickExample} />}
         barExtras={<HeroSampleReportLink mode={mode} />} />
-      {run ? <div id="starting-result" className="ct-start__result" key={run.runId} aria-label={run.mode === 'idea' ? 'Your idea brief' : 'Your demo story'}>
+      {run ? <div id="starting-result" className="ct-start__result" key={run.runId} aria-label="Your idea brief">
         <RouteErrorBoundary routeName="Starting experience">
           <Suspense fallback={<p role="status" className="ct-start__intro">Preparing your result…</p>}>
-            {run.mode === 'idea'
-              ? <IdeaResult description={run.description} runId={run.runId} resumeToken={run.resumeToken} isAuthenticated={isAuthenticated}
-                  onRetry={() => { busyMode.current = null; submit('idea'); }} onBusyChange={busyChanged} onArtifactReady={ref => artifactReady(ref.resumeToken)} />
-              : <ProductResult description={run.description} runId={run.runId} resumeToken={run.resumeToken} restore={restoring}
-                  onBusyChange={busyChanged} onArtifactReady={ref => artifactReady(ref.resumeToken)} />}
+            <IdeaResult description={run.description} runId={run.runId} resumeToken={run.resumeToken} isAuthenticated={isAuthenticated}
+              onRetry={() => { busyMode.current = null; submit('idea'); }} onBusyChange={busyChanged} onArtifactReady={ref => artifactReady(ref.resumeToken)} />
           </Suspense>
         </RouteErrorBoundary>
       </div> : null}

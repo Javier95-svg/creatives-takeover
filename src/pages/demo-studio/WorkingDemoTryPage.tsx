@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Check, Hammer, ImagePlus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
 import SEO from '@/components/SEO';
@@ -47,22 +47,26 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
   const { subscriptionData } = useSubscription({ fetchTiers: false });
   const navigate = useNavigate();
   const [params] = useSearchParams();
+  const location = useLocation();
+  /** Sent by Product mode on the homepage: made on arrival, without asking again. */
+  const [sent] = useState(() => { const words = (location.state as { describe?: unknown } | null)?.describe; return typeof words === 'string' ? words.trim().slice(0, 5000) : ''; });
+  const source = params.get('source') === 'hero-product' ? 'hero-product' : 'demo_try';
   const guest = params.get('guest');
   /** From the "Email me the link" email. */
   const emailed = params.get('resume');
   const returning = params.get('hydrate') === '1';
   const seed = (params.get('seed') ?? '').trim().slice(0, 5000);
 
-  const [description, setDescription] = useState(seed);
+  const [description, setDescription] = useState(sent || seed);
   const [audience, setAudience] = useState('');
   const [problem, setProblem] = useState('');
   const [fromIcp, setFromIcp] = useState(false);
   const [shots, setShots] = useState<Shot[]>([]);
   /** The screenshots this demo was made from, to compare it with. */
   const [originals, setOriginals] = useState<OriginalShot[]>([]);
-  const [stage, setStage] = useState<DemoStage | null>(null);
+  const [stage, setStage] = useState<DemoStage | null>(sent ? { stage: 'designing' } : null);
   const [error, setError] = useState('');
-  const [draft, setDraft] = useState<WorkingDemoDraft | null>(() => (guest || emailed ? null : keptDraft()));
+  const [draft, setDraft] = useState<WorkingDemoDraft | null>(() => (guest || emailed || sent ? null : keptDraft()));
   const [version, setVersion] = useState(0);
   const [saving, setSaving] = useState(returning);
   const [opening, setOpening] = useState(Boolean(guest || emailed) && !returning);
@@ -90,7 +94,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
 
   // Someone who already described their customer does not do it twice.
   useEffect(() => {
-    if (authLoading || draft || guest || emailed) return;
+    if (authLoading || draft || guest || emailed || sent) return;
     let active = true;
     void resolveIcpSource({ userId: user?.id ?? null, draftId: params.get('icp') }).then((icp) => {
       if (!active || !icp) return;
@@ -169,14 +173,14 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
     const journey = { tool: 'demo_studio' as const, artifact_type: 'interactive_demo_preview', source: 'demo_try' };
     captureEvent('activation_first_input_submitted', activation);
     trackJourneyEvent('journey_aha_started', { ...journey, outcome_status: 'draft' });
-    captureEvent('working_demo_started', { screenshots: shots.length, has_icp: fromIcp, is_authenticated: Boolean(user) });
+    captureEvent('working_demo_started', { source, screenshots: shots.length, has_icp: fromIcp, is_authenticated: Boolean(user) });
     try {
       const screenshots = await Promise.all(shots.map((shot) => fileToDownscaledDataUrl(shot.file, 1024, 0.8)));
       const result = await generateWorkingDemo({ description, audience, problem, screenshots }, (now) => { if (run.current === mine) setStage(now); });
       if (run.current !== mine) return;
       if (user) void trackCurrentActivationJourneyEvent(user.id, 'activation_first_output_generated', activation).then((done) => { if (!done) captureEvent('activation_first_output_generated', activation); });
       else captureEvent('activation_first_output_generated', activation);
-      captureEvent('working_demo_generated', { duration_ms: result.meta?.ms, repaired: result.meta?.repaired, screenshots: shots.length });
+      captureEvent('working_demo_generated', { source, duration_ms: result.meta?.ms, repaired: result.meta?.repaired, screenshots: shots.length });
       const unread = result.demo.screenshots?.filter((shot) => !shot.legible) ?? [];
       if (unread.length) toast.info(`We could not read screenshot ${unread.map((shot) => shot.index + 1).join(' and ')}, so it is not in the demo.`);
       setStored(null);
@@ -189,6 +193,20 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
       setError(failure instanceof Error ? failure.message : 'Your demo did not finish. Please try again.');
     } finally { if (run.current === mine) setStage(null); }
   };
+
+  const buildRef = useRef(build);
+  buildRef.current = build;
+  useEffect(() => {
+    if (!sent || authLoading) return;
+    const start = setTimeout(() => {
+      // Cleared first, so a reload shows the finished demo instead of making another.
+      navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+      void buildRef.current();
+    });
+    return () => clearTimeout(start);
+    // Once per arrival.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authLoading, sent]);
 
   const saveOrJoin = async () => {
     const item = latest.current;
@@ -223,7 +241,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
         <WorkingDemoWorkspace
           key={version} initial={draft.demo} description={draft.description} theme={WORKING_DEMO_THEME}
           onChange={(demo) => { const next = { ...draft, demo }; latest.current = next; keepDraft(next); setStored(null); }}
-          onComplete={() => captureEvent('working_demo_completed', { surface: 'try', is_authenticated: Boolean(user) })}
+          onComplete={() => captureEvent('working_demo_completed', { surface: 'try', source, is_authenticated: Boolean(user) })}
           heading={(
             <>
               <h1 className="text-3xl font-semibold tracking-tight">{draft.demo.productName}</h1>
@@ -247,9 +265,9 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
       ) : (
         <>
           <form className="mx-auto max-w-2xl" onSubmit={(event) => { event.preventDefault(); void build(); }}>
-            <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">Show it before you build it</h1>
-            <p className="mt-3 text-lg text-muted-foreground">Describe your product in a sentence. You get a demo people can click through, and a link to send them.</p>
-            {stage ? <Progress stage={stage} shots={shots.length} /> : (
+            <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">{stage ? 'Making your demo' : 'Show it before you build it'}</h1>
+            <p className="mt-3 text-lg text-muted-foreground">{stage ? 'Stay on this page. It opens here as soon as it is ready.' : 'Describe your product in a sentence. You get a demo people can click through, and a link to send them.'}</p>
+            {stage ? <Progress stage={stage} shots={shots.length} description={description} /> : (
               <>
                 <div className="mt-8 rounded-2xl border border-border bg-card p-3 focus-within:ring-2 focus-within:ring-ring">
                   <Textarea aria-label="Describe your product" rows={3} maxLength={5000} value={description} onChange={(event) => setDescription(event.target.value)} placeholder="A booking app for hairdressers who rent a chair" className="resize-none border-0 bg-transparent text-base shadow-none focus-visible:ring-0" />
@@ -301,7 +319,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
       <SoftGateModal
         open={gate} onOpenChange={setGate} trigger="working-demo-save" title="Get your share link"
         description="Create a free account. Your demo is saved as it is, and its link is on the next page."
-        returnPathOverride={returnPath} signupSource="demo_try" entryId="demo_try" activationTool="demo_studio" journeyTool="demo_studio" artifactType="working_demo"
+        returnPathOverride={returnPath} signupSource="demo-try" entryId="demo_try" activationTool="demo_studio" journeyTool="demo_studio" artifactType="working_demo"
         onBeforeAuthContinue={() => keepDraft(latest.current)}
       />
       </main>
@@ -317,7 +335,7 @@ export default function WorkingDemoTryPage() {
 }
 
 /** Only what is really happening: each line is reported by the server as it starts. */
-function Progress({ stage, shots }: { stage: DemoStage; shots: number }) {
+function Progress({ stage, shots, description }: { stage: DemoStage; shots: number; description: string }) {
   const [checked, setChecked] = useState(false);
   const [fixes, setFixes] = useState(0);
   useEffect(() => {
@@ -330,7 +348,9 @@ function Progress({ stage, shots }: { stage: DemoStage; shots: number }) {
     ...(fixes ? [{ text: fixes === 1 ? 'Fixing one thing we found' : `Fixing ${fixes} things we found`, done: stage.stage === 'checking' }] : []),
   ];
   return (
-    <ul className="mt-8 space-y-3 rounded-2xl border border-border bg-card p-6" role="status" aria-live="polite">
+    <>
+    <p className="mt-8 line-clamp-3 font-medium">{description}</p>
+    <ul className="mt-3 space-y-3 rounded-2xl border border-border bg-card p-6" role="status" aria-live="polite">
       {lines.map((line) => (
         <li key={line.text} className={cn('flex items-center gap-3', line.done && 'text-muted-foreground')}>
           {line.done ? <Check className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}{line.text}
@@ -338,5 +358,6 @@ function Progress({ stage, shots }: { stage: DemoStage; shots: number }) {
       ))}
       <li className="pt-2 text-sm text-muted-foreground">Usually 5 to 25 seconds.</li>
     </ul>
+    </>
   );
 }

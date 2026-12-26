@@ -81,13 +81,7 @@ export const HERO_MODES = {
     route: "demo",
     label: "Product",
     question: "What are you building?",
-    /*
-     * Not "Launch a live demo" any more. The demo needs the founder's real
-     * screenshots and URL to be a demo rather than captions over invented
-     * frames, so the visitor now lands on a short form instead of watching
-     * something generate immediately. A CTA that promises a live demo and
-     * delivers a form is the kind of small lie that costs the next click.
-     */
+    // Demo Studio makes the clickable demo on arrival, so the button says so.
     cta: "Build my demo",
     placeholders: [
       "a scheduling tool for independent hairdressers",
@@ -148,6 +142,9 @@ export function resolveHeroArtifactState({
  * product URL and real screenshots, so the seed prefills the form and the
  * founder completes it.
  */
+/** Where Product mode sends a description (in the navigation state) to become a demo. */
+export const HERO_DEMO_PATH = '/demo-studio/try?source=hero-product';
+
 export function buildHeroProductPath(seed: string): string {
   return `/demo-studio/try?seed=${encodeURIComponent(seed.trim())}&source=hero-product`;
 }
