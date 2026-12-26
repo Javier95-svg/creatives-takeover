@@ -6,6 +6,7 @@ import SEO from '@/components/SEO';
 import SoftGateModal from '@/components/auth/SoftGateModal';
 import Navigation from '@/components/Navigation';
 import DemoStudioWallpaper from '@/components/wallpapers/DemoStudioWallpaper';
+import EmailDemoLink from '@/components/demo-studio/working/EmailDemoLink';
 import ScreenshotCheck, { type OriginalShot } from '@/components/demo-studio/working/ScreenshotCheck';
 import WorkingDemoPlayer from '@/components/demo-studio/working/WorkingDemoPlayer';
 import WorkingDemoWorkspace from '@/components/demo-studio/working/WorkingDemoWorkspace';
@@ -236,9 +237,10 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
               <Button disabled={saving} onClick={() => void saveOrJoin()}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}Save and share</Button>
             </>
           )}
-          below={({ demo, ask, asking }) => originals.length > 0 && (
+          below={({ demo, ask, asking }) => (originals.length > 0 || !user) && (
             <div className="mt-10 space-y-10">
-              <ScreenshotCheck demo={demo} originals={originals} onAsk={ask} asking={asking} />
+              {originals.length > 0 && <ScreenshotCheck demo={demo} originals={originals} onAsk={ask} asking={asking} />}
+              {!user && !authLoading && <EmailDemoLink demo={demo} description={draft.description} />}
             </div>
           )}
         />

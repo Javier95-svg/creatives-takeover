@@ -15,6 +15,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { Resend } from "npm:resend@2.0.0";
+import { readWorkingDemo, type WorkingDemoV1 } from "../_shared/working-demo.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,12 +42,22 @@ interface TryDraft {
   steps: TryDraftStep[];
 }
 
+interface WorkingDraft {
+  kind: "working_demo";
+  description: string;
+  productName: string;
+  demo: WorkingDemoV1;
+}
+
 interface ResumeEmailRequest {
   email?: string;
-  draft?: TryDraft;
+  draft?: TryDraft | WorkingDraft;
 }
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+/** The verified address the other emails use: an unverified domain is refused by Resend. */
+const fromEmail = Deno.env.get("FROM_EMAIL")?.trim() || "noreply@creatives-takeover.com";
+const sender = fromEmail.includes("<") ? fromEmail : `Creatives Takeover <${fromEmail}>`;
 const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function json(payload: unknown, status = 200): Response {
@@ -152,6 +163,51 @@ function buildEmailHtml(args: {
   `;
 }
 
+/** A clickable demo, rebuilt from checked fields so nothing else the browser sent is stored. */
+function readWorkingDraft(value: unknown): WorkingDraft | null {
+  const raw = value as { description?: unknown; demo?: unknown };
+  const { demo } = readWorkingDemo(raw?.demo, { wording: "founder" });
+  if (!demo) return null;
+  return {
+    kind: "working_demo",
+    productName: demo.productName,
+    description: typeof raw.description === "string" ? raw.description.slice(0, 5000) : "",
+    demo,
+  };
+}
+
+/** Sent once, because the visitor asked for it: no reminders follow. */
+async function sendWorkingDemoLink(email: string, draft: WorkingDraft, supabaseUrl: string, supabaseKey: string) {
+  const appUrl = (Deno.env.get("APP_URL") || "https://creatives-takeover.com").replace(/\/$/, "");
+  const serviceClient = createClient(supabaseUrl, supabaseKey);
+  const resumeToken = crypto.randomUUID();
+  const { data: row, error } = await serviceClient
+    .from("demo_try_guest_drafts")
+    .insert({ email, resume_token: resumeToken, artifact: draft })
+    .select("id")
+    .single();
+  if (error || !row) throw new Error(`Failed to store the demo: ${error?.message ?? "no row"}`);
+
+  const link = escapeHtml(`${appUrl}/demo-studio/try?resume=${encodeURIComponent(resumeToken)}`);
+  const sent = await resend.emails.send({
+    from: sender,
+    to: [email],
+    subject: "Your demo link",
+    html: `
+    <div style="font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; line-height: 1.6; color: #0f172a; max-width: 560px;">
+      <h1 style="margin: 0 0 16px; font-size: 24px; font-weight: 700;">Here is your demo of ${escapeHtml(draft.productName)}</h1>
+      <p style="margin: 0 0 24px; color: #334155;">Open it on any device to play it, change it, or save it to a free account and share it. This link works for 14 days.</p>
+      <a href="${link}" style="background: #0f172a; color: #fff; padding: 12px 28px; border-radius: 10px; text-decoration: none; font-weight: 600; font-size: 15px; display: inline-block;">Open my demo</a>
+      <p style="margin: 28px 0 0; color: #64748b; font-size: 12px;">You get this one email because this address was entered in Demo Studio. If that was not you, ignore it and nothing more will come.</p>
+    </div>`,
+  });
+  if (sent.error) {
+    await serviceClient.from("demo_try_guest_drafts").delete().eq("id", row.id);
+    throw new Error(`Email not sent: ${sent.error.message}`);
+  }
+  await serviceClient.from("demo_try_guest_drafts").update({ delivered_at: new Date().toISOString() }).eq("id", row.id);
+}
+
 async function processResumeEmailRequest(args: {
   email: string;
   draft: TryDraft;
@@ -178,7 +234,7 @@ async function processResumeEmailRequest(args: {
 
   const unsubscribeUrl = await buildUnsubscribeUrl(args.supabaseUrl, inserted.id);
   await resend.emails.send({
-    from: "Creatives Takeover <noreply@updates.creativestakeover.com>",
+    from: sender,
     to: [args.email],
     subject: "Your interactive demo is ready to finish",
     html: buildEmailHtml({ appUrl, resumeToken, unsubscribeUrl, draft: args.draft }),
@@ -247,7 +303,12 @@ serve(async (req) => {
     if (!emailRegex.test(email)) {
       return json({ success: false, error: "A valid email is required." }, 422);
     }
-    const draftIssues = validateDraft(payload.draft);
+    const isWorkingDemo = (payload.draft as { kind?: unknown } | undefined)?.kind === "working_demo";
+    const workingDraft = isWorkingDemo ? readWorkingDraft(payload.draft) : null;
+    if (isWorkingDemo && !workingDraft) {
+      return json({ success: false, error: "We could not read this demo. Reload the page and try again." }, 422);
+    }
+    const draftIssues = isWorkingDemo ? [] : validateDraft(payload.draft as TryDraft | undefined);
     if (draftIssues.length > 0) {
       return json({ success: false, error: "Validation failed", validationIssues: draftIssues }, 422);
     }
@@ -264,6 +325,16 @@ serve(async (req) => {
         return json({ success: false, error: "Too many requests right now. Try again in a minute." }, 429);
       }
       console.error("demo-try-resume-email: rate-limit check failed (continuing):", rlError.message);
+    }
+
+    if (workingDraft) {
+      try {
+        await sendWorkingDemoLink(email, workingDraft, supabaseUrl, supabaseKey);
+        return json({ success: true });
+      } catch (error) {
+        console.error("demo-try-resume-email: working demo link failed", error);
+        return json({ success: false, error: "We could not send the email. Please try again in a moment." }, 502);
+      }
     }
 
     EdgeRuntime.waitUntil(

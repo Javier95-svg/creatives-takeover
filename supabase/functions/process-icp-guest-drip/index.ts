@@ -25,6 +25,9 @@ const corsHeaders = {
 };
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+/** The verified address the other emails use: an unverified domain is refused by Resend. */
+const fromEmail = Deno.env.get("FROM_EMAIL")?.trim() || "noreply@creatives-takeover.com";
+const sender = fromEmail.includes("<") ? fromEmail : `Creatives Takeover <${fromEmail}>`;
 
 function escapeHtml(value: string) {
   return value
@@ -171,7 +174,7 @@ serve(async (req: Request): Promise<Response> => {
         : buildFollowup1Html({ appUrl, resumeToken: row.resume_token, personaName, roleLine, painLine });
 
       await resend.emails.send({
-        from: "Creatives Takeover <noreply@updates.creativestakeover.com>",
+        from: sender,
         to: [row.email],
         subject,
         html,

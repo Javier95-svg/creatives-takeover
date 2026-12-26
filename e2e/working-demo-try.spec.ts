@@ -138,6 +138,24 @@ test('without screenshots there is nothing to compare', async ({ page }) => {
   await expect(page.getByText(/Does it match/)).toHaveCount(0);
 });
 
+test('a guest can email the demo to themselves, and is told when it fails', async ({ page }) => {
+  const calls = await serve(page, works);
+  let ok = false;
+  await page.route('**/functions/v1/demo-try-resume-email', (route) => {
+    if (route.request().method() === 'OPTIONS') return route.fulfill({ status: 200, headers: json });
+    calls.push({ name: 'email', body: route.request().postDataJSON() });
+    return route.fulfill({ status: ok ? 200 : 502, headers: json, body: JSON.stringify(ok ? { success: true } : { success: false, error: 'We could not send the email. Please try again in a moment.' }) });
+  });
+  await make(page);
+  await page.getByLabel(/Email yourself a link/).fill('founder@example.com');
+  await page.getByRole('button', { name: 'Email me the link' }).click();
+  await expect(page.getByRole('alert')).toContainText('could not send');
+  ok = true;
+  await page.getByRole('button', { name: 'Email me the link' }).click();
+  await expect(page.getByText('Sent to founder@example.com')).toBeVisible();
+  expect(calls.findLast((call) => call.name === 'email')?.body).toMatchObject({ email: 'founder@example.com', draft: { kind: 'working_demo', demo: { productName: 'Bookly' } } });
+});
+
 test('the emailed link opens the demo, and a reload keeps later changes', async ({ page }) => {
   await serve(page, works);
   await page.route('**/functions/v1/load-demo-try-draft', (route) => route.fulfill({ status: 200, headers: json, body: JSON.stringify({ success: true, artifact: { kind: 'working_demo', description: 'A booking app', demo: { ...bookly, productName: 'From email' } } }) }));

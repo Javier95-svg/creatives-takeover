@@ -30,6 +30,9 @@ interface EmailDraftRequest {
 }
 
 const resend = new Resend(Deno.env.get("RESEND_API_KEY"));
+/** The verified address the other emails use: an unverified domain is refused by Resend. */
+const fromEmail = Deno.env.get("FROM_EMAIL")?.trim() || "noreply@creatives-takeover.com";
+const sender = fromEmail.includes("<") ? fromEmail : `Creatives Takeover <${fromEmail}>`;
 const emailRegex = /^[^\s@]+@[^\s@]+$/;
 const isNonEmpty = (value: unknown, min = 12) => typeof value === "string" && value.trim().length >= min;
 
@@ -185,7 +188,7 @@ async function processEmailDraftRequest(payload: EmailDraftRequest) {
   }
 
   await resend.emails.send({
-    from: "Creatives Takeover <noreply@updates.creativestakeover.com>",
+    from: sender,
     to: [payload.email.trim()],
     subject: "Your ICP Draft is ready",
     html: buildEmailHtml({ appUrl, resumeToken, artifact: generated.artifact }),
