@@ -241,7 +241,7 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
 
   return (
     <div className="relative min-h-screen overflow-x-clip bg-background">
-      <DemoStudioWallpaper />
+      <DemoStudioWallpaper quiet={Boolean(draft && !stage) || opening || example !== null} />
       <Navigation />
       <main className={cn('relative z-10 mx-auto w-full max-w-7xl px-4 pb-14 sm:px-6', framed ? 'pt-8' : 'pt-28 sm:pt-32')}>
       <SEO title="Demo Studio: turn an idea into a clickable demo" description="Describe your product and get a working demo you can click through and share." url="/demo-studio" />

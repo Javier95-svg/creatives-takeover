@@ -1,161 +1,89 @@
-interface DemoStudioWallpaperProps {
-  /**
-   * Drift the storyboard frames, breathe the hotspot rings, and run the
-   * timeline bars.
-   *
-   * Opt-in rather than always on: the Demo Studio dashboard is a working
-   * surface where a moving backdrop competes with the founder's own projects,
-   * while the try page is a landing moment that benefits from looking alive.
-   *
-   * Every animation is behind Tailwind's `motion-safe:` variant, so a visitor
-   * who has asked their system for reduced motion gets the static version.
-   */
-  animated?: boolean;
-}
+import './demo-studio-wallpaper.css';
 
-const DemoStudioWallpaper = ({ animated = false }: DemoStudioWallpaperProps) => {
-  const motion = (classes: string) => (animated ? classes : '');
+// Demo Studio wallpaper (2026-12-26, "Sketch to product", picked by Javier from
+// three prototypes): the page's own promise. A rough idea on squared paper becomes
+// a working product as a line passes over it, then goes back to being an idea.
 
-  const storyboardFrames = [
-    { top: '11%', left: '6%', width: '11rem', height: '7rem', opacity: 0.34 },
-    { top: '29%', left: '3%', width: '14rem', height: '8rem', opacity: 0.28 },
-    { top: '51%', left: '8%', width: '10rem', height: '6.5rem', opacity: 0.24 },
-  ];
+interface BoxProps { x: number; y: number; w: number; h: number; r: number; as: string }
+const Box = ({ x, y, w, h, r, as }: BoxProps) => <rect x={x} y={y} width={w} height={h} rx={r} className={as} />;
 
-  const timelineBars = [
-    { left: '9%', width: '13%', color: 'rgba(56, 189, 248, 0.46)' },
-    { left: '25%', width: '8%', color: 'rgba(244, 114, 182, 0.4)' },
-    { left: '37%', width: '16%', color: 'rgba(34, 197, 94, 0.38)' },
-    { left: '57%', width: '10%', color: 'rgba(250, 204, 21, 0.36)' },
-    { left: '71%', width: '17%', color: 'rgba(99, 102, 241, 0.42)' },
-  ];
+const COLOURS = ['teal', 'amber', 'blue'];
 
+/** Drawn twice from the same measurements: as a sketch, and finished. */
+const pick = (real: boolean) => (finished: string) => (real ? finished : 'sketch');
+
+const Rows = ({ x, y, count, real }: { x: number; y: number; count: number; real: boolean }) => (
+  <>
+    {Array.from({ length: count }, (_, row) => (
+      <g key={row}>
+        <circle cx={x + 14} cy={y + row * 44 + 14} r={11} className={pick(real)(COLOURS[row])} />
+        <Box x={x + 36} y={y + row * 44 + 5} w={[104, 82, 118][row]} h={7} r={3} as={pick(real)('soft')} />
+        <Box x={x + 36} y={y + row * 44 + 18} w={[62, 74, 50][row]} h={6} r={3} as={pick(real)('soft')} />
+      </g>
+    ))}
+  </>
+);
+
+const LeftScreens = ({ real }: { real: boolean }) => {
+  const as = pick(real);
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
-      <div className="absolute inset-0 bg-background" />
-
-      <div
-        className="absolute inset-0 opacity-70"
-        style={{
-          backgroundImage:
-            'linear-gradient(115deg, rgba(8, 47, 73, 0.24) 0%, transparent 36%), linear-gradient(245deg, rgba(63, 63, 70, 0.26) 0%, transparent 42%), linear-gradient(180deg, hsl(var(--background)) 0%, hsl(var(--background) / 0.82) 48%, hsl(var(--background)) 100%)',
-        }}
-      />
-
-      <div
-        className="absolute inset-0 opacity-[0.18]"
-        style={{
-          backgroundImage:
-            'linear-gradient(to right, hsl(var(--border) / 0.9) 1px, transparent 1px), linear-gradient(to bottom, hsl(var(--border) / 0.9) 1px, transparent 1px)',
-          backgroundSize: '72px 72px',
-        }}
-      />
-
-      <div
-        className="absolute inset-0 opacity-[0.16]"
-        style={{
-          backgroundImage:
-            'linear-gradient(120deg, transparent 0 46%, rgba(255,255,255,0.34) 46% 46.35%, transparent 46.35% 100%), linear-gradient(120deg, transparent 0 60%, rgba(255,255,255,0.22) 60% 60.28%, transparent 60.28% 100%)',
-          backgroundSize: '320px 320px, 460px 460px',
-        }}
-      />
-
-      {/* Storyboard strip */}
-      <div className="absolute left-0 top-0 hidden h-full w-[23rem] md:block">
-        {storyboardFrames.map((frame, index) => (
-          /*
-           * Two elements, because both want `transform`. The outer one drifts
-           * and the inner one holds the rotation - collapsed into one, the
-           * animation's transform would replace the rotate and the frames would
-           * straighten out the moment they started moving.
-           */
-          <div
-            key={index}
-            className={motion(
-              index === 1 ? 'motion-safe:animate-panel-drift-slow' : 'motion-safe:animate-panel-drift',
-            )}
-            style={{
-              position: 'absolute',
-              top: frame.top,
-              left: frame.left,
-              width: frame.width,
-              height: frame.height,
-              opacity: frame.opacity,
-              // Staggered so the three read as separate objects rather than one
-              // sheet moving together.
-              animationDelay: `${index * 1.6}s`,
-            }}
-          >
-            <div
-              className="relative h-full w-full rounded-2xl border border-white/[0.18] bg-background/[0.35] shadow-2xl backdrop-blur-sm"
-              style={{ transform: `rotate(${index === 1 ? -4 : 3}deg)` }}
-            >
-              <div className="absolute left-3 right-3 top-3 h-2 rounded-full bg-white/[0.18]" />
-              <div className="absolute left-3 top-7 h-10 w-16 rounded-lg border border-white/[0.14] bg-white/10" />
-              <div className="absolute bottom-3 left-3 h-2 w-20 rounded-full bg-sky-300/[0.45]" />
-              <div className="absolute bottom-3 right-3 h-2 w-12 rounded-full bg-emerald-300/[0.35]" />
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Main demo playback surface */}
-      <div className="absolute left-1/2 top-[8%] hidden h-[28rem] w-[44rem] -translate-x-1/2 rotate-[-2deg] rounded-5xl border border-white/[0.16] bg-background/[0.28] shadow-[0_30px_110px_rgba(0,0,0,0.32)] backdrop-blur-sm lg:block">
-        <div className="absolute inset-x-0 top-0 h-12 rounded-t-5xl border-b border-white/[0.12] bg-white/[0.08]" />
-        <div className="absolute left-6 top-5 h-2 w-2 rounded-full bg-red-400/80" />
-        <div className="absolute left-11 top-5 h-2 w-2 rounded-full bg-yellow-300/80" />
-        <div className="absolute left-16 top-5 h-2 w-2 rounded-full bg-emerald-300/80" />
-        <div className="absolute left-7 right-7 top-20 h-44 rounded-2xl border border-white/[0.12] bg-white/[0.07]" />
-        <div className="absolute left-12 top-28 h-20 w-32 rounded-xl border border-sky-300/20 bg-sky-300/10" />
-        <div className="absolute right-16 top-28 h-5 w-28 rounded-full bg-white/[0.18]" />
-        <div className="absolute right-16 top-40 h-3 w-40 rounded-full bg-white/10" />
-        <div className="absolute right-16 top-[12.5rem] h-3 w-32 rounded-full bg-white/10" />
-
-        {/* Hotspots breathe: this is the one motion that says "a demo is
-            playing here" rather than "the page is decorated". */}
-        <div
-          className={`absolute left-[39%] top-[38%] h-8 w-8 rounded-full border border-sky-300/70 bg-sky-300/15 shadow-[0_0_0_12px_rgba(56,189,248,0.08)] ${motion('motion-safe:animate-pulse-glow')}`}
-        />
-        <div
-          className={`absolute right-[18%] top-[50%] h-7 w-7 rounded-full border border-emerald-300/[0.65] bg-emerald-300/15 shadow-[0_0_0_10px_rgba(34,197,94,0.08)] ${motion('motion-safe:animate-pulse-glow')}`}
-          style={{ animationDelay: '1.4s' }}
-        />
-        <div className="absolute bottom-9 left-7 right-7 h-12 rounded-2xl border border-white/10 bg-black/20">
-          <div className="absolute left-5 top-1/2 h-3 w-3 -translate-y-1/2 rounded-full border border-white/40" />
-          {timelineBars.map((bar, index) => (
-            <div
-              key={index}
-              className={`absolute top-1/2 h-2 -translate-y-1/2 rounded-full ${motion('motion-safe:animate-timeline-sweep')}`}
-              // Sequential delays make the highlight travel left to right along
-              // the timeline instead of all five bars blinking at once.
-              style={{
-                left: bar.left,
-                width: bar.width,
-                backgroundColor: bar.color,
-                animationDelay: `${index * 0.32}s`,
-              }}
-            />
-          ))}
-        </div>
-      </div>
-
-      {/* Recording and launch column */}
-      <div className="absolute right-[-1rem] top-[15%] hidden h-[30rem] w-[20rem] rotate-[5deg] rounded-5xl border border-white/[0.14] bg-background/30 shadow-2xl backdrop-blur-sm md:block">
-        <div className="absolute left-6 right-6 top-6 h-36 rounded-2xl border border-fuchsia-300/20 bg-fuchsia-300/10" />
-        <div className="absolute left-12 top-12 h-14 w-14 rounded-full border border-white/[0.22] bg-white/10" />
-        <div className="absolute right-12 top-14 h-3 w-16 rounded-full bg-red-400/[0.55]" />
-        <div className="absolute left-6 right-6 top-48 h-3 rounded-full bg-white/[0.12]" />
-        <div className="absolute left-6 right-14 top-60 h-3 rounded-full bg-white/10" />
-        <div className="absolute bottom-24 left-6 h-14 w-24 rounded-xl border border-emerald-300/20 bg-emerald-300/10" />
-        <div className="absolute bottom-24 right-6 h-14 w-24 rounded-xl border border-sky-300/20 bg-sky-300/10" />
-        <div className="absolute bottom-8 left-6 right-6 h-8 rounded-full bg-white/10" />
-      </div>
-
-      <div className="absolute inset-x-0 top-0 h-48 bg-gradient-to-b from-background via-background/80 to-transparent" />
-      <div className="absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-background via-background/[0.82] to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-r from-background/[0.68] via-background/30 to-background/[0.72]" />
-    </div>
+    <>
+      <Box x={46} y={130} w={250} h={300} r={18} as={as('panel')} />
+      <Box x={64} y={150} w={28} h={28} r={8} as={as('blue')} />
+      <Box x={104} y={158} w={96} h={10} r={5} as={as('soft')} />
+      <Box x={64} y={194} w={100} h={58} r={10} as={as('teal')} />
+      <Box x={174} y={194} w={100} h={58} r={10} as={as('amber')} />
+      <Rows x={64} y={272} count={3} real={real} />
+      <g transform="translate(-52 0)">
+        <Box x={28} y={470} w={206} h={250} r={18} as={as('panel')} />
+        <Box x={46} y={490} w={96} h={10} r={5} as={as('soft')} />
+        {[70, 104, 56, 126, 88].map((height, bar) => <Box key={bar} x={48 + bar * 36} y={664 - height} w={24} h={height} r={5} as={as(['blue', 'blue', 'teal', 'red', 'blue'][bar])} />)}
+        <Box x={46} y={682} w={168} h={20} r={8} as={as('blue')} />
+      </g>
+    </>
   );
 };
+
+const RightScreens = ({ real }: { real: boolean }) => {
+  const as = pick(real);
+  return (
+    <>
+      <Box x={120} y={120} w={190} h={330} r={30} as={as('panel')} />
+      <Box x={184} y={136} w={62} h={8} r={4} as={as('soft')} />
+      <Box x={138} y={164} w={154} h={96} r={14} as={as('red')} />
+      <Rows x={138} y={280} count={2} real={real} />
+      <Box x={138} y={384} w={154} h={38} r={12} as={as('teal')} />
+      <g transform="translate(92 0)">
+        <Box x={74} y={496} w={250} h={220} r={18} as={as('panel')} />
+        <Box x={92} y={516} w={110} h={10} r={5} as={as('soft')} />
+        {['amber', 'blue', 'teal', 'red'].map((colour, tile) => <Box key={colour} x={92 + (tile % 2) * 110} y={544 + Math.floor(tile / 2) * 78} w={100} h={66} r={10} as={as(colour)} />)}
+      </g>
+    </>
+  );
+};
+
+const Side = ({ side, Screens }: { side: 'left' | 'right'; Screens: typeof LeftScreens }) => (
+  <svg className={`dsw-${side}`} viewBox="0 0 360 900" focusable="false">
+    <defs>
+      {/* Makes the sketch's straight lines look drawn by hand. */}
+      <filter id={`dsw-hand-${side}`}><feTurbulence baseFrequency="0.025" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="5" /></filter>
+      <linearGradient id={`dsw-glow-${side}`} x1="0" y1="1" x2="0" y2="0"><stop className="dsw-glow" stopOpacity="0.22" /><stop offset="1" className="dsw-glow" stopOpacity="0" /></linearGradient>
+    </defs>
+    <g filter={`url(#dsw-hand-${side})`}><Screens real={false} /></g>
+    <g className="dsw-real"><Screens real /></g>
+    <g className="dsw-scan">
+      <path d="M8 100h344" stroke="var(--dsw-teal)" strokeWidth="2" />
+      <path d="M8 100h344v-44h-344z" fill={`url(#dsw-glow-${side})`} />
+    </g>
+  </svg>
+);
+
+/** `quiet` once a demo is open: the page then runs edge to edge. */
+const DemoStudioWallpaper = ({ quiet = false }: { quiet?: boolean }) => (
+  <div className="dsw" aria-hidden="true" data-crawler-skip data-quiet={quiet ? '' : undefined}>
+    <Side side="left" Screens={LeftScreens} />
+    <Side side="right" Screens={RightScreens} />
+  </div>
+);
 
 export default DemoStudioWallpaper;

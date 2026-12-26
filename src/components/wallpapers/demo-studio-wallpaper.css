@@ -1,0 +1,82 @@
+/*
+ * Demo Studio wallpaper (DemoStudioWallpaper.tsx): rough sketches in the margins
+ * turn into finished products as a line passes over them, then back.
+ * Fixed under the content (main is z-10).
+ */
+.dsw {
+  --dsw-line: rgba(30, 41, 59, 0.32);
+  --dsw-soft: rgba(30, 41, 59, 0.09);
+  --dsw-panel: #fff;
+  --dsw-teal: #0d9488;
+  --dsw-blue: #3b63d8;
+  --dsw-red: #dc4544;
+  --dsw-amber: #c9820c;
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  container-type: inline-size;
+  background-color: hsl(var(--background));
+  background-image: linear-gradient(var(--dsw-soft) 1px, transparent 1px), linear-gradient(90deg, var(--dsw-soft) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+.dark .dsw {
+  --dsw-line: rgba(203, 213, 225, 0.34);
+  --dsw-soft: rgba(203, 213, 225, 0.12);
+  --dsw-panel: #171b24;
+  --dsw-teal: #2dd4bf;
+  --dsw-blue: #6b8ff0;
+  --dsw-red: #f0605f;
+  --dsw-amber: #f3b13f;
+}
+.dark .dsw { background-image: linear-gradient(rgba(203, 213, 225, 0.07) 1px, transparent 1px), linear-gradient(90deg, rgba(203, 213, 225, 0.07) 1px, transparent 1px); }
+
+.dsw svg {
+  position: absolute;
+  top: 0;
+  /* As wide as the margin beside the page's text. */
+  width: clamp(240px, calc(62cqi - 533px), 420px);
+  height: auto;
+  overflow: visible;
+  transition: opacity 0.6s;
+}
+.dsw-left { left: 0; }
+.dsw-right { right: 0; }
+/* A demo is open: a still trace. No margin beside the text: squared paper only. */
+.dsw[data-quiet] svg { opacity: 0.12; }
+.dsw[data-quiet] :is(.dsw-real, .dsw-scan) { animation-play-state: paused; }
+@container (max-width: 1240px) { .dsw svg { display: none; } }
+
+.dsw .panel { fill: var(--dsw-panel); stroke: var(--dsw-line); stroke-width: 1.5; }
+.dsw .soft { fill: var(--dsw-soft); }
+.dsw .sketch { fill: none; stroke: var(--dsw-line); stroke-width: 2; stroke-dasharray: 7 5; }
+.dsw .teal { fill: var(--dsw-teal); }
+.dsw .blue { fill: var(--dsw-blue); }
+.dsw .red { fill: var(--dsw-red); }
+.dsw .amber { fill: var(--dsw-amber); }
+.dsw-glow { stop-color: var(--dsw-teal); }
+
+.dsw-real, .dsw-scan { transform-box: fill-box; animation: 11s ease-in-out infinite; }
+.dsw-real { animation-name: dsw-fill; }
+.dsw-scan { animation-name: dsw-scan; }
+.dsw-right .dsw-real, .dsw-right .dsw-scan { animation-delay: -5.5s; }
+
+@keyframes dsw-fill {
+  0%, 6% { clip-path: inset(-10px -10px 100% -10px); }
+  42%, 62% { clip-path: inset(-10px); }
+  96%, 100% { clip-path: inset(-10px -10px 100% -10px); }
+}
+@keyframes dsw-scan {
+  0%, 6% { transform: translateY(0); opacity: 0; }
+  9% { opacity: 1; }
+  42% { transform: translateY(640px); opacity: 1; }
+  45%, 59% { transform: translateY(640px); opacity: 0; }
+  62% { transform: translateY(640px); opacity: 1; }
+  93% { opacity: 1; }
+  96%, 100% { transform: translateY(0); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dsw-real { animation: none; clip-path: inset(-10px -10px 48% -10px); }
+  .dsw-scan { display: none; }
+}

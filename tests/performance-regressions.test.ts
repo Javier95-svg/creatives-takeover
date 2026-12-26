@@ -136,11 +136,11 @@ test('the navbar logo breathes on the compositor only; the busiest wallpapers st
 });
 
 // Every wallpaper sits under the frosted navbar, so an endless loop in any of
-// them costs every frame. Demo Studio keeps its two pulsing hotspots on
-// purpose: they are the one motion that says "a demo is playing here".
+// them costs every frame. Demo Studio keeps its sketch-to-product loop on
+// purpose (picked 2026-12-26); it is off on phones and paused once a demo opens.
 test('wallpapers run no endless animations', () => {
   const dir = new URL('../src/components/wallpapers/', import.meta.url);
-  const allowed = new Set(['DemoStudioWallpaper.tsx']);
+  const allowed = new Set(['demo-studio-wallpaper.css']);
   const offenders = readdirSync(dir)
     .filter((file) => /\.(tsx|css)$/.test(file) && !allowed.has(file))
     .filter((file) => {

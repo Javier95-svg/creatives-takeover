@@ -1216,7 +1216,7 @@ export default function TryPage() {
         url="/demo-studio"
         type="product"
       />
-      <DemoStudioWallpaper animated />
+      <DemoStudioWallpaper />
       <main className="relative z-10 mx-auto w-full max-w-3xl px-4">
         <Link
           to="/"
