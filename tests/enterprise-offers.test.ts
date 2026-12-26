@@ -99,7 +99,7 @@ test('old /enterprise links still reach the pilot', () => {
 
 test('Applicant Acquisition reads as early access, never as a live product or a promise', () => {
   const copy = JSON.stringify(acquisition) + JSON.stringify(ENTERPRISE_OFFERS.applicant_acquisition);
-  assert.equal(acquisition.ACQUISITION_HERO.valueProp, 'We find founders who match your criteria and invite them to apply to your next intake.');
+  assert.equal(acquisition.ACQUISITION_HERO.valueProp, 'We find people who match your criteria and invite them to apply to your next intake.');
   assert.match(acquisition.ACQUISITION_HERO.eyebrow, /Early access/);
   assert.equal(ENTERPRISE_OFFERS.applicant_acquisition.card.status, 'Early access');
   assert.match(acquisition.ACQUISITION_HOW.honesty, /by hand for the first programs/);

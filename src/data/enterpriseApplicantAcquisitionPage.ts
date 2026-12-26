@@ -21,24 +21,24 @@ export const ACQUISITION_PATH = '/enterprise/applicant-acquisition';
 
 export const ACQUISITION_SEO = {
   title: 'Qualified Applicants for Accelerators | Creatives Takeover',
-  description: 'We find founders who match your criteria and invite them to apply before your deadline. You decide what counts as a qualified applicant. One fee per intake.',
+  description: 'We find people who match your criteria and invite them to apply before your deadline. You decide what counts as a qualified applicant. One fee per intake.',
   keywords: 'accelerator applicants, qualified startup applicants, increase accelerator applications, startup scouting for accelerators, program applicant acquisition, cohort recruitment',
 };
 
 const PROMISES = [
   { key: 'criteria', text: 'You decide what counts as a qualified applicant' },
-  { key: 'contact', text: 'We find matching founders and invite them to apply' },
+  { key: 'contact', text: 'We find people who match and invite them to apply' },
   { key: 'fee', text: 'One fee per intake, with a maximum you know upfront' },
 ] as const;
 
 export const ACQUISITION_HERO = {
-  eyebrow: 'For cohort programs · Early access',
+  eyebrow: 'For programs with recurring intakes · Early access',
   /** The hero's top rule, left to right. */
-  meta: ['Applicant Acquisition', 'Early access', 'For cohort programs'],
-  titleLead: 'More qualified applicants.',
-  titleAccent: 'Before your deadline.',
+  meta: ['Applicant Acquisition Loop', 'Early access', 'For programs with recurring intakes'],
+  titleLead: 'More qualified applicants',
+  titleAccent: 'before your deadline.',
   /** Same promise as the applicants email sequence (2026-12-26). */
-  valueProp: 'We find founders who match your criteria and invite them to apply to your next intake.',
+  valueProp: 'We find people who match your criteria and invite them to apply to your next intake.',
   promises: PROMISES,
   /** The promises as one sentence, for SEO (scripts/seo-route-config.mjs). */
   lede: PROMISES.map((promise) => `${promise.text}.`).join(' '),

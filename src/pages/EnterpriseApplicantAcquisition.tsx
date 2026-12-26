@@ -34,9 +34,6 @@ const HOW_ID = "how";
 const ACCESS_ID = "access";
 const MAIL_SUBJECT = "Early%20access%3A%20Applicant%20Acquisition";
 
-/** The lead title, one line per sentence. */
-const titleLines = ACQUISITION_HERO.titleLead.split(/(?<=\.)\s+/);
-
 /**
  * /enterprise/applicant-acquisition: offer B of the enterprise offer test
  * (src/config/enterpriseOffers.ts), in early access. Its own look, "Pipeline"
@@ -99,23 +96,19 @@ const EnterpriseApplicantAcquisition = () => {
                 ))}
               </ul>
               <h1 id="acq-title" className="acq-hero__title" data-reveal="up">
-                {titleLines.map((line) => (
-                  <span key={line}>{line} </span>
-                ))}
+                <span>{ACQUISITION_HERO.titleLead} </span>
                 <span className="acq-hero__accent">{ACQUISITION_HERO.titleAccent}</span>
               </h1>
+              <p className="acq-hero__value">{ACQUISITION_HERO.valueProp}</p>
               <div className="acq-hero__row">
-                <div>
-                  <p className="acq-hero__value">{ACQUISITION_HERO.valueProp}</p>
-                  <ol className="acq-hero__promises">
-                    {ACQUISITION_HERO.promises.map((promise, index) => (
-                      <li key={promise.key}>
-                        <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
-                        {promise.text}
-                      </li>
-                    ))}
-                  </ol>
-                </div>
+                <ol className="acq-hero__promises">
+                  {ACQUISITION_HERO.promises.map((promise, index) => (
+                    <li key={promise.key}>
+                      <span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
+                      {promise.text}
+                    </li>
+                  ))}
+                </ol>
                 <div className="acq-hero__ctas">
                   {accessLink("hero", "acq-btn acq-btn--accent")}
                   <a href={ACQUISITION_HERO.secondaryCta.href} className="acq-btn acq-btn--line" onClick={() => track(ACQUISITION_HERO.secondaryCta.label, "hero")}>

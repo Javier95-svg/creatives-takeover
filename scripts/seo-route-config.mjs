@@ -419,7 +419,7 @@ export const INDEXABLE_ROUTES = [
       },
       {
         heading: "Applicant Acquisition Loop (early access)",
-        copy: "More qualified applicants. Before your deadline. We find founders who match your criteria and invite them to apply to your next intake. You decide what counts as a qualified applicant, and you pay one fee per intake.",
+        copy: "More qualified applicants before your deadline. We find people who match your criteria and invite them to apply to your next intake. You decide what counts as a qualified applicant, and you pay one fee per intake.",
       },
     ],
   },
@@ -427,12 +427,12 @@ export const INDEXABLE_ROUTES = [
     path: "/enterprise/applicant-acquisition",
     title: "Qualified Applicants for Accelerators | Creatives Takeover",
     description:
-      "We find founders who match your criteria and invite them to apply before your deadline. You decide what counts as a qualified applicant. One fee per intake.",
+      "We find people who match your criteria and invite them to apply before your deadline. You decide what counts as a qualified applicant. One fee per intake.",
     changefreq: "monthly",
     priority: 0.8,
-    heroHeading: "More qualified applicants. Before your deadline.",
+    heroHeading: "More qualified applicants before your deadline.",
     heroCopy:
-      "You decide what counts as a qualified applicant. We find matching founders and invite them to apply. One fee per intake, with a maximum you know upfront.",
+      "You decide what counts as a qualified applicant. We find people who match and invite them to apply. One fee per intake, with a maximum you know upfront.",
     sections: [
       {
         heading: "The right founders don’t know your intake is open.",

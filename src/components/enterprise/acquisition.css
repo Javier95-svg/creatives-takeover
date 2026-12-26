@@ -161,18 +161,17 @@
   grid-template-columns: minmax(0, 1.25fr) auto;
   align-items: end;
   gap: 32px 48px;
-  margin-top: 44px;
+  margin-top: 20px;
 }
 .acq-hero__value {
-  margin: 0;
-  max-width: 720px;
+  margin: 44px 0 0;
   font: 500 clamp(19px, 1.8vw, 24px)/1.35 var(--acq-display);
   letter-spacing: -0.01em;
 }
 .acq-hero__promises {
   display: grid;
   gap: 8px;
-  margin: 20px 0 0;
+  margin: 0;
   padding: 0;
   list-style: none;
   color: var(--acq-muted);

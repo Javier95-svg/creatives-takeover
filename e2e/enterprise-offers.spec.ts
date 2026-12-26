@@ -36,8 +36,8 @@ for (const theme of ['light', 'dark']) {
       await page.emulateMedia({ reducedMotion: 'reduce', colorScheme: theme as 'light' | 'dark' });
       await page.addInitScript(value => localStorage.setItem('theme-preference', value), theme);
       await page.goto('/enterprise/applicant-acquisition');
-      await expect(page.getByRole('heading', { level: 1 })).toHaveText('More qualified applicants. Before your deadline.');
-      await expect(page.getByText('We find founders who match your criteria and invite them to apply to your next intake.')).toBeVisible();
+      await expect(page.getByRole('heading', { level: 1 })).toHaveText('More qualified applicants before your deadline.');
+      await expect(page.getByText('We find people who match your criteria and invite them to apply to your next intake.')).toBeVisible();
       // Concept visuals, never presented as the live product.
       expect(await page.getByText('Concept preview · Fictional data', { exact: true }).count()).toBeGreaterThanOrEqual(2);
       await expect(page.locator('.acq main')).not.toContainText('—');
