@@ -374,10 +374,10 @@ serve(async (req: Request): Promise<Response> => {
       });
     }
 
-    const { data: preferences, error: preferenceError } = await supabase
-      .from("notification_preferences").select("dm_email_enabled")
-      .eq("user_id", recipientId).maybeSingle();
-    if (preferenceError || preferences?.dm_email_enabled !== true) {
+    // On unless the member turned it off (or the address bounces).
+    const { data: allowed, error: preferenceError } = await supabase
+      .rpc("notif_pref_enabled", { p_user_id: recipientId, p_channel: "dm_email_enabled" });
+    if (preferenceError || allowed !== true) {
       await updateDelivery(messageId, recipientId, {
         status: "skipped", last_error: "Message email preference is off",
       });
@@ -576,7 +576,7 @@ serve(async (req: Request): Promise<Response> => {
           >Open Conversation</a>
         </p>
         <p style="margin: 0; color: #6B7280; font-size: 12px;">
-          You received this email because DM notifications are enabled for your account.
+          You can <a href="${appUrl}/account#notification-preferences" style="color: #6B7280;">turn message emails off</a> in your settings.
         </p>
       </div>
     `;

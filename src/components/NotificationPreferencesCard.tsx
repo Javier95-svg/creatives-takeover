@@ -17,22 +17,17 @@ import { toast } from "sonner";
 // in that module rather than an edit in three places here.
 type Prefs = Record<string, boolean>;
 
-// In-app channels stay available; optional email always starts off.
+// Alerts that another person did something start on, like the database
+// defaults (20261228150000). Tips, plans and reminders by email start off.
 const DEFAULTS: Prefs = {
   ...Object.fromEntries(allNotificationChannelKeys().map((key) => [key, true])),
   push_enabled: true,
   routine_reminders: true,
-  dm_email_enabled: false,
-  connection_request_email_enabled: false,
-  routine_email_enabled: false,
   task_email_enabled: false,
   daily_task_plan_email_enabled: false,
   stage_guidance_emails: false,
-  rooms_reply_email_enabled: false,
   retention_emails: false,
   product_updates: false,
-  investor_match_email_enabled: false,
-  listing_enquiry_email_enabled: false,
   investor_updates: false,
 };
 
@@ -77,8 +72,8 @@ export function NotificationPreferencesCard() {
   const save = async (patch: Prefs) => {
     if (!user) return;
     const next: Prefs = { ...prefs, ...patch };
-    if (Object.prototype.hasOwnProperty.call(patch, 'routine_in_app_enabled') || Object.prototype.hasOwnProperty.call(patch, 'routine_email_enabled')) {
-      next.routine_reminders = next.routine_in_app_enabled || next.routine_email_enabled;
+    if (Object.prototype.hasOwnProperty.call(patch, 'routine_in_app_enabled')) {
+      next.routine_reminders = next.routine_in_app_enabled;
     }
     setPrefs(next);
     try {

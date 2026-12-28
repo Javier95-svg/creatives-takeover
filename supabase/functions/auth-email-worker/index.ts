@@ -22,6 +22,13 @@ import {
   type AdminSignupPayload,
 } from "../_shared/admin-signup-notice.ts";
 import {
+  FOLLOW_UP_EMAIL_TYPE,
+  FOLLOW_UP_STEPS,
+  type FollowUpFacts,
+  type FollowUpStep,
+  renderFollowUpEmail,
+} from "../_shared/member-follow-up.ts";
+import {
   nextWelcomeDesign,
   renderWelcomeEmail,
   WELCOME_DESIGNS,
@@ -179,44 +186,42 @@ async function assignWelcomeDesign(row: OutboxRow, userId: string, email: string
   return design;
 }
 
-/** One welcome per confirmed founder or builder, written with the profile as it is now. */
-async function sendMemberWelcome(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
+/** The founder or builder behind a row, or null when there is nobody to write to. */
+async function readMember(row: OutboxRow, db: SupabaseClient) {
   const userId = (row.payload as unknown as { user_id?: string })?.user_id;
-  if (!userId) throw new SendError("No user id in the welcome email", true, []);
+  if (!userId) throw new SendError("No user id in the member email", true, []);
   const { data, error } = await db.auth.admin.getUserById(userId);
   if (error && (error as { status?: number }).status !== 404) {
     throw new SendError(`Could not read the account: ${error.message}`, false, []);
   }
   const user = error ? null : data?.user;
-  if (!user?.email) return []; // Deleted in the meantime: nobody to welcome.
+  if (!user?.email) return null; // Deleted in the meantime.
   const { data: profile, error: profileError } = await db
     .from("profiles").select("full_name, username, founder_number, user_type").eq("id", userId).maybeSingle();
   if (profileError) throw new SendError(`Could not read the profile: ${profileError.message}`, false, []);
-
   // Investors, mentors and marketplace accounts have their own setup.
-  if (profile?.user_type && !["founder", "builder"].includes(profile.user_type)) return [];
+  if (profile?.user_type && !["founder", "builder"].includes(profile.user_type)) return null;
+  return { userId, email: user.email as string, name: profile?.full_name || nameFromMetadata(user.user_metadata), profile };
+}
 
-  const design = await assignWelcomeDesign(row, userId, user.email, db);
-  const unsubscribe = await unsubscribeUrls(userId);
-  const rendered = renderWelcomeEmail({
-    name: profile?.full_name || nameFromMetadata(user.user_metadata),
-    username: profile?.username ?? null,
-    founderNumber: profile?.founder_number ?? null,
-  }, design, { logId: row.id, unsubscribeUrl: unsubscribe.page });
+/** Sends a note from Javier and records the outcome in retention_email_log (id = row id). */
+async function sendMemberNote(row: OutboxRow, db: SupabaseClient, email: string, rendered: Rendered, oneClickUnsubscribe: string): Promise<string[]> {
   try {
-    const id = await postToResend(row.id, 0, [user.email], {
-      ...rendered,
+    const id = await postToResend(row.id, 0, [email], {
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
       fromName: "Javier from Creatives Takeover",
       replyTo: "javier@creatives-takeover.com",
       headers: {
-        "List-Unsubscribe": `<${unsubscribe.oneClick}>`,
+        "List-Unsubscribe": `<${oneClickUnsubscribe}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
       },
     }, []);
     // The email is out: a failed update must not send it again.
     const { error: logError } = await db.from("retention_email_log")
       .update({ delivery_status: "sent", resend_id: id, sent_at: new Date().toISOString() }).eq("id", row.id);
-    if (logError) console.error(`auth-email-worker: welcome log ${row.id} not updated: ${logError.message}`);
+    if (logError) console.error(`auth-email-worker: member email log ${row.id} not updated: ${logError.message}`);
     return id ? [id] : [];
   } catch (error) {
     // A refused address is recorded here, not raised: ai-provider-health
@@ -227,8 +232,66 @@ async function sendMemberWelcome(row: OutboxRow, db: SupabaseClient): Promise<st
   }
 }
 
+/** One welcome per confirmed founder or builder, written with the profile as it is now. */
+async function sendMemberWelcome(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
+  const member = await readMember(row, db);
+  if (!member) return [];
+  const design = await assignWelcomeDesign(row, member.userId, member.email, db);
+  const unsubscribe = await unsubscribeUrls(member.userId);
+  const rendered = renderWelcomeEmail({
+    name: member.name,
+    username: member.profile?.username ?? null,
+    founderNumber: member.profile?.founder_number ?? null,
+  }, design, { logId: row.id, unsubscribeUrl: unsubscribe.page });
+  return await sendMemberNote(row, db, member.email, rendered, unsubscribe.oneClick);
+}
+
+/** The most useful unfinished thing in the member's own work. */
+async function readFollowUpFacts(userId: string, db: SupabaseClient): Promise<FollowUpFacts> {
+  const [demo, icp, tool, project] = await Promise.all([
+    db.from("demo_studio_demos").select("id, title, project_id, demo_tests(id)").eq("owner_id", userId).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("icp_analysis_results").select("id").eq("user_id", userId).is("superseded_at", null).order("created_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("retention_tool_activity").select("tool").eq("user_id", userId).neq("status", "completed").order("occurred_at", { ascending: false }).limit(1).maybeSingle(),
+    db.from("projects").select("title").eq("user_id", userId).is("archived_at", null).order("updated_at", { ascending: false }).limit(1).maybeSingle(),
+  ]);
+  const failed = [demo, icp, tool, project].find((result) => result.error);
+  // Retried rather than sent wrong: "you have not started" must be true.
+  if (failed) throw new SendError(`Could not read the member's work: ${failed.error!.message}`, false, []);
+  return {
+    demo: demo.data ? {
+      projectId: demo.data.project_id, demoId: demo.data.id, title: demo.data.title,
+      hasTest: [demo.data.demo_tests].flat().filter(Boolean).length > 0,
+    } : null,
+    icpId: icp.data?.id ?? null,
+    tool: tool.data?.tool ?? null,
+    projectTitle: project.data?.title ?? null,
+  };
+}
+
+/** Day 3, 7 or 21 after the welcome, only if the member is still away. */
+async function sendMemberFollowUp(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
+  const step = (row.payload as unknown as { step?: FollowUpStep })?.step;
+  if (!step || !FOLLOW_UP_STEPS.includes(step)) throw new SendError("Unknown follow-up step", true, []);
+  const member = await readMember(row, db);
+  if (!member) return [];
+  // Asked again here: they may have come back or unsubscribed since it was queued.
+  const { data: due, error: dueError } = await db.rpc("member_follow_up_due", { p_user_id: member.userId, p_step: step });
+  if (dueError) throw new SendError(`Could not check the follow-up: ${dueError.message}`, false, []);
+  if (due !== true) return [];
+
+  const unsubscribe = await unsubscribeUrls(member.userId);
+  const facts = step === "follow_up_day3" ? await readFollowUpFacts(member.userId, db) : {};
+  const rendered = renderFollowUpEmail({ name: member.name }, step, facts, { logId: row.id, unsubscribeUrl: unsubscribe.page });
+  const { error: logError } = await db.from("retention_email_log").upsert({
+    id: row.id, user_id: member.userId, email: member.email, sequence: step, template_key: rendered.key, delivery_status: "pending",
+  });
+  if (logError) throw new SendError(`Could not log the follow-up: ${logError.message}`, false, []);
+  return await sendMemberNote(row, db, member.email, rendered, unsubscribe.oneClick);
+}
+
 function sendOne(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
   if (row.email_action_type === WELCOME_EMAIL_TYPE) return sendMemberWelcome(row, db);
+  if (row.email_action_type === FOLLOW_UP_EMAIL_TYPE) return sendMemberFollowUp(row, db);
   return row.email_action_type === ADMIN_SIGNUP_NOTICE_TYPE ? sendAdminSignupNotice(row, db) : sendAuthEmail(row);
 }
 

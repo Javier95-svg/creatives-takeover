@@ -32,7 +32,8 @@ test('connection-request email function is service-only, validates the outbox, a
   assert.match(edgeFunction, /error: "Unauthorized" \}\), \{ status: 401 \}/);
   assert.match(edgeFunction, /connection_request_email_notifications/);
   assert.match(edgeFunction, /request\.status !== "pending"/);
-  assert.match(edgeFunction, /connection_request_email_enabled === false/);
+  assert.match(edgeFunction, /notif_pref_enabled/);
+  assert.match(edgeFunction, /connection_request_email_enabled/);
   assert.match(edgeFunction, /sent you a connection request/);
   assert.match(edgeFunction, /\/account/);
 });

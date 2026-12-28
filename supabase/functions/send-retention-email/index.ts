@@ -311,8 +311,9 @@ serve(async (req: Request): Promise<Response> => {
 
     // Generic lifecycle and win-back copy is paused. The dedicated stage
     // worker owns opt-in guidance; this sender only handles separately opted
-    // daily plans and Rooms reply alerts. Recheck at delivery, not just queue.
-    if (sequence !== "task_plan_digest" && sequence !== "rooms_reply") {
+    // daily plans, Rooms reply alerts, and reminders the member scheduled
+    // themselves. Recheck at delivery, not just queue.
+    if (sequence !== "task_plan_digest" && sequence !== "rooms_reply" && sequence !== "follow_up_due") {
       return json({ ok: true, skipped: true, reason: "legacy_engagement_paused" });
     }
     if (sequence === "task_plan_digest") {
@@ -339,10 +340,11 @@ serve(async (req: Request): Promise<Response> => {
       if (alreadySent) return json({ ok: true, skipped: true, reason: "daily_plan_already_sent" });
     }
     if (sequence === "rooms_reply") {
-      const { data: prefs } = await supabase.from("notification_preferences")
-        .select("rooms_reply_email_enabled").eq("user_id", userId).maybeSingle();
-      if (prefs?.rooms_reply_email_enabled !== true) {
-        return json({ ok: true, skipped: true, reason: "rooms_reply_email_not_opted_in" });
+      const { data: allowed } = await supabase.rpc("notif_pref_enabled", {
+        p_user_id: userId, p_channel: "rooms_reply_email_enabled",
+      });
+      if (allowed !== true) {
+        return json({ ok: true, skipped: true, reason: "rooms_reply_email_off" });
       }
     }
 

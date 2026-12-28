@@ -90,9 +90,9 @@ serve(async (req: Request): Promise<Response> => {
 
     await updateDelivery(friendRequestId, recipientId, "sending");
 
-    const [{ data: request, error: requestError }, { data: preference }, { data: profiles, error: profileError }] = await Promise.all([
+    const [{ data: request, error: requestError }, { data: allowed }, { data: profiles, error: profileError }] = await Promise.all([
       supabase.from("friend_requests").select("id, sender_id, receiver_id, status, message").eq("id", friendRequestId).maybeSingle(),
-      supabase.from("notification_preferences").select("connection_request_email_enabled").eq("user_id", recipientId).maybeSingle(),
+      supabase.rpc("notif_pref_enabled", { p_user_id: recipientId, p_channel: "connection_request_email_enabled" }),
       supabase.from("profiles").select("id, full_name, username").in("id", [senderId, recipientId]),
     ]);
 
@@ -100,7 +100,7 @@ serve(async (req: Request): Promise<Response> => {
       await updateDelivery(friendRequestId, recipientId, "skipped", { last_error: requestError?.message || "Connection request is no longer pending" });
       return new Response(JSON.stringify({ ok: true, skipped: "request_not_pending" }), { status: 200 });
     }
-    if (preference?.connection_request_email_enabled !== true) {
+    if (allowed !== true) {
       await updateDelivery(friendRequestId, recipientId, "skipped", { last_error: null });
       return new Response(JSON.stringify({ ok: true, skipped: "preference_disabled" }), { status: 200 });
     }
@@ -135,7 +135,7 @@ serve(async (req: Request): Promise<Response> => {
         <p><strong>${senderEscaped}</strong> sent you a connection request on Creatives Takeover.</p>
         ${messageBlock}
         <p style="margin:24px 0;"><a href="${appUrl}/account" style="display:inline-block;background:#111827;color:#fff;padding:10px 14px;border-radius:6px;text-decoration:none;">Review request</a></p>
-        <p style="color:#6B7280;font-size:12px;">You received this email because connection request emails are enabled in your account.</p>
+        <p style="color:#6B7280;font-size:12px;">You can <a href="${appUrl}/account#notification-preferences" style="color:#6B7280;">turn connection request emails off</a> in your settings.</p>
       </div>`,
     });
 

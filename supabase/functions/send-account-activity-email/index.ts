@@ -3,10 +3,11 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
 import { Resend } from "npm:resend@2.0.0";
 
 /**
- * The two per category emails that had a preference toggle but no sender:
- * a marketplace listing enquiry and an investor match.
+ * Emails that say something happened to the member: a marketplace listing
+ * enquiry, an investor match, or an answer to their demo test. On unless the
+ * member turned that alert off.
  *
- * One function for both, driven by the outbox row, because a second pipeline
+ * One function for all, driven by the outbox row, because a second pipeline
  * per channel is how you end up with two that drift. Invoked only by
  * queue_account_activity_email, which carries the service-role key held in
  * private.service_config; the token is checked through verify_outbox_secret
@@ -14,7 +15,13 @@ import { Resend } from "npm:resend@2.0.0";
  * representation of the same role.
  */
 
-type Kind = "listing_enquiry" | "investor_match";
+type Kind = "listing_enquiry" | "investor_match" | "demo_test_answer";
+
+const PREFERENCE: Record<Kind, string> = {
+  listing_enquiry: "listing_enquiry_email_enabled",
+  investor_match: "investor_match_email_enabled",
+  demo_test_answer: "demo_test_email_enabled",
+};
 type DeliveryStatus = "pending" | "sending" | "sent" | "failed" | "skipped";
 
 function getEnv(name: string): string {
@@ -51,7 +58,7 @@ function shell(body: string): string {
   <div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:12px;padding:28px;">
     ${body}
     <p style="margin-top:28px;font-size:12px;line-height:20px;color:#6b7280;">
-      You can turn this email off in your notification settings.
+      You can <a href="${appUrl}/account#notification-preferences" style="color:#6b7280;">turn this email off in your notification settings</a>.
     </p>
   </div></body></html>`;
 }
@@ -70,6 +77,18 @@ function compose(kind: Kind, metadata: Record<string, unknown>) {
         <h1 style="margin:0 0 16px;font-size:20px;">A new enquiry</h1>
         <p style="margin:0 0 12px;font-size:15px;line-height:24px;">${who} got in touch about what you offer on the marketplace.</p>
         ${button(`${appUrl}/marketplace/enquiries`, "Open your enquiries")}`),
+    };
+  }
+
+  if (kind === "demo_test_answer") {
+    const title = String(metadata.demoTitle ?? "").trim();
+    const route = String(metadata.route ?? "");
+    return {
+      subject: "Someone answered your demo test",
+      html: shell(`
+        <h1 style="margin:0 0 16px;font-size:20px;">A new answer</h1>
+        <p style="margin:0 0 12px;font-size:15px;line-height:24px;">Someone you invited has answered your demo test${title ? ` for ${escapeHtml(title)}` : ""}. If more people answer today, you will see them all on the same page.</p>
+        ${button(`${appUrl}${/^\/demo-studio\/[\w/-]+$/.test(route) ? route : "/demo-studio/projects"}`, "See the answers")}`),
     };
   }
 
@@ -116,13 +135,11 @@ serve(async (req: Request): Promise<Response> => {
       return new Response(JSON.stringify({ ok: true, skipped: true }), { status: 200 });
     }
 
-    const preferenceColumn = delivery.kind === "listing_enquiry"
-      ? "listing_enquiry_email_enabled" : "investor_match_email_enabled";
-    const { data: preferences, error: preferenceError } = await supabase
-      .from("notification_preferences")
-      .select("listing_enquiry_email_enabled, investor_match_email_enabled")
-      .eq("user_id", delivery.recipient_id).maybeSingle();
-    if (preferenceError || preferences?.[preferenceColumn] !== true) {
+    // Asked again at delivery: on by default, off once the member says so.
+    const { data: allowed, error: preferenceError } = await supabase.rpc("notif_pref_enabled", {
+      p_user_id: delivery.recipient_id, p_channel: PREFERENCE[delivery.kind as Kind],
+    });
+    if (preferenceError || allowed !== true) {
       await settle(deliveryId, "skipped", { last_error: "Email preference is off" });
       return new Response(JSON.stringify({ ok: true, skipped: true }), { status: 200 });
     }

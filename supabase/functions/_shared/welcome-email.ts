@@ -29,11 +29,11 @@ export interface WelcomeTracking {
   unsubscribeUrl: string;
 }
 
-const SITE = "https://creatives-takeover.com";
+export const SITE = "https://creatives-takeover.com";
 const LOGO = `${SITE}/favicon-192x192.png`;
 const PHOTO = `${SITE}/email-signature/javier.png`;
-const FONT = "font-family:Arial,Helvetica,sans-serif";
-const FOOTER = "You are getting this once because you created a Creatives Takeover account. If that was not you, reply and tell us.";
+export const FONT = "font-family:Arial,Helvetica,sans-serif";
+const FOOTER = "You are getting this because you created a Creatives Takeover account. If that was not you, reply and tell us.";
 
 /** First name only; null when the stored name is a handle or an address. */
 export function firstName(name: string | null | undefined): string | null {
@@ -50,8 +50,8 @@ export function formatFounderNumber(value: number | null): string | null {
 const button = (label: string, url: string, bg: string, ink: string) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${bg}" style="border-radius:8px"><a href="${esc(url)}" style="display:inline-block;padding:14px 24px;${FONT};font-size:16px;font-weight:700;color:${ink};text-decoration:none">${esc(label)}</a></td></tr></table>`;
 
-const footer = (unsubscribeUrl: string, ink: string) =>
-  `${esc(FOOTER)} <a href="${esc(unsubscribeUrl)}" style="color:${ink}">Unsubscribe from tips</a>.`;
+export const footer = (unsubscribeUrl: string, ink: string, text = FOOTER) =>
+  `${esc(text)} <a href="${esc(unsubscribeUrl)}" style="color:${ink}">Unsubscribe from tips</a>.`;
 
 const shell = (preheader: string, page: string, card: string, inner: string, footerInk: string, unsubscribeUrl: string) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:0;background:${page}">`
@@ -60,7 +60,7 @@ const shell = (preheader: string, page: string, card: string, inner: string, foo
   + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px"><tr><td bgcolor="${card}" style="border-radius:16px;overflow:hidden">${inner}</td></tr>`
   + `<tr><td style="padding:20px 12px 0;${FONT};font-size:13px;line-height:1.5;color:${footerInk}">${footer(unsubscribeUrl, footerInk)}</td></tr></table></td></tr></table></body></html>`;
 
-const signature = (ink: string, soft: string) =>
+export const signature = (ink: string, soft: string) =>
   `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td style="padding-right:12px"><img src="${PHOTO}" width="44" height="44" alt="" style="display:block;border-radius:22px"></td><td style="${FONT};font-size:15px;line-height:1.4;color:${ink}"><strong>Javier Alonso</strong><br><span style="color:${soft}">Founder, Creatives Takeover</span></td></tr></table>`;
 
 export function renderWelcomeEmail(member: WelcomeMember, design: WelcomeDesign, tracking: WelcomeTracking) {

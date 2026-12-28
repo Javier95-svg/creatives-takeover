@@ -22,7 +22,6 @@ export const SHARED_CHANNELS: readonly NotificationChannel[] = [
   { key: 'connection_request_email_enabled', label: 'Connection request emails', description: 'Email me when someone sends me a connection request.' },
   { key: 'dm_push_enabled', label: 'Message push notifications', description: 'Send direct-message alerts to subscribed devices.' },
   { key: 'routine_in_app_enabled', label: 'Routine in-app reminders', description: 'Show routine nudges in the platform at your selected routine time.' },
-  { key: 'routine_email_enabled', label: 'Routine email fallback', description: 'Email a recovery nudge after three inactive days, if your routine is enabled.' },
   { key: 'task_reminders', label: 'Task & deadline notifications', description: 'Show task alerts in the platform.' },
   { key: 'task_email_enabled', label: 'Task reminder emails', description: 'Email me about tasks that are due or overdue.' },
   { key: 'rooms_reply_email_enabled', label: 'Rooms reply emails', description: 'Email me when someone replies to my post.' },
@@ -30,6 +29,7 @@ export const SHARED_CHANNELS: readonly NotificationChannel[] = [
 ];
 
 const FOUNDER_BUILDER_CHANNELS: readonly NotificationChannel[] = [
+  { key: 'demo_test_email_enabled', label: 'Demo test answer emails', description: 'Email me when people I invited answer my demo test, at most once a day per test.' },
   { key: 'daily_task_plan_email_enabled', label: 'Daily task-plan email', description: 'Email me my first task each morning when a plan is ready.' },
   { key: 'stage_guidance_emails', label: 'Stage guidance emails', description: 'Occasional guidance for your confirmed stage, at most once every 14 days.' },
 ];
