@@ -6,6 +6,7 @@
 //
 // Since 2026-11-17 it also sends the admins' new-signup notice (type
 // admin_new_signup), queued by a trigger on auth.users for every new account.
+// Since 2026-12-28 it sends the welcome email too (type member_welcome).
 //
 // Logs carry the row id, type and outcome only: never tokens or addresses.
 
@@ -20,6 +21,7 @@ import {
   renderAdminSignupNotice,
   type AdminSignupPayload,
 } from "../_shared/admin-signup-notice.ts";
+import { renderWelcomeEmail, WELCOME_EMAIL_TYPE } from "../_shared/welcome-email.ts";
 
 const RUN_BUDGET_MS = 40_000;
 const SEND_TIMEOUT_MS = 10_000;
@@ -44,6 +46,9 @@ interface Rendered {
   subject: string;
   html: string;
   text: string;
+  /** Set only on emails written as a person: the sender name and where replies go. */
+  fromName?: string;
+  replyTo?: string;
 }
 
 function resendSetup() {
@@ -59,6 +64,8 @@ function resendSetup() {
 /** One Resend send; returns its id (or null) and throws SendError on failure. */
 async function postToResend(rowId: string, index: number, to: string[], rendered: Rendered, sentSoFar: string[]): Promise<string | null> {
   const { apiKey, sender } = resendSetup();
+  const address = sender.match(/<([^>]+)>/)?.[1] ?? sender;
+  const from = rendered.fromName ? `${rendered.fromName} <${address}>` : sender;
   let response: Response;
   try {
     response = await fetch("https://api.resend.com/emails", {
@@ -70,7 +77,10 @@ async function postToResend(rowId: string, index: number, to: string[], rendered
         // Same key on every retry: Resend sends each email at most once.
         "Idempotency-Key": `auth-email-${rowId}-${index}`,
       },
-      body: JSON.stringify({ from: sender, to, subject: rendered.subject, html: rendered.html, text: rendered.text }),
+      body: JSON.stringify({
+        from, to, subject: rendered.subject, html: rendered.html, text: rendered.text,
+        ...(rendered.replyTo ? { reply_to: rendered.replyTo } : {}),
+      }),
     });
   } catch (error) {
     throw new SendError(`Resend request failed: ${error instanceof Error ? error.message : String(error)}`, false, sentSoFar);
@@ -132,7 +142,35 @@ async function sendAdminSignupNotice(row: OutboxRow, db: SupabaseClient): Promis
   return id ? [id] : [];
 }
 
+/** One welcome per confirmed account, written with the profile as it is now. */
+async function sendMemberWelcome(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
+  const userId = (row.payload as unknown as { user_id?: string })?.user_id;
+  if (!userId) throw new SendError("No user id in the welcome email", true, []);
+  const { data, error } = await db.auth.admin.getUserById(userId);
+  if (error && (error as { status?: number }).status !== 404) {
+    throw new SendError(`Could not read the account: ${error.message}`, false, []);
+  }
+  const user = error ? null : data?.user;
+  if (!user?.email) return []; // Deleted in the meantime: nobody to welcome.
+  const { data: profile, error: profileError } = await db
+    .from("profiles").select("full_name, username, founder_number").eq("id", userId).maybeSingle();
+  if (profileError) throw new SendError(`Could not read the profile: ${profileError.message}`, false, []);
+
+  const rendered = renderWelcomeEmail({
+    name: profile?.full_name || nameFromMetadata(user.user_metadata),
+    username: profile?.username ?? null,
+    founderNumber: profile?.founder_number ?? null,
+  });
+  const id = await postToResend(row.id, 0, [user.email], {
+    ...rendered,
+    fromName: "Javier from Creatives Takeover",
+    replyTo: "javier@creatives-takeover.com",
+  }, []);
+  return id ? [id] : [];
+}
+
 function sendOne(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
+  if (row.email_action_type === WELCOME_EMAIL_TYPE) return sendMemberWelcome(row, db);
   return row.email_action_type === ADMIN_SIGNUP_NOTICE_TYPE ? sendAdminSignupNotice(row, db) : sendAuthEmail(row);
 }
 
