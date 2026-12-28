@@ -1,0 +1,90 @@
+/* Night blue and periwinkle come from the reel itself, in both themes. */
+.reel-popup {
+  position: fixed;
+  z-index: 65;
+  bottom: calc(1rem + var(--reel-strip, 0px));
+  overflow: hidden;
+  background: #060911;
+  color: #fff;
+  border: 1px solid rgb(148 170 255 / 0.28);
+  border-radius: 18px;
+  box-shadow: 0 24px 60px -18px rgb(3 7 25 / 0.65);
+  animation: reel-popup-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes reel-popup-in {
+  from { opacity: 0; transform: translateY(20px); }
+}
+
+/* The stage gives way first, so the button stays on short screens. */
+.reel-popup--open {
+  --reel-h: min(474px, 58dvh, calc(100dvh - var(--reel-strip, 0px) - 204px));
+  right: 1rem;
+  width: max(232px, calc(var(--reel-h) * 0.5625));
+}
+.reel-popup__stage { position: relative; height: var(--reel-h); min-height: 180px; }
+.reel-popup__stage video { display: block; width: 100%; height: 100%; object-fit: cover; }
+.reel-popup__ending { position: absolute; inset: 0; }
+
+.reel-popup__round {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: rgb(6 9 17 / 0.72);
+  color: #fff;
+  border: 1px solid rgb(255 255 255 / 0.32);
+  transition: background-color 150ms;
+}
+.reel-popup__round:hover { background: #2c3a68; }
+.reel-popup__round svg { width: 20px; height: 20px; }
+.reel-popup__close { position: absolute; z-index: 2; top: 8px; right: 8px; background: #fff; color: #060911; }
+.reel-popup__close:hover { background: #d6e0ff; }
+.reel-popup__controls { position: absolute; z-index: 1; left: 8px; bottom: 8px; display: flex; gap: 8px; }
+
+.reel-popup__foot { padding: 12px 14px 14px; }
+.reel-popup--open .reel-popup__foot { text-align: center; }
+.reel-popup__title { font-weight: 700; font-size: 1rem; line-height: 1.25; }
+.reel-popup__line { font-size: 0.875rem; line-height: 1.4; color: #cbd5f5; }
+.reel-popup__join {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  margin-top: 8px;
+  border-radius: 12px;
+  background: #7b9fff;
+  color: #060911;
+  font-weight: 700;
+  transition: background-color 150ms;
+}
+.reel-popup__join:hover { background: #a3bcff; }
+.reel-popup :is(a, button):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* Phone, before tapping: a small card that leaves the page readable. */
+.reel-popup--small { left: 0.75rem; right: 0.75rem; display: flex; align-items: stretch; }
+.reel-popup--small .reel-popup__foot { flex: 1; min-width: 0; padding: 12px 14px; }
+.reel-popup--small :is(.reel-popup__title, .reel-popup__line) { padding-right: 44px; }
+.reel-popup__thumb { position: relative; flex: none; width: 84px; }
+.reel-popup__thumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 45%; }
+.reel-popup__thumb svg {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 38px;
+  height: 38px;
+  padding: 10px;
+  border-radius: 999px;
+  background: rgb(6 9 17 / 0.78);
+}
+
+@media (max-width: 767px) {
+  .reel-popup { bottom: calc(0.75rem + var(--reel-strip, 0px) + env(safe-area-inset-bottom, 0px)); }
+  .reel-popup--open { left: 0; right: 0; margin-inline: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .reel-popup { animation: none; }
+}
+@media print {
+  .reel-popup { display: none; }
+}

@@ -37,6 +37,7 @@ export function NewspaperSignupCard({ placement }: { placement: Placement }) {
     <aside
       ref={ref}
       aria-label="Create a free account"
+      data-signup-prompt=""
       className="mt-12 rounded-2xl border border-primary/30 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-8"
     >
       <h2 className="text-xl sm:text-2xl font-bold tracking-tight">Building something of your own?</h2>

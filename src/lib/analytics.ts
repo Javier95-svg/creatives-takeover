@@ -4,6 +4,7 @@ import { logWarn } from '@/lib/logger';
 import { captureFirstTouch, getDiscoveryTouch } from '@/lib/attribution';
 import { sanitizeAnalyticsValue } from '@/lib/analyticsSanitization';
 import { hasAnalyticsConsent, onConsentChange } from '@/lib/consent';
+import { reelPopupSignupProps } from '@/lib/reelPopupRecord';
 
 type AnalyticsProperties = Record<string, unknown>;
 
@@ -782,7 +783,7 @@ export const trackSignupStarted = ({ method }: { method: StoredAuthMethod }) =>
   captureEvent('signup_started', { method });
 
 export const trackSignupCompleted = (properties: SignupCompletedProps) =>
-  captureEvent('signup_completed', { ...properties, ...getDiscoveryTouch() });
+  captureEvent('signup_completed', { ...properties, ...getDiscoveryTouch(), ...reelPopupSignupProps() });
 
 export const persistAuthMethod = (method: StoredAuthMethod) => {
   if (typeof window === 'undefined') {

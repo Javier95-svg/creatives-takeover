@@ -24,8 +24,8 @@ export const CONSENT_VERSION = 2;
 /** A decision older than this is asked again. */
 export const CONSENT_MAX_AGE_DAYS = 365;
 
-/** Written by attribution.ts; must not survive a rejection. */
-const ATTRIBUTION_KEYS = ['ct_first_touch_v1', 'ct_posthog_first_touch_utms'];
+/** Written by attribution.ts and reelPopup.ts; must not survive a rejection. */
+const ATTRIBUTION_KEYS = ['ct_first_touch_v1', 'ct_posthog_first_touch_utms', 'ct_reel_popup_group_v1'];
 
 /** Durable analytics outbox (sessionStorage); must never silently replay after a rejection. */
 const EVENT_OUTBOX_KEY = 'ct_analytics_event_outbox_v1';

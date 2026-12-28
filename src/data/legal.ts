@@ -29,6 +29,8 @@ export const BROWSER_STORAGE: Array<{ name: string; provider: string; kind: Stor
   { name: "theme-preference", provider: "Creatives Takeover", kind: "functional", purpose: "Light or dark mode", lasts: "Until you clear it" },
   { name: "ct_account_context_v1:…", provider: "Creatives Takeover", kind: "functional", purpose: "Opens your workspace faster", lasts: "Until you sign out" },
   { name: "ct-public-list:…", provider: "Creatives Takeover", kind: "functional", purpose: "Shows Newspaper and Podcast lists at once", lasts: "Up to 14 days" },
+  { name: "ct_reel_popup_v1", provider: "Creatives Takeover", kind: "functional", purpose: "Remembers that you saw or closed our video, so it stays away", lasts: "Until you clear it" },
+  { name: "ct_reel_popup_group_v1", provider: "Creatives Takeover", kind: "analytics", purpose: "Which version of the site you see in a test, only if you accept", lasts: "Removed when you reject" },
   { name: "ph_…", provider: "PostHog", kind: "analytics", purpose: "Product analytics, only if you accept", lasts: "Removed when you reject" },
   { name: "AMP_…", provider: "Amplitude", kind: "analytics", purpose: "Product analytics, only if you accept", lasts: "Up to 12 months" },
   { name: "ct_first_touch_v1", provider: "Creatives Takeover", kind: "analytics", purpose: "How you first found us, only if you accept", lasts: "Removed when you reject" },

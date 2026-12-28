@@ -41,6 +41,7 @@ const RetentionEmailAttribution = lazy(() =>
     default: module.RetentionEmailAttribution,
   }))
 );
+const ReelPopupHost = lazy(() => import("@/components/reel-popup/ReelPopupHost"));
 const CookieConsentBanner = lazy(() =>
   import("@/components/consent/CookieConsentBanner").then((module) => ({
     default: module.CookieConsentBanner,
@@ -328,6 +329,13 @@ const EmbedAwareCookieConsent = () => {
   const location = useLocation();
   if (isEmbedPath(location.pathname)) return null;
   return <CookieConsentBanner />;
+};
+
+// Signed-out visitors only. Unmounting on sign-in removes the card at once.
+const GuestReelPopup = () => {
+  const { user, loading } = useAuth();
+  if (loading || user) return null;
+  return <ReelPopupHost />;
 };
 
 const DeferredGlobalFeatures = () => {
@@ -658,6 +666,7 @@ function App() {
                         </WorkspaceRouteFrame>
                         <Suspense fallback={null}>
                           <EmbedAwareCookieConsent />
+                          <GuestReelPopup />
                         </Suspense>
                     </UpgradePromptProvider>
                   </Suspense>
