@@ -35,6 +35,7 @@ import {
   type AttributionRpcClient,
 } from '@/lib/attribution';
 import { consumeOutputSignupContext } from '@/lib/outputSignupContext';
+import { isNewMemberSignIn, isRecentSignup } from '@/lib/newMember';
 
 interface AuthContextType {
   user: User | null;
@@ -67,18 +68,11 @@ const getDaysSinceSignup = (createdAt?: string | null): number => {
 // Defined at module scope (not inside handleSignIn) so the method literal stays out of
 // the identify() block that the PII test scans.
 const DEFAULT_SIGNUP_METHOD: SignupMethod = 'email';
-const SIGNUP_ATTRIBUTION_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 // Navigation must never stay in its loading skeleton indefinitely when a
 // session refresh is delayed by a captive network, an extension, or a stalled
 // auth request. A late session response is still accepted and hydrates the
 // signed-in UI normally.
 const AUTH_BOOTSTRAP_TIMEOUT_MS = 5_000;
-
-const isRecentSignup = (createdAt?: string | null): boolean => {
-  if (!createdAt) return false;
-  const createdMs = new Date(createdAt).getTime();
-  return !Number.isNaN(createdMs) && Date.now() - createdMs <= SIGNUP_ATTRIBUTION_MAX_AGE_MS;
-};
 
 const getSignupCompletedMethod = (provider?: string | null, storedMethod?: string | null) => {
   const rawMethod = (storedMethod || provider || '').toLowerCase();
@@ -281,16 +275,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
         });
       }
 
-      // FIX(retention): emit the PostHog `signup_completed` event off an explicit
-      // signup-intent marker (set when the user initiates signup), not the old
-      // `!profileExistedBeforeSignIn` heuristic. Since the June 2026 signup-trigger
-      // fix provisions the profile *during* signup, that heuristic was always false
-      // and the event silently stopped firing (~June 2026). The new-profile signal is
-      // kept as a fallback for the client-side createUserProfile path, and a per-user
-      // localStorage guard prevents double-counting.
+      // Emit `signup_completed` when the account itself is new. It used to depend on
+      // the browser's signup marker, which missed every Google and LinkedIn signup
+      // made without cookie consent or from the sign-in page (found 2026-12-28).
+      // The marker now only names the method. The per-user localStorage guard
+      // prevents double-counting.
       const signupIntentMethod = consumeSignupIntent();
       const isBrandNewProfile = !profileExistedBeforeSignIn && profileExists;
-      if (signupIntentMethod || isBrandNewProfile) {
+      if (isNewMemberSignIn(signedInUser)) {
         const signupGuardKey = `signup_completed_tracked_${userId}`;
         let alreadyTracked = false;
         try {
@@ -349,7 +341,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       // email, admin notification, and signup_completed sequence silently stopped sending
       // (last signup-time email in retention_email_log: 2026-05-31). New members' first
       // contact became whichever retention cron happened to run next, up to an hour later.
-      // Gate on the same signal `signup_completed` uses, bounded to accounts created in the
+      // Gate on the signup marker or a profile created here, bounded to accounts created in the
       // last 24h and guarded per user so a later sign-in can never resend.
       const isNewAccount =
         (signupIntentMethod !== null || isBrandNewProfile) && isRecentSignup(signedInUser.created_at);
