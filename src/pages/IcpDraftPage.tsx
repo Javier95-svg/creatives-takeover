@@ -13,6 +13,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
 import { captureEvent, trackICPUnlockedDraftOpened } from "@/lib/analytics";
 import { normalizeStoredArtifact } from "@/lib/icpDraftArtifacts";
+import { memberErrorMessage } from "@/lib/memberError";
 import { getIcpScorePublicUrl, upsertIcpScoreShare } from "@/lib/icpDraftSharing";
 import { IcpScoreShareModal } from "@/components/icp/IcpScoreShareModal";
 import { downloadIcpDraftDocx, downloadIcpDraftPdf } from "@/lib/icpDraftExport";
@@ -211,8 +212,8 @@ export default function IcpDraftPage() {
     try {
       const slug = await upsertIcpScoreShare({ userId: user.id, sourceId: draftId, card: scoreCard });
       return getIcpScorePublicUrl(slug);
-    } catch {
-      toast.error("Could not create a share link right now.");
+    } catch (error) {
+      toast.error(memberErrorMessage(error, "Could not create a share link right now."));
       return null;
     }
   };

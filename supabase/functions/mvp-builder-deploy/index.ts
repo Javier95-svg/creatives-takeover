@@ -110,6 +110,15 @@ serve(async (req) => {
     return jsonResponse({ ok: false, error: "Project not found", errorCode: "NOT_FOUND" }, 404);
   }
 
+  // Restricted account, unconfirmed email or daily limit: say why before charging.
+  const { data: refusal, error: refusalError } = await supabase.rpc("mvp_publish_refusal", { p_user_id: user.id, p_project_id: projectId });
+  if (refusalError) {
+    return jsonResponse({ ok: false, error: "Publishing is temporarily unavailable. Please try again shortly.", errorCode: "PUBLISH_CHECK_FAILED" }, 503);
+  }
+  if (refusal) {
+    return jsonResponse({ ok: false, error: refusal, errorCode: "PUBLISH_REFUSED" });
+  }
+
   const files = getLatestFiles(project);
   if (files.length === 0) {
     return jsonResponse({ ok: false, error: "Project has no deployable files", errorCode: "NO_FILES" }, 400);

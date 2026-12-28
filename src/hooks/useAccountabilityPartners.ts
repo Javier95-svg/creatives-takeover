@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { memberErrorMessage } from '@/lib/memberError';
 
 interface AccountabilityProfile {
   id: string;
@@ -222,7 +223,7 @@ export const useAccountabilityPartners = ({ autoLoad = true }: { autoLoad?: bool
       return { error: null };
     } catch (error: any) {
       console.error('Error sending partnership request:', error);
-      toast.error('Failed to send partnership request');
+      toast.error(memberErrorMessage(error, 'Failed to send partnership request'));
       return { error: error.message };
     }
   }, [user, fetchPartnerships]);

@@ -1,3 +1,4 @@
+import { memberErrorMessage } from "@/lib/memberError";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -470,7 +471,7 @@ const Account = () => {
       if (isUsernameConflict) {
         toast.error("That username is already taken. Please choose another one.");
       } else {
-        toast.error("Failed to update profile: " + error.message);
+        toast.error(memberErrorMessage(error, "Failed to update profile: " + error.message));
       }
     } finally {
       setLoading(false);

@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.190.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.55.0";
 import { Resend } from "npm:resend@2.0.0";
 import { checkPublicWebhookUrl } from "../_shared/public-url-guard.ts";
+import { escapeHtml } from "../_shared/email-voice.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -162,6 +163,10 @@ async function getPublishedPage(slug: string): Promise<WaitlistPageRow | null> {
     .maybeSingle();
 
   if (error || !data) return null;
+
+  // The service key skips the rule that hides a suspended member's pages.
+  const { data: hidden, error: hiddenError } = await supabaseAdmin.rpc("is_account_hidden", { p_user_id: data.user_id });
+  if (hiddenError || hidden) return null;
   return data as WaitlistPageRow;
 }
 
@@ -316,8 +321,8 @@ async function sendConfirmationEmail(page: WaitlistPageRow, email: string, first
   const subject = `You are on the ${productName} waitlist`;
   const html = `
     <div style="font-family: Arial, sans-serif; color: #0f172a; max-width: 560px; margin: 0 auto; line-height: 1.6;">
-      <h1 style="font-size: 24px; margin: 0 0 12px;">Thanks for joining, ${name}.</h1>
-      <p style="margin: 0 0 12px;">You are now on the <strong>${productName}</strong> waitlist.</p>
+      <h1 style="font-size: 24px; margin: 0 0 12px;">Thanks for joining, ${escapeHtml(name)}.</h1>
+      <p style="margin: 0 0 12px;">You are now on the <strong>${escapeHtml(productName)}</strong> waitlist.</p>
       <p style="margin: 0 0 12px;">We will send updates as we move toward launch.</p>
       <p style="margin: 18px 0 0; color: #334155;">- The Creatives Takeover Team</p>
     </div>
@@ -360,7 +365,6 @@ async function handleTrackView(payload: WaitlistPublicPayload, req: Request): Pr
 
   const sessionId = sanitizeText(payload.sessionId) || crypto.randomUUID();
   const variant = getVariant(payload.variant);
-  const customFields = sanitizeCustomFields(payload.customFields);
   const referrer = sanitizeText(payload.referrer) || sanitizeText(req.headers.get("referer"));
   const userAgent = sanitizeText(payload.userAgent) || sanitizeText(req.headers.get("user-agent"));
   const ipRaw = getClientIp(req);
@@ -426,7 +430,8 @@ async function handleSignup(payload: WaitlistPublicPayload, req: Request): Promi
     return jsonResponse({ ok: false, code: "INVALID_EMAIL", error: "Please provide a valid email." }, 400);
   }
 
-  const firstName = sanitizeText(payload.firstName);
+  const firstName = sanitizeText(payload.firstName).slice(0, 80);
+  const customFields = sanitizeCustomFields(payload.customFields);
   const consent = Boolean(payload.consent);
   const aiContent = (page.ai_content || {}) as Record<string, unknown>;
   const consentRequired = Boolean(aiContent.consentRequired);

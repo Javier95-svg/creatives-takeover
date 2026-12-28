@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { memberErrorMessage } from '@/lib/memberError';
 import { useAuth } from '@/contexts/AuthContext';
 import { trackActivity } from '@/lib/activity';
 import { trackArtifactShared } from '@/lib/artifactReferral';
@@ -95,7 +96,7 @@ export function useBizMapSharing({ sourceType, sourceId, getPayload }: UseBizMap
       return record;
     } catch (error) {
       console.error('Failed to prepare share record:', error);
-      toast.error('Unable to prepare a share link right now.');
+      toast.error(memberErrorMessage(error, 'Unable to prepare a share link right now.'));
       return null;
     } finally {
       setIsPreparing(false);
@@ -207,7 +208,7 @@ export function useBizMapSharing({ sourceType, sourceId, getPayload }: UseBizMap
       );
     } catch (error) {
       console.error('Failed to update share visibility:', error);
-      toast.error('Unable to update share visibility right now.');
+      toast.error(memberErrorMessage(error, 'Unable to update share visibility right now.'));
     } finally {
       setIsUpdatingVisibility(false);
     }
@@ -238,7 +239,7 @@ export function useBizMapSharing({ sourceType, sourceId, getPayload }: UseBizMap
       );
     } catch (error) {
       console.error('Failed to regenerate share link:', error);
-      toast.error('Unable to regenerate the share link right now.');
+      toast.error(memberErrorMessage(error, 'Unable to regenerate the share link right now.'));
     } finally {
       setIsPreparing(false);
     }

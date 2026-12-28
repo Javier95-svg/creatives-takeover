@@ -66,3 +66,30 @@ test('members read the reason for a refusal, and only that kind of database mess
   assert.equal(memberErrorMessage(null, 'x'), 'x');
   assert.equal(mapSignInError({ message: 'User is banned', code: 'user_banned' } as never), ACCOUNT_SUSPENDED);
 });
+
+const gaps = read('supabase/migrations/20261229150000_trust_gaps.sql');
+const attacks = read('supabase/tests/trust_attacks.sql');
+
+test('the attack file always undoes itself and never creates an account', () => {
+  assert.match(attacks, /RAISE EXCEPTION 'TRUST ATTACKS: ALL PASSED \(undone\)/);
+  assert.match(attacks, /RAISE EXCEPTION 'TRUST ATTACKS: % passed, these FAILED \(undone\)/);
+  assert.doesNotMatch(attacks, /INSERT INTO auth\.users/);
+  assert.doesNotMatch(attacks, /^\s*COMMIT/im);
+});
+
+test('only the publish functions can put an MVP online, and they ask before charging', () => {
+  assert.match(gaps, /a_guard_mvp_address_update BEFORE UPDATE ON public\.mvp_projects/);
+  for (const name of ['mvp-builder-publish', 'mvp-builder-deploy']) {
+    const source = read(`supabase/functions/${name}/index.ts`);
+    const asked = source.indexOf('rpc("mvp_publish_refusal"');
+    assert.ok(asked > 0 && asked < source.indexOf('await reserveMVPBuilderCredits('), name);
+  }
+});
+
+test('waitlist signups use their own fields, hide suspended owners and escape the email', () => {
+  const source = read('supabase/functions/waitlist-public-api/index.ts');
+  const signup = source.slice(source.indexOf('async function handleSignup'));
+  assert.ok(signup.indexOf('const customFields =') > 0 && signup.indexOf('const customFields =') < signup.indexOf('custom_fields: customFields'));
+  assert.match(source, /rpc\("is_account_hidden"/);
+  assert.match(source, /Thanks for joining, \$\{escapeHtml\(name\)\}/);
+});

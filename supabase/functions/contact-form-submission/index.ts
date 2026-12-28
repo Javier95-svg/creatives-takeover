@@ -295,7 +295,7 @@ const handler = async (req: Request): Promise<Response> => {
         subject: `📬 New Contact: ${reasonLabels[reason] || reason} from ${name}`
       });
       
-      // Build email payload - match the working notify-job-application pattern exactly
+      // Build email payload
       // Note: Resend v2.0.0 TypeScript SDK uses camelCase (replyTo), not snake_case (reply_to)
       const emailPayload: {
         from: string;
