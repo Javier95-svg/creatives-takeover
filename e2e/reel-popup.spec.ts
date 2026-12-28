@@ -61,6 +61,25 @@ test('the other half of the test never sees it', async ({ page }) => {
   await expect(popup(page)).toHaveCount(0);
 });
 
+test('the preview link shows it at once and remembers nothing', async ({ page }) => {
+  await visit(page, '/about?reel=preview', 0.9);
+  await expect(popup(page)).toBeVisible();
+  await popup(page).getByRole('button', { name: 'Close video' }).click();
+  await expect(popup(page)).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('ct_reel_popup_v1'))).toBeNull();
+});
+
+test('it sits in the middle, and a click outside closes it', async ({ page }) => {
+  await visit(page, '/about?reel=preview');
+  await page.clock.runFor(1000);
+  const card = (await popup(page).boundingBox())!;
+  const { width, height } = page.viewportSize()!;
+  expect(Math.abs(card.x + card.width / 2 - width / 2)).toBeLessThan(12);
+  expect(Math.abs(card.y + card.height / 2 - height / 2)).toBeLessThan(12);
+  await page.getByTestId('reel-popup-backdrop').click({ position: { x: 20, y: height / 2 } });
+  await expect(popup(page)).toHaveCount(0);
+});
+
 test('joining opens signup without the pop-up', async ({ page }) => {
   await visit(page, '/about');
   await scrollTo(page, 0.6);

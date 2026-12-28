@@ -12,7 +12,7 @@ import './reel-popup.css';
 interface Props {
   device: ReelPopupDevice;
   page: string;
-  onClose: (method: 'button' | 'escape') => void;
+  onClose: (method: 'button' | 'escape' | 'outside') => void;
   onJoin: (placement: 'button' | 'video') => void;
   onVideo: (event: 'reel_popup_played' | 'reel_popup_completed') => void;
 }
@@ -40,12 +40,13 @@ function useCookieStripHeight() {
 }
 
 /**
- * The reel card. It never dims or locks the page and never takes focus.
- * Desktop: a vertical card in the corner, playing muted. Phone: a small card
- * that opens to the vertical reel on tap.
+ * The reel card. Desktop: a vertical card in the middle of a dimmed page,
+ * playing muted. Phone: a small card at the bottom that opens to the same
+ * centred card on tap. Clicking outside closes it; the page still scrolls.
  */
 export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Props) {
   const video = useRef<HTMLVideoElement>(null);
+  const card = useRef<HTMLElement>(null);
   const reducedMotion = usePrefersReducedMotion();
   const { set: setAttribution } = useCTAAttribution();
   const [open, setOpen] = useState(device === 'desktop');
@@ -61,6 +62,14 @@ export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Pr
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+  // The centred card takes focus, so the keyboard reaches its buttons first, and gives it back.
+  useEffect(() => {
+    if (!open) return;
+    const before = document.activeElement;
+    card.current?.focus({ preventScroll: true });
+    return () => { if (before instanceof HTMLElement && before.isConnected) before.focus({ preventScroll: true }); };
+  }, [open]);
 
   // Desktop starts by itself, unless the visitor asked for less motion or data.
   // On a phone, opening the card is the request to play.
@@ -84,7 +93,11 @@ export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Pr
   };
 
   return (
+    <>
+    {open && <div className="reel-popup__backdrop" data-testid="reel-popup-backdrop" onClick={() => onClose('outside')} aria-hidden="true" />}
     <aside
+      ref={card}
+      tabIndex={-1}
       role="dialog"
       aria-modal="false"
       aria-label="The Founders' Compass, a short video about Creatives Takeover"
@@ -140,5 +153,6 @@ export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Pr
         <Link to={SIGNUP_PATH} onClick={() => join('button')} className="reel-popup__join">Join Today</Link>
       </div>
     </aside>
+    </>
   );
 }

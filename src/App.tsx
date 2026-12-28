@@ -332,8 +332,12 @@ const EmbedAwareCookieConsent = () => {
 };
 
 // Signed-out visitors only. Unmounting on sign-in removes the card at once.
+// `?reel=preview` shows it at once to anyone, for the team to look at. Nothing is counted.
+const reelPreview = new URLSearchParams(window.location.search).get('reel') === 'preview';
+
 const GuestReelPopup = () => {
   const { user, loading } = useAuth();
+  if (reelPreview) return <ReelPopupHost preview />;
   if (loading || user) return null;
   return <ReelPopupHost />;
 };

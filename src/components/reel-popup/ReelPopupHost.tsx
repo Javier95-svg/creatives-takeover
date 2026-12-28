@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import { captureEvent } from '@/lib/analytics';
+import { captureEvent as sendEvent } from '@/lib/analytics';
 import { getAnalyticsConsent } from '@/lib/consent';
 import {
   hasShownInterest,
@@ -35,12 +35,13 @@ const isBusyScreen = () => Boolean(document.getElementById('starting-result')) |
 /**
  * Watches a signed-out visit and decides when to show the reel (rules in
  * src/lib/reelPopup.ts). Mounted by App.tsx for signed-out visitors only, so
- * signing in removes it at once.
+ * signing in removes it at once. `preview` shows it straight away, with no
+ * events and nothing remembered.
  */
-export default function ReelPopupHost() {
+export default function ReelPopupHost({ preview = false }: { preview?: boolean }) {
   const { pathname } = useLocation();
   const allowed = isReelPopupPage(pathname);
-  const [device, setDevice] = useState<ReelPopupDevice | null>(null);
+  const [device, setDevice] = useState<ReelPopupDevice | null>(() => (preview ? deviceNow() : null));
   const visit = useRef({ seconds: 0, scroll: 0, pages: new Set<string>(), typedAt: -Infinity, decided: false });
   const shownAt = useRef(0);
 
@@ -63,6 +64,7 @@ export default function ReelPopupHost() {
   }, []);
 
   useEffect(() => {
+    if (preview) return;
     const tick = () => {
       const now = visit.current;
       if (document.visibilityState !== 'visible') return;
@@ -78,17 +80,17 @@ export default function ReelPopupHost() {
       if (!mayShowReelPopup()) return;
       const group = reelPopupGroup();
       const properties = { group, device: nextDevice, page: pathname, seconds: now.seconds, pages: now.pages.size, scroll: Math.round(now.scroll * 100) };
-      captureEvent('reel_popup_eligible', properties);
+      sendEvent('reel_popup_eligible', properties);
       if (group !== 'popup') return;
       const showing = recordReelPopupShown();
       shownAt.current = performance.now();
-      captureEvent('reel_popup_shown', { ...properties, showing });
-      captureEvent('signup_prompt_shown', { placement: REEL_POPUP_ID, page: pathname });
+      sendEvent('reel_popup_shown', { ...properties, showing });
+      sendEvent('signup_prompt_shown', { placement: REEL_POPUP_ID, page: pathname });
       setDevice(nextDevice);
     };
     const timer = window.setInterval(tick, 1000);
     return () => window.clearInterval(timer);
-  }, [allowed, pathname]);
+  }, [allowed, pathname, preview]);
 
   // Leaving for signup or a page it does not belong on puts it away for this visit.
   useEffect(() => {
@@ -96,21 +98,21 @@ export default function ReelPopupHost() {
   }, [allowed]);
 
   const track = useCallback((event: string, properties: Record<string, string | number> = {}) => {
-    captureEvent(event, { ...properties, device: device ?? 'desktop', page: pathname, seconds_visible: Math.round((performance.now() - shownAt.current) / 1000) });
-  }, [device, pathname]);
+    if (!preview) sendEvent(event, { ...properties, device: device ?? 'desktop', page: pathname, seconds_visible: Math.round((performance.now() - shownAt.current) / 1000) });
+  }, [device, pathname, preview]);
 
-  const close = useCallback((method: 'button' | 'escape') => {
-    hideReelPopup('closed');
+  const close = useCallback((method: 'button' | 'escape' | 'outside') => {
+    if (!preview) hideReelPopup('closed');
     track('reel_popup_dismissed', { method });
     setDevice(null);
-  }, [track]);
+  }, [preview, track]);
 
   const join = useCallback((placement: 'button' | 'video') => {
-    hideReelPopup('clicked');
+    if (!preview) hideReelPopup('clicked');
     track('reel_popup_cta_clicked', { placement });
-    captureEvent('conversion_cta_clicked', { cta: REEL_POPUP_ID, page: pathname });
+    if (!preview) sendEvent('conversion_cta_clicked', { cta: REEL_POPUP_ID, page: pathname });
     setDevice(null);
-  }, [pathname, track]);
+  }, [pathname, preview, track]);
 
   if (!device || !allowed) return null;
   return (
