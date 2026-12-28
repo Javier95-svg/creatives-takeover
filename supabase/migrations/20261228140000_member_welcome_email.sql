@@ -35,3 +35,27 @@ DROP TRIGGER IF EXISTS on_auth_user_confirmed_welcome ON auth.users;
 CREATE TRIGGER on_auth_user_confirmed_welcome
   AFTER INSERT OR UPDATE OF email_confirmed_at ON auth.users
   FOR EACH ROW EXECUTE FUNCTION public.queue_member_welcome_email();
+
+-- How the four designs compare. For us only: no member can read it.
+--   came_back: opened the site from a link in the email, signed in.
+--   did_something: within 7 days of the email, added a project, saved an ICP
+--   or demo, or spent credits on a tool.
+CREATE OR REPLACE VIEW public.welcome_email_results WITH (security_invoker = true) AS
+SELECT
+  l.template_key AS design,
+  count(*) FILTER (WHERE l.delivery_status = 'sent') AS sent,
+  count(*) FILTER (WHERE l.returned_at IS NOT NULL) AS came_back,
+  count(*) FILTER (WHERE l.delivery_status = 'sent' AND (
+    EXISTS (SELECT 1 FROM public.projects x WHERE x.user_id = l.user_id AND x.created_at BETWEEN l.sent_at AND l.sent_at + interval '7 days')
+    OR EXISTS (SELECT 1 FROM public.icp_analysis_results x WHERE x.user_id = l.user_id AND x.created_at BETWEEN l.sent_at AND l.sent_at + interval '7 days')
+    OR EXISTS (SELECT 1 FROM public.demo_studio_projects x WHERE x.owner_id = l.user_id AND x.created_at BETWEEN l.sent_at AND l.sent_at + interval '7 days')
+    OR EXISTS (SELECT 1 FROM public.credit_transactions x WHERE x.user_id = l.user_id AND x.amount < 0 AND x.created_at BETWEEN l.sent_at AND l.sent_at + interval '7 days')
+  )) AS did_something,
+  count(*) FILTER (WHERE l.unsubscribed) AS unsubscribed,
+  count(*) FILTER (WHERE l.delivery_status = 'failed' OR l.bounced_at IS NOT NULL) AS not_delivered,
+  count(*) FILTER (WHERE l.delivery_status = 'sent' AND l.sent_at > now() - interval '7 days') AS still_in_first_week
+FROM public.retention_email_log l
+WHERE l.sequence = 'welcome'
+GROUP BY l.template_key;
+REVOKE ALL ON public.welcome_email_results FROM PUBLIC, anon, authenticated;
+GRANT SELECT ON public.welcome_email_results TO service_role;

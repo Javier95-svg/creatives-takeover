@@ -1,16 +1,22 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { firstName, renderWelcomeEmail } from '../supabase/functions/_shared/welcome-email.ts';
+import { firstName, nextWelcomeDesign, renderWelcomeEmail, WELCOME_DESIGNS } from '../supabase/functions/_shared/welcome-email.ts';
 import { findVoiceViolations } from '../supabase/functions/_shared/email-voice.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
 const member = { name: 'Maya Torres', username: 'maya_torres', founderNumber: 512 };
+const tracking = { logId: '11111111-1111-4111-8111-111111111111', unsubscribeUrl: 'https://creatives-takeover.com/unsubscribe?user_id=u&token=t' };
 
 test('the welcome email keeps the house voice, with or without a name', () => {
-  for (const who of [member, { name: null, username: null, founderNumber: null }]) {
-    const email = renderWelcomeEmail(who);
-    assert.deepEqual(findVoiceViolations(`${email.subject} ${email.text}`), []);
+  for (const design of WELCOME_DESIGNS) for (const who of [member, { name: null, username: null, founderNumber: null }]) {
+    const email = renderWelcomeEmail(who, design, tracking);
+    // The privacy policy promises an unsubscribe link in every such email.
+    assert.match(email.html, /unsubscribe\?user_id=u&amp;token=t/);
+    assert.match(email.text, /unsubscribe\?user_id=u&token=t/);
+    // Every link back is tied to this send, or the designs cannot be compared.
+    for (const url of email.text.match(/https:\S+utm_\S+/g) ?? assert.fail('no link')) assert.match(url, /retention_email_id=11111111/);
+    assert.deepEqual(findVoiceViolations(`${email.subject} ${email.text}`.replace(/https:\S+/g, '')), []);
     assert.ok(email.subject.length < 60);
     assert.doesNotMatch(email.html + email.text, /undefined|null|Hi ,/);
   }
@@ -20,7 +26,16 @@ test('names are used only when they look like one, and are escaped', () => {
   assert.equal(firstName('Maya Torres'), 'Maya');
   assert.equal(firstName('José'), 'José');
   for (const odd of ['maya@x.com', 'user123', '<b>x</b>', '', null]) assert.equal(firstName(odd), null);
-  assert.doesNotMatch(renderWelcomeEmail({ ...member, name: '<script>alert(1)</script>' }).html, /<script>/);
+  for (const design of WELCOME_DESIGNS) {
+    assert.doesNotMatch(renderWelcomeEmail({ ...member, name: '<script>alert(1)</script>' }, design, tracking).html, /<script>/);
+  }
+});
+
+test('the four designs take turns and stay level', () => {
+  const sent: string[] = [];
+  for (let i = 0; i < 9; i += 1) sent.push(nextWelcomeDesign(sent));
+  assert.deepEqual(sent.slice(0, 5), [...WELCOME_DESIGNS, 'note']);
+  assert.equal(nextWelcomeDesign(['note', 'paths', 'founder_id', 'note']), 'first_step');
 });
 
 test('it is queued once, on confirmation, and can never block a signup', () => {

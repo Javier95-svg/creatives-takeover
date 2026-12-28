@@ -75,10 +75,10 @@ test('the OAuth callback never re-exchanges a code the client already consumed',
   assert.match(authCallbackSource, /if \(exchangeError && !\(await getSessionSafely\(\)\)\)/);
 });
 
-test('the welcome email is addressed with the provider-agnostic name', () => {
-  assert.match(authContextSource, /const signupDisplayName = resolveIdentityDisplayName\(signedInUser\.user_metadata\)/);
-  assert.match(authContextSource, /'send-welcome-email',\s*\{\s*body:\s*\{\s*email,\s*fullName: signupDisplayName/);
-  assert.doesNotMatch(authContextSource, /fullName: signedInUser\.user_metadata\?\.full_name \|\| ''/);
+test('the browser never sends the welcome email', () => {
+  // The server does, for every sign-in method (tests/welcome-email.test.ts).
+  // A second sender here would welcome people twice.
+  assert.doesNotMatch(authContextSource, /send-welcome-email/);
 });
 
 test('signup emails fire off the live new-account signal, not the dead isNewProfile flag', () => {
@@ -92,9 +92,9 @@ test('signup emails fire off the live new-account signal, not the dead isNewProf
   // Re-sending on a later sign-in must stay impossible.
   assert.match(authContextSource, /const signupEmailGuardKey = `signup_emails_sent_\$\{userId\}`/);
 
-  const welcomeInvokeIndex = authContextSource.indexOf("'send-welcome-email'");
+  const signupEventIndex = authContextSource.indexOf("triggerEmailSequenceEvent('signup_completed'");
   const newAccountGateIndex = authContextSource.indexOf('if (isNewAccount && !signupEmailsAlreadySent)');
-  assert.ok(newAccountGateIndex > 0 && welcomeInvokeIndex > newAccountGateIndex);
+  assert.ok(newAccountGateIndex > 0 && signupEventIndex > newAccountGateIndex);
 });
 
 test('X signups are attributed to X rather than falling back to email', () => {

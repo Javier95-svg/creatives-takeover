@@ -25,7 +25,6 @@ import {
   type SignupMethod,
 } from '@/lib/analytics';
 import { isAdminEmail } from '@/lib/admin';
-import { resolveIdentityDisplayName } from '@/lib/identityProfile';
 import { triggerEmailSequenceEvent } from '@/lib/emailSequences';
 import { clearAccountScopedStorage } from '@/lib/accountScopedStorage';
 import { keepUserIfUnchanged } from '@/lib/stableAuthUser';
@@ -361,22 +360,12 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
           // Guard is best-effort; a missing guard at worst re-sends once.
         }
 
-        // Provider metadata keys differ (LinkedIn OIDC has no `full_name`), so resolve the
-        // name the same way everywhere instead of reading one provider's key.
-        const signupDisplayName = resolveIdentityDisplayName(signedInUser.user_metadata);
-
+        // The welcome email is sent by the server since 2026-12-28 (trigger on
+        // auth.users, migration 20261228140000), not from here.
         // The admins' new-signup notice is sent by the server since 2026-11-17
         // (trigger on auth.users, migration 20261117050000), not from here.
         parallelTasks.push(
-          Promise.all([
-            supabase.functions.invoke('send-welcome-email', {
-              body: {
-                email,
-                fullName: signupDisplayName
-              }
-            }),
-            triggerEmailSequenceEvent('signup_completed', userId)
-          ]).catch(err => logError('Failed to send notification emails', err, { userId }))
+          triggerEmailSequenceEvent('signup_completed', userId).catch(err => logError('Failed to record the signup sequence event', err, { userId }))
         );
       }
 

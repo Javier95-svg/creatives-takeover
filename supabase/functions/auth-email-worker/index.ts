@@ -21,7 +21,14 @@ import {
   renderAdminSignupNotice,
   type AdminSignupPayload,
 } from "../_shared/admin-signup-notice.ts";
-import { renderWelcomeEmail, WELCOME_EMAIL_TYPE } from "../_shared/welcome-email.ts";
+import {
+  nextWelcomeDesign,
+  renderWelcomeEmail,
+  WELCOME_DESIGNS,
+  WELCOME_EMAIL_TYPE,
+  WELCOME_SEQUENCE,
+  type WelcomeDesign,
+} from "../_shared/welcome-email.ts";
 
 const RUN_BUDGET_MS = 40_000;
 const SEND_TIMEOUT_MS = 10_000;
@@ -49,6 +56,7 @@ interface Rendered {
   /** Set only on emails written as a person: the sender name and where replies go. */
   fromName?: string;
   replyTo?: string;
+  headers?: Record<string, string>;
 }
 
 function resendSetup() {
@@ -80,6 +88,7 @@ async function postToResend(rowId: string, index: number, to: string[], rendered
       body: JSON.stringify({
         from, to, subject: rendered.subject, html: rendered.html, text: rendered.text,
         ...(rendered.replyTo ? { reply_to: rendered.replyTo } : {}),
+        ...(rendered.headers ? { headers: rendered.headers } : {}),
       }),
     });
   } catch (error) {
@@ -142,7 +151,35 @@ async function sendAdminSignupNotice(row: OutboxRow, db: SupabaseClient): Promis
   return id ? [id] : [];
 }
 
-/** One welcome per confirmed account, written with the profile as it is now. */
+/** Same signature email-sequences checks on its unsubscribe route. */
+async function unsubscribeUrls(userId: string) {
+  const secret = Deno.env.get("EMAIL_SEQUENCE_UNSUBSCRIBE_SECRET")?.trim() || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!.trim();
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(userId));
+  const token = Array.from(new Uint8Array(signature)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  const query = `user_id=${encodeURIComponent(userId)}&token=${token}`;
+  return {
+    page: `https://creatives-takeover.com/unsubscribe?${query}`,
+    oneClick: `${Deno.env.get("SUPABASE_URL")}/functions/v1/email-sequences?unsubscribe=1&${query}`,
+  };
+}
+
+/** The design for this email. Stored before sending, so a retry keeps it. */
+async function assignWelcomeDesign(row: OutboxRow, userId: string, email: string, db: SupabaseClient): Promise<WelcomeDesign> {
+  const { data: sent, error } = await db.from("retention_email_log")
+    .select("id, template_key").eq("sequence", WELCOME_SEQUENCE).order("sent_at", { ascending: false }).limit(1000);
+  if (error) throw new SendError(`Could not read the welcome log: ${error.message}`, false, []);
+  const existing = sent?.find((entry) => entry.id === row.id)?.template_key;
+  if (WELCOME_DESIGNS.includes(existing)) return existing;
+  const design = nextWelcomeDesign((sent ?? []).map((entry) => entry.template_key));
+  const { error: insertError } = await db.from("retention_email_log").insert({
+    id: row.id, user_id: userId, email, sequence: WELCOME_SEQUENCE, template_key: design, delivery_status: "pending",
+  });
+  if (insertError) throw new SendError(`Could not store the welcome design: ${insertError.message}`, false, []);
+  return design;
+}
+
+/** One welcome per confirmed founder or builder, written with the profile as it is now. */
 async function sendMemberWelcome(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
   const userId = (row.payload as unknown as { user_id?: string })?.user_id;
   if (!userId) throw new SendError("No user id in the welcome email", true, []);
@@ -153,20 +190,41 @@ async function sendMemberWelcome(row: OutboxRow, db: SupabaseClient): Promise<st
   const user = error ? null : data?.user;
   if (!user?.email) return []; // Deleted in the meantime: nobody to welcome.
   const { data: profile, error: profileError } = await db
-    .from("profiles").select("full_name, username, founder_number").eq("id", userId).maybeSingle();
+    .from("profiles").select("full_name, username, founder_number, user_type").eq("id", userId).maybeSingle();
   if (profileError) throw new SendError(`Could not read the profile: ${profileError.message}`, false, []);
 
+  // Investors, mentors and marketplace accounts have their own setup.
+  if (profile?.user_type && !["founder", "builder"].includes(profile.user_type)) return [];
+
+  const design = await assignWelcomeDesign(row, userId, user.email, db);
+  const unsubscribe = await unsubscribeUrls(userId);
   const rendered = renderWelcomeEmail({
     name: profile?.full_name || nameFromMetadata(user.user_metadata),
     username: profile?.username ?? null,
     founderNumber: profile?.founder_number ?? null,
-  });
-  const id = await postToResend(row.id, 0, [user.email], {
-    ...rendered,
-    fromName: "Javier from Creatives Takeover",
-    replyTo: "javier@creatives-takeover.com",
-  }, []);
-  return id ? [id] : [];
+  }, design, { logId: row.id, unsubscribeUrl: unsubscribe.page });
+  try {
+    const id = await postToResend(row.id, 0, [user.email], {
+      ...rendered,
+      fromName: "Javier from Creatives Takeover",
+      replyTo: "javier@creatives-takeover.com",
+      headers: {
+        "List-Unsubscribe": `<${unsubscribe.oneClick}>`,
+        "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+      },
+    }, []);
+    // The email is out: a failed update must not send it again.
+    const { error: logError } = await db.from("retention_email_log")
+      .update({ delivery_status: "sent", resend_id: id, sent_at: new Date().toISOString() }).eq("id", row.id);
+    if (logError) console.error(`auth-email-worker: welcome log ${row.id} not updated: ${logError.message}`);
+    return id ? [id] : [];
+  } catch (error) {
+    // A refused address is recorded here, not raised: ai-provider-health
+    // reports every failed row of this queue as a broken sign-in email.
+    if (!(error instanceof SendError) || !error.permanent) throw error;
+    await db.from("retention_email_log").update({ delivery_status: "failed", send_error: error.message.slice(0, 500) }).eq("id", row.id);
+    return [];
+  }
 }
 
 function sendOne(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
