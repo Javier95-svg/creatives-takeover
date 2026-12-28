@@ -8342,36 +8342,6 @@ export type Database = {
           },
         ]
       }
-      value_proposition_images: {
-        Row: {
-          alt_text: string | null
-          created_at: string | null
-          id: string
-          image_url: string
-          is_active: boolean | null
-          position: number
-          updated_at: string | null
-        }
-        Insert: {
-          alt_text?: string | null
-          created_at?: string | null
-          id?: string
-          image_url: string
-          is_active?: boolean | null
-          position: number
-          updated_at?: string | null
-        }
-        Update: {
-          alt_text?: string | null
-          created_at?: string | null
-          id?: string
-          image_url?: string
-          is_active?: boolean | null
-          position?: number
-          updated_at?: string | null
-        }
-        Relationships: []
-      }
       vc_views: {
         Row: {
           id: string
