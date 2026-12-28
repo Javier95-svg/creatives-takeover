@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { trackActivity } from '@/lib/activity';
-import { trackShareLinkViewed, trackShareLinkConverted } from '@/lib/analytics';
+import { buildArtifactReferralPath, trackArtifactReferralClicked, trackArtifactViewed } from '@/lib/artifactReferral';
 import {
   getBizMapLinkedInPostText,
   getBizMapLinkedInShareUrl,
@@ -19,6 +19,13 @@ import {
   isPMFSharedSnapshot,
   type BizMapSharedOutputRecord,
 } from '@/lib/bizmapSharing';
+
+/** The next step opens the tool that made this result. */
+const NEXT_STEP: Record<BizMapSharedOutputRecord['source_type'], { heading: string; body: string; button: string }> = {
+  icp: { heading: 'Who is your first customer?', body: 'Describe your idea and get a score, a customer profile and the biggest risk to check first.', button: 'Score your idea' },
+  pmf: { heading: 'Do people want what you are building?', body: 'PMF Lab turns what customers tell you into a score, the proof you are missing and the next test to run.', button: 'Try PMF Lab' },
+  gtm: { heading: 'How will your first customers find you?', body: 'GTM Strategist turns your audience and offer into channels, messages and a week-by-week plan.', button: 'Try GTM Strategist' },
+};
 
 function SourceBadge({ sourceType }: { sourceType: BizMapSharedOutputRecord['source_type'] }) {
   return (
@@ -51,7 +58,7 @@ export default function SharedBizMapOutputPage() {
             sourceType: data.source_type,
             visibility: data.visibility,
           });
-          trackShareLinkViewed({ slug, shareId: data.id, sourceType: data.source_type });
+          trackArtifactViewed(data.source_type);
         }
       } catch (error) {
         console.error('Failed to load shared output:', error);
@@ -100,36 +107,26 @@ export default function SharedBizMapOutputPage() {
     });
   };
 
-  const handleCTA = async () => {
-    if (!record) return;
-    await trackActivity('bizmap_shared_output_cta_clicked', {
-      slug: record.slug,
-      shareId: record.id,
-      sourceType: record.source_type,
-    });
-    trackShareLinkConverted({ slug: record.slug, shareId: record.id, sourceType: record.source_type });
-  };
-
-  const robots = record?.visibility === 'public'
-    ? 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1'
-    : 'noindex,nofollow,max-image-preview:large,max-snippet:-1,max-video-preview:-1';
-  const description = record ? getBizMapShareDescription(record) : 'Shared BizMap AI output from Creatives Takeover.';
+  // Shared by link, not for search: these pages never ask to be indexed.
+  const robots = 'noindex,nofollow';
+  const next = NEXT_STEP[record?.source_type ?? 'pmf'];
+  const description = record ? getBizMapShareDescription(record) : 'A result shared from Creatives Takeover.';
 
   return (
     <div className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(59,130,246,0.08),transparent_35%),linear-gradient(180deg,rgba(248,250,252,0.98),rgba(241,245,249,0.95))] text-foreground dark:bg-[radial-gradient(circle_at_top,rgba(56,189,248,0.14),transparent_32%),linear-gradient(180deg,rgba(2,6,23,1),rgba(3,7,18,0.98))] dark:text-white">
       <Helmet>
-        <title>{record ? `${record.title} | Creatives Takeover` : 'Shared BizMap Output | Creatives Takeover'}</title>
+        <title>{record ? `${record.title} | Creatives Takeover` : 'Shared result | Creatives Takeover'}</title>
         <meta name="description" content={description} />
         <meta name="robots" content={robots} />
         <meta name="googlebot" content={robots} />
         {pageUrl ? <link rel="canonical" href={pageUrl} /> : null}
         <meta property="og:type" content="article" />
-        <meta property="og:title" content={record?.title ?? 'Shared BizMap Output'} />
+        <meta property="og:title" content={record?.title ?? 'Shared result'} />
         <meta property="og:description" content={description} />
         {pageUrl ? <meta property="og:url" content={pageUrl} /> : null}
         <meta property="og:site_name" content="Creatives Takeover" />
         <meta name="twitter:card" content="summary_large_image" />
-        <meta name="twitter:title" content={record?.title ?? 'Shared BizMap Output'} />
+        <meta name="twitter:title" content={record?.title ?? 'Shared result'} />
         <meta name="twitter:description" content={description} />
       </Helmet>
 
@@ -138,27 +135,29 @@ export default function SharedBizMapOutputPage() {
           <Link to="/" className="text-sm font-semibold tracking-[0.18em] text-muted-foreground uppercase dark:text-muted-foreground">
             Creatives Takeover
           </Link>
-          <Button asChild onClick={handleCTA} className="gap-2">
-            <Link to={`/signup?returnTo=${encodeURIComponent('/bizmap-ai')}&shared_output=${encodeURIComponent(slug ?? '')}`}>
-              Build your own
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </Button>
+          {record ? (
+            <Button asChild className="shrink-0 gap-2">
+              <Link to={buildArtifactReferralPath(record.source_type)} onClick={() => trackArtifactReferralClicked(record.source_type, 'header')}>
+                {next.button}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </Button>
+          ) : null}
         </div>
 
         {loading ? (
           <div className="flex flex-1 items-center justify-center">
             <div className="rounded-3xl border border-border/60 bg-background/70 px-6 py-5 text-sm text-muted-foreground shadow-sm">
-              Loading shared output...
+              Loading...
             </div>
           </div>
         ) : !record ? (
           <div className="flex flex-1 items-center justify-center">
             <div className="max-w-lg rounded-5xl border border-border/60 bg-background/80 p-8 text-center shadow-sm">
               <p className="text-sm font-semibold uppercase tracking-[0.18em] text-muted-foreground dark:text-muted-foreground">Share link unavailable</p>
-              <h1 className="mt-4 text-3xl font-semibold">This BizMap output is no longer public.</h1>
+              <h1 className="mt-4 text-3xl font-semibold text-foreground">This result is no longer shared.</h1>
               <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                The founder may have disabled the share link or replaced it with a newer version.
+                The owner may have turned off the link or replaced it with a newer one.
               </p>
             </div>
           </div>
@@ -177,7 +176,7 @@ export default function SharedBizMapOutputPage() {
               <h1 className="mt-5 max-w-3xl text-3xl font-semibold tracking-tight sm:text-4xl">
                 {record.title}
               </h1>
-              <p className="mt-4 max-w-3xl text-base leading-relaxed text-muted-foreground">
+              <p className="mt-4 text-base leading-relaxed text-muted-foreground">
                 {record.summary}
               </p>
 
@@ -346,43 +345,20 @@ export default function SharedBizMapOutputPage() {
             ) : null}
 
             <section className="rounded-5xl border border-border/60 bg-slate-950 px-6 py-8 text-white shadow-sm dark:bg-slate-900">
-              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-info">Build your own</p>
-              <h2 className="mt-3 text-2xl font-semibold">Turn your idea into a real founder output.</h2>
-              <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
-                Creatives Takeover helps founders generate ICPs, validation reports, GTM strategies, and the next action to move through BizMap AI with real momentum.
-              </p>
-              <div className="mt-6 flex flex-wrap gap-3">
-                <Button asChild onClick={handleCTA} className="gap-2 bg-white text-foreground hover:bg-muted">
-                  <Link to={`/signup?returnTo=${encodeURIComponent('/bizmap-ai')}&shared_output=${encodeURIComponent(record.slug)}`}>
-                    Start free
-                    <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </Button>
-                <Button asChild variant="outline" className="gap-2 border-white/20 text-white hover:bg-white/10 hover:text-white">
-                  <Link to="/bizmap-ai">Explore BizMap AI</Link>
-                </Button>
-              </div>
+              <h2 className="text-2xl font-semibold">{next.heading}</h2>
+              <p className="mt-3 text-sm leading-relaxed text-slate-300">{next.body}</p>
+              <Button asChild className="mt-6 gap-2 bg-white text-slate-950 hover:bg-slate-200">
+                <Link to={buildArtifactReferralPath(record.source_type)} onClick={() => trackArtifactReferralClicked(record.source_type, 'footer')}>
+                  {next.button}
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+              <p className="mt-6 text-xs text-slate-400">Made with Creatives Takeover</p>
             </section>
           </div>
         )}
       </main>
 
-      {/* Sticky conversion bar — visible to viewers who haven't signed up */}
-      {record && (
-        <div className="fixed bottom-0 left-0 right-0 z-50 border-t border-border/60 bg-background/95 backdrop-blur-md px-4 py-3">
-          <div className="mx-auto max-w-5xl flex items-center justify-between gap-4">
-            <p className="text-sm text-muted-foreground hidden sm:block">
-              Build your own plan in 5 minutes — free.
-            </p>
-            <Button asChild onClick={handleCTA} className="gap-2 rounded-full px-6 ml-auto shrink-0">
-              <Link to={`/signup?returnTo=${encodeURIComponent('/bizmap-ai')}&shared_output=${encodeURIComponent(record.slug)}`}>
-                Start free — no credit card
-                <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

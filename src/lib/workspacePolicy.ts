@@ -13,7 +13,7 @@ const FLOW_ROUTES = ['/auth', '/auth/callback', '/login', '/signup', '/sign-up',
 const OWN_LAYOUT_ROUTES = ['/demo', '/newspaper/rss.xml', '/stories/rss.xml',
   '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey'];
 /** Published outputs: launch pages, waitlists, public demos, surveys, shared drafts and scores. */
-const PUBLIC_OUTPUT_PREFIXES = ['/p/', '/w/', '/demo/', '/pmf-survey/', '/idea/', '/icp/draft/'];
+const PUBLIC_OUTPUT_PREFIXES = ['/p/', '/w/', '/demo/', '/pmf-survey/', '/idea/', '/share/', '/icp/draft/'];
 /** Any public, embed or share segment marks a page made for outside viewers. */
 const PUBLIC_OUTPUT_SEGMENT = /(^|\/)(public|embed|share)(\/|$)/;
 

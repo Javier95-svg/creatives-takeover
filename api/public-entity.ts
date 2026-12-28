@@ -16,7 +16,7 @@ const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? 'https://rcjlaybjnozqbsoxz
 const SUPABASE_KEY = process.env.VITE_SUPABASE_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '';
 const apiHeaders = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' };
 
-type EntityType = 'marketplace' | 'service' | 'mentor' | 'cofounder' | 'profile' | 'launch' | 'launches' | 'demo';
+type EntityType = 'marketplace' | 'service' | 'mentor' | 'cofounder' | 'profile' | 'launch' | 'launches' | 'demo' | 'score' | 'shared';
 
 async function getJson(path: string): Promise<any> {
   const response = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, { headers: apiHeaders });
@@ -217,6 +217,50 @@ async function findPublicProfile(username: string): Promise<any | null> {
   return Array.isArray(loose) && loose[0] ? loose[0] : null;
 }
 
+const clip = (value: unknown, max: number) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+
+const sharedPage = (path: string, title: string, description: string, image?: string): PublicSeoDocument => ({
+  title, description, canonical: `${SITE_ORIGIN}${path}`, indexable: false,
+  ...(image ? { image, imageWidth: 1200, imageHeight: 630 } : {}),
+  schema: { '@context': 'https://schema.org', '@type': 'WebPage', name: title, url: `${SITE_ORIGIN}${path}` },
+  fallbackHtml: `<article><h1>${escapeHtml(title)}</h1><p>${escapeHtml(description)}</p></article>`,
+});
+
+/**
+ * An idea score someone chose to share. Guests' scores come from the edge
+ * function and members' from the shared-results lookup; both hand over the card
+ * only. If neither store answers, the page still opens with a plain preview:
+ * a hiccup must not turn a link someone posted into "Page not found".
+ */
+async function scoreDocument(slug: string): Promise<PublicSeoDocument | null> {
+  const path = `/idea/${slug}`;
+  const unavailable = sharedPage(path, 'A startup idea score', 'See how this startup idea scored on Creatives Takeover.');
+  let card: any = null;
+  try {
+    const response = await fetch(`${SUPABASE_URL}/functions/v1/guest-activation-artifacts`, {
+      method: 'POST', headers: apiHeaders, body: JSON.stringify({ operation: 'read_score', shareSlug: slug }),
+    });
+    if (response.status >= 500 || response.status === 429) return unavailable;
+    if (response.ok) card = (await response.json())?.scoreCard ?? null;
+  } catch { return unavailable; }
+  if (!card) {
+    const shared = await postRpc('get_shared_output_v1', { p_slug: slug });
+    if (shared?.source_type === 'icp_score') card = shared.snapshot?.scoreCard ?? null;
+  }
+  if (!card || typeof card.displayScore !== 'number') return null;
+  const about = clip(card.idea || card.roleLine, 110);
+  return sharedPage(path, `This startup idea scored ${card.displayScore}/100`,
+    [about, clip(card.verdictLabel, 40)].filter(Boolean).join(' · ') || 'Score your own idea free.',
+    `${SITE_ORIGIN}/og/idea/${slug}`);
+}
+
+/** A PMF Lab or GTM Strategist result shared by link. Always out of search. */
+async function sharedDocument(slug: string): Promise<PublicSeoDocument | null> {
+  const shared = await postRpc('get_shared_output_v1', { p_slug: slug });
+  if (!shared || shared.source_type === 'icp_score') return null;
+  return sharedPage(`/share/${slug}`, clip(shared.title, 90), clip(shared.summary, 160));
+}
+
 /** A shared demo gets its own title and preview card, and stays out of search: it is a founder's draft, not our content. */
 async function demoDocument(publicId: string): Promise<PublicSeoDocument | null> {
   if (!/^[A-Za-z0-9_-]{4,64}$/.test(publicId)) return null;
@@ -251,6 +295,8 @@ async function loadDocument(type: EntityType, slug: string, rawSlug: string = sl
     return project ? launchDocument(project) : null;
   }
   if (type === 'demo') return demoDocument(rawSlug);
+  if (type === 'score') return scoreDocument(slug);
+  if (type === 'shared') return sharedDocument(slug);
   if (type === 'service') {
     // Column grants on services (Nov 2026): select=* is denied for anon, so name the columns serviceDocument reads.
     const rows = await getJson(`services?slug=eq.${encodeURIComponent(slug)}&is_active=eq.true&select=slug,name,description,category,delivered_by_name,banner_url&limit=1`);
@@ -277,7 +323,7 @@ export default async function handler(request: Request): Promise<Response> {
   const slug = rawSlug.toLowerCase();
   const shellResponse = await fetch(`${url.origin}/index.html`, { headers: { 'x-public-entity': '1' } });
   const shell = await shellResponse.text();
-  if (!SUPABASE_KEY || !['marketplace', 'service', 'mentor', 'cofounder', 'profile', 'launch', 'launches', 'demo'].includes(type)) {
+  if (!SUPABASE_KEY || !['marketplace', 'service', 'mentor', 'cofounder', 'profile', 'launch', 'launches', 'demo', 'score', 'shared'].includes(type)) {
     return new Response(shell, { status: 500, headers: { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex' } });
   }
   const document = await loadDocument(type, slug, rawSlug);
@@ -302,7 +348,8 @@ export default async function handler(request: Request): Promise<Response> {
     status: 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
-      'cache-control': 'public, s-maxage=300, stale-while-revalidate=3600',
+      // A link its owner turned off should stop previewing within a minute.
+      'cache-control': type === 'score' || type === 'shared' ? 'public, s-maxage=60' : 'public, s-maxage=300, stale-while-revalidate=3600',
       'x-robots-tag': document.indexable === false ? 'noindex,follow' : 'index,follow',
     },
   });

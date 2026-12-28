@@ -5,7 +5,7 @@ import SEO from '@/components/SEO';
 import DemoPlayer from '@/components/demo-studio/player/DemoPlayer';
 import { getPublicDemo } from '@/lib/demoStudio/api';
 import type { PublicDemo } from '@/lib/demoStudio/types';
-import { buildArtifactReferralPath, trackArtifactReferralClicked } from '@/lib/artifactReferral';
+import { buildArtifactReferralPath, trackArtifactReferralClicked, trackArtifactViewed } from '@/lib/artifactReferral';
 
 export default function PublicDemoPage() {
   const { publicId } = useParams<{ publicId: string }>();
@@ -26,6 +26,7 @@ export default function PublicDemoPage() {
         }
         setData(result);
         setState('ready');
+        trackArtifactViewed('demo');
       } catch {
         if (active) setState('missing');
       }

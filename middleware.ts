@@ -76,22 +76,25 @@ export default async function middleware(request: Request): Promise<Response | u
 
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/bizmap_shared_outputs?slug=eq.${encodeURIComponent(icpSlug)}&source_type=eq.icp&visibility=in.(unlisted,public)&select=title,summary&limit=1`,
+      `${SUPABASE_URL}/rest/v1/rpc/get_shared_output_v1`,
       {
+        method: 'POST',
         headers: {
           apikey: SUPABASE_KEY,
           Authorization: `Bearer ${SUPABASE_KEY}`,
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({ p_slug: icpSlug }),
       },
     );
 
-    const records = (await res.json()) as Array<{ title: string; summary: string }>;
-    const record = records[0];
-    if (!record) return undefined;
+    if (!res.ok) return undefined;
+    const record = (await res.json()) as { source_type: string; title: string; summary: string } | null;
+    if (record?.source_type !== 'icp') return undefined;
 
     const title = esc(`${record.title} — ICP Draft`);
     const description = esc(record.summary);
-    const ogImage = `${url.origin}/api/og-icp?slug=${encodeURIComponent(icpSlug)}`;
+    const ogImage = `${url.origin}/og/icp/${encodeURIComponent(icpSlug)}`;
     const cardUrl = esc(url.href);
     const siteName = 'Creatives Takeover';
 

@@ -40,7 +40,7 @@ import {
 import { canPublishDemo, getPublishedDemoCap } from './plan';
 import { getDemoReadiness } from './readiness';
 import { normalizePlan } from '@/config/planPermissions';
-import { trackDemoStudioFunnel } from '@/lib/analytics';
+import { trackDemoStudioFunnel, trackShareLinkCreated } from '@/lib/analytics';
 
 const PROJECTS = 'demo_studio_projects' as any;
 const DEMOS = 'demo_studio_demos' as any;
@@ -470,6 +470,7 @@ export async function publishDemo(
   const published = unwrap(result) as unknown as DemoStudioDemo;
   if (existing?.status !== 'published') {
     trackDemoStudioFunnel('demo_published', { demoId: id, projectId: published.project_id });
+    trackShareLinkCreated({ artifact_type: 'demo' });
   }
   return published;
 }

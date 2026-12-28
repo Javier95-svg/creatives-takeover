@@ -94,9 +94,13 @@
     { "source": "/profile/:slug", "destination": "/api/public-entity?type=profile&slug=:slug" },
     { "source": "/p/:slug", "destination": "/api/public-entity?type=launch&slug=:slug" },
     { "source": "/demo/:slug", "destination": "/api/public-entity?type=demo&slug=:slug" },
+    { "source": "/idea/:slug", "destination": "/api/public-entity?type=score&slug=:slug" },
+    { "source": "/share/:slug", "destination": "/api/public-entity?type=shared&slug=:slug" },
     { "source": "/launches", "destination": "/api/public-entity?type=launches" },
     { "source": "/launches/", "destination": "/api/public-entity?type=launches" },
     { "source": "/og/demo/:publicId", "destination": "/api/og-demo?id=:publicId" },
+    { "source": "/og/idea/:slug", "destination": "/api/og-icp?idea=:slug" },
+    { "source": "/og/icp/:slug", "destination": "/api/og-icp?slug=:slug" },
     { "source": "/og/p/:slug", "destination": "/api/og-launch?slug=:slug" },
     { "source": "/og/profile/:username", "destination": "/api/og-profile?username=:username" },
     { "source": "/newspaper/:slug", "destination": "/api/newspaper-og?slug=:slug" },
@@ -106,7 +110,7 @@
     { "source": "/sitemap-published.xml", "destination": "/api/sitemap-published" },
     { "source": "/startup-pedia/topics/:topic", "destination": "/app-shell.html" },
     {
-      "source": "/((?:about|accelerator-hunt|accelerator-terms|account|accountability|admin|ai-goals|app-entry|apply|auth|bizmap-ai|build|client-acquisition|co-founder|cohort|cohort-analytica|cohort-summary|community|contact|cookie-settings|core-metrics|dashboard|data-privacy|decision-sprint|demo|demo-calls|demo-studio|demo-studio-try|directories|email-templates|embed|enterprise|faq|files|first-customer-sprint|focus-funnel|for-founders|for-investors|forgot-password|founder-id|go-to-market|gtm-strategist|icp|icp-builder|idea|insighta|insighta-test|investor-updates|investors|join|launches|launchpad|login|marketplace|mentor|mentorship|messages|mvp-builder|mvp-scope|newspaper|onboarding|p|pitch-deck-analyzer|pmf-lab|pmf-survey|podcast|pricing|privacy-policy|profile|project-setup|projects-dashboard|prompt-library|prototypes|purchase-history|rag-test|referral-program|research-opt-out|reset-password|resources|rooms|routine|saved-mentors|services|settings|setup-quiz|sign-up|signup|software|start|startup-guide|stories|subscription-success|tasks|tech-stack|terms|test-phase1|traction-engine|unsubscribe|validate|vc-search|w|waitlist|waitlist-maker|weekly-mission)(?:/.*)?)",
+      "source": "/((?:about|accelerator-hunt|accelerator-terms|account|accountability|admin|ai-goals|app-entry|apply|auth|bizmap-ai|build|client-acquisition|co-founder|cohort|cohort-analytica|cohort-summary|community|contact|cookie-settings|core-metrics|dashboard|data-privacy|decision-sprint|demo|demo-calls|demo-studio|demo-studio-try|directories|email-templates|embed|enterprise|faq|files|first-customer-sprint|focus-funnel|for-founders|for-investors|forgot-password|founder-id|go-to-market|gtm-strategist|icp|icp-builder|idea|insighta|insighta-test|investor-updates|investors|join|launches|launchpad|login|marketplace|mentor|mentorship|messages|mvp-builder|mvp-scope|newspaper|onboarding|p|pitch-deck-analyzer|pmf-lab|pmf-survey|podcast|pricing|privacy-policy|profile|project-setup|projects-dashboard|prompt-library|prototypes|purchase-history|rag-test|referral-program|research-opt-out|reset-password|resources|rooms|routine|saved-mentors|services|settings|setup-quiz|share|sign-up|signup|software|start|startup-guide|stories|subscription-success|tasks|tech-stack|terms|test-phase1|traction-engine|unsubscribe|validate|vc-search|w|waitlist|waitlist-maker|weekly-mission)(?:/.*)?)",
       "destination": "/app-shell.html"
     }
   ],

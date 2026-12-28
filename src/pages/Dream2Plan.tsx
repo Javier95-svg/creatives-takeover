@@ -37,7 +37,6 @@ import {
   trackBizMapDemoStarted,
   trackBizMapDemoCompleted,
   trackBizMapDemoConverted,
-  trackShareLinkCreated,
 } from "@/lib/analytics";
 import { FounderOSIntegration } from "@/components/bizmap/FounderOSIntegration";
 import { useFounderOSIntegration } from "@/hooks/useFounderOSIntegration";
@@ -381,7 +380,6 @@ const BizMapAI = () => {
           if (!hasShownSharePromptRef.current) {
             hasShownSharePromptRef.current = true;
             const shareUrl = `${window.location.origin}/bizmap-ai?session=${currentSessionId}`;
-            trackShareLinkCreated({ userId: user?.id, sessionId: currentSessionId });
             toast.success('Your BizMap plan is saved!', {
               description: 'Share it with your co-founder or advisor.',
               duration: 8000,

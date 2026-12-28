@@ -4,6 +4,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { trackArtifactShared } from "@/lib/artifactReferral";
 import { getSafeLocalStorage } from "@/lib/safeStorage";
 import { buildIcpShareText, buildIcpXShareUrl, type IcpScoreCard } from "@/lib/icpScoreCard";
 
@@ -71,12 +72,20 @@ export function IcpScoreShareModal({ card, onResolveUrl, autoOpenKey }: IcpScore
     return () => clearTimeout(timer);
   }, [autoOpenKey]);
 
+  /*
+   * The public link is made only when someone asks for it: Copy score link,
+   * LinkedIn or Facebook. This window opens by itself, so making the link on
+   * open published every guest's idea without a choice.
+   */
   const ensureUrl = async (): Promise<string | null> => {
     if (url) return url;
     setResolving(true);
     try {
       const resolved = await onResolveUrl();
-      if (resolved) setUrl(resolved);
+      if (resolved) {
+        setUrl(resolved);
+        trackArtifactShared("icp");
+      }
       return resolved;
     } catch {
       toast.error("Could not create the score link. You can still download the PNG or share on X.");
@@ -85,13 +94,6 @@ export function IcpScoreShareModal({ card, onResolveUrl, autoOpenKey }: IcpScore
       setResolving(false);
     }
   };
-
-  // Minted when the modal opens rather than on each button, so the first click
-  // on a network does not wait on a round trip.
-  useEffect(() => {
-    if (open && !url && !resolving) void ensureUrl();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open]);
 
   const shareText = buildIcpShareText(card);
 
@@ -113,7 +115,8 @@ export function IcpScoreShareModal({ card, onResolveUrl, autoOpenKey }: IcpScore
       await navigator.clipboard.writeText(resolved);
       toast.success("Score link copied");
     } catch {
-      toast.error("Could not copy the score link");
+      // Safari refuses a copy that follows a wait. The link now shows above the button.
+      toast.message("Your link is ready. Press Copy score link again.");
     }
   };
 
@@ -122,13 +125,18 @@ export function IcpScoreShareModal({ card, onResolveUrl, autoOpenKey }: IcpScore
       window.open(buildIcpXShareUrl(card), "_blank", "noopener,noreferrer");
       return;
     }
+    // The tab opens inside the click, before the link exists: browsers block a
+    // window that opens after a wait.
+    const tab = url ? null : window.open("about:blank", "_blank");
+    if (tab) tab.opener = null;
     const resolved = await ensureUrl();
-    if (!resolved) return;
-    const target =
-      network === "linkedin"
-          ? linkedinShareUrl(resolved)
-          : facebookShareUrl(resolved);
-    window.open(target, "_blank", "noopener,noreferrer");
+    if (!resolved) {
+      tab?.close();
+      return;
+    }
+    const target = network === "linkedin" ? linkedinShareUrl(resolved) : facebookShareUrl(resolved);
+    if (tab) tab.location.replace(target);
+    else window.open(target, "_blank", "noopener,noreferrer");
   };
 
   const handleDownload = async () => {
@@ -168,7 +176,7 @@ export function IcpScoreShareModal({ card, onResolveUrl, autoOpenKey }: IcpScore
           </DialogHeader>
 
           <p className="text-sm leading-6 text-muted-foreground">
-            Anyone with the link sees your score and the verdict. Your ICP draft stays private.
+            There is no public link until you copy it or post to LinkedIn or Facebook. Anyone with that link sees your idea, score, market, competitors and biggest risk. Your full draft stays private.
           </p>
 
           <div className="rounded-2xl border border-border bg-muted/40 p-4">
@@ -217,14 +225,17 @@ export function IcpScoreShareModal({ card, onResolveUrl, autoOpenKey }: IcpScore
             </Button>
           </div>
 
-          {url ? (
-            <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            {url ? (
               <a href={url} className="min-w-0 flex-1 truncate text-xs text-muted-foreground underline" title={url} target="_blank" rel="noreferrer">
                 View score: {url}
               </a>
-              <Button type="button" size="sm" variant="ghost" onClick={() => void handleCopyLink()}>Copy score link</Button>
-            </div>
-          ) : null}
+            ) : null}
+            <Button type="button" size="sm" variant="ghost" className="gap-1.5" disabled={resolving} onClick={() => void handleCopyLink()}>
+              {resolving ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
+              Copy score link
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </>

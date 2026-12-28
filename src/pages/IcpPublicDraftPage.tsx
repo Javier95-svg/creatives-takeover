@@ -12,7 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getIcpDraftShareBySlug, isIcpDraftSharedSnapshot } from "@/lib/icpDraftSharing";
 import { normalizeIcpDraftDocument } from "@/lib/icpDraftArtifacts";
 import { downloadIcpDraftDocx, downloadIcpDraftPdf } from "@/lib/icpDraftExport";
-import { buildArtifactReferralPath, trackArtifactReferralClicked } from "@/lib/artifactReferral";
+import { buildArtifactReferralPath, trackArtifactReferralClicked, trackArtifactViewed } from "@/lib/artifactReferral";
 import type { IcpDraftDocument } from "@/lib/icpBuilderSession";
 import { isIcpScoreCard, type IcpScoreCard } from "@/lib/icpScoreCard";
 
@@ -41,6 +41,7 @@ export default function IcpPublicDraftPage() {
           setDraft(normalizeIcpDraftDocument(record.snapshot.draftDocument));
           const card = (record.snapshot as { scoreCard?: unknown }).scoreCard;
           if (isIcpScoreCard(card)) setScoreCard(card);
+          trackArtifactViewed("icp");
         }
       } catch (error) {
         console.error("Failed to load public ICP Draft", error);
@@ -101,7 +102,7 @@ export default function IcpPublicDraftPage() {
   const pageDescription = scoreCard
     ? `${scoreCard.idea ?? draft.customer.roleLine} · ${scoreCard.verdictLabel}. ${scoreCard.summary}`.slice(0, 155)
     : `${draft.customer.roleLine}. ${draft.build.valueProposition}`.slice(0, 155);
-  const ogImageUrl = `https://creatives-takeover.com/api/og-icp?slug=${draftId ?? ""}`;
+  const ogImageUrl = `https://creatives-takeover.com/og/icp/${draftId ?? ""}`;
 
   return (
     <div className="min-h-screen bg-[#f6f7fb]">

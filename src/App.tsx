@@ -89,6 +89,7 @@ const ResearchOptOut = lazy(() => import("./pages/ResearchOptOut"));
 const DataPrivacy = lazy(() => import("./pages/DataPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const CookieSettings = lazy(() => import("./pages/CookieSettings"));
+const SharedBizMapOutputPage = lazy(() => import("./pages/SharedBizMapOutputPage"));
 const Unsubscribe = lazy(() => import("./pages/Unsubscribe"));
 const Signup = lazy(() => import("./pages/Signup"));
 const BizMapJourneyHubPage = lazy(() => import("./pages/BizMapJourneyHubPage"));
@@ -531,6 +532,8 @@ function App() {
                         {/* Guest-shareable score card. Deliberately short and
                             memorable: this is the link that gets pasted. */}
                         <Route path="/idea/:slug" element={<IcpPublicScorePage />} />
+                        {/* PMF Lab and GTM Strategist share links. */}
+                        <Route path="/share/:slug" element={<SharedBizMapOutputPage />} />
                         <Route path="/bizmap-ai/icp-builder" element={<Navigate to="/icp-builder" replace />} />
                         <Route path="/decision-sprint" element={<ToolRouteWithCreditGate><ValidateJourneyPage /></ToolRouteWithCreditGate>} />
                         <Route path="/project-setup" element={<RouteErrorBoundary routeName="Project setup"><ProjectSetupPage /></RouteErrorBoundary>} />

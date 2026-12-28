@@ -1,3 +1,4 @@
+import { getSharedOutput } from '@/lib/sharedOutput';
 import type { ICPAnalysis } from '@/components/icp/types';
 import type { PMFReadinessAnalysis } from '@/hooks/usePMFLab';
 import type { GTMAnalysis } from '@/hooks/useGTMStrategist';
@@ -386,15 +387,9 @@ export async function regenerateBizMapSharedOutputSlug(
 }
 
 export async function getBizMapSharedOutputBySlug(slug: string) {
-  const { data, error } = await (supabase as any)
-    .from(SHARED_OUTPUTS_TABLE)
-    .select('*')
-    .eq('slug', slug)
-    .in('visibility', ['unlisted', 'public'])
-    .maybeSingle();
-
-  if (error) throw error;
-  return (data ?? null) as BizMapSharedOutputRecord | null;
+  const shared = await getSharedOutput(slug);
+  // An idea score has its own page (/idea/:slug); this one renders tool results.
+  return shared && shared.source_type !== 'icp_score' ? (shared as unknown as BizMapSharedOutputRecord) : null;
 }
 
 export function getBizMapShareUrl(slug: string) {

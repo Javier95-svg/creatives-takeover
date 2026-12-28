@@ -190,6 +190,20 @@
       "sourceFile": "supabase/functions/icp-analyzer/index.ts",
       "requiredProperties": ["tool", "source", "error_code"]
     },
+    "share_link_created": {
+      "stage": "referral",
+      "owner": "growth",
+      "source": "client",
+      "sourceFile": "src/lib/analytics.ts",
+      "requiredProperties": ["artifact_type"]
+    },
+    "share_link_viewed": {
+      "stage": "referral",
+      "owner": "growth",
+      "source": "client",
+      "sourceFile": "src/lib/analytics.ts",
+      "requiredProperties": ["artifact_type"]
+    },
     "artifact_referral_clicked": {
       "stage": "referral",
       "owner": "growth",
@@ -1241,6 +1255,8 @@
         "output_generation_failed",
         "artifact_claim_succeeded",
         "artifact_claim_failed",
+        "share_link_created",
+        "share_link_viewed",
         "artifact_referral_clicked"
       ]
     },

@@ -8,7 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { readGuestScoreCard } from "@/lib/guestActivationArtifacts";
 import { getIcpScoreShareBySlug } from "@/lib/icpDraftSharing";
 import type { IcpScoreCard } from "@/lib/icpScoreCard";
-import { buildArtifactReferralPath, trackArtifactReferralClicked } from "@/lib/artifactReferral";
+import { buildArtifactReferralPath, trackArtifactReferralClicked, trackArtifactViewed } from "@/lib/artifactReferral";
 
 /**
  * What a stranger sees when a founder shares their score.
@@ -53,6 +53,7 @@ export default function IcpPublicScorePage() {
       if (!cancelled) {
         setCard(result);
         setLoading(false);
+        if (result) trackArtifactViewed("icp");
       }
     };
     void load();
@@ -106,9 +107,10 @@ export default function IcpPublicScorePage() {
       <SEO
         title={`This startup idea scored ${card.displayScore}/100 | Creatives Takeover`}
         description={`${card.idea ?? card.roleLine} · ${card.verdictLabel}. ${card.summary}`.slice(0, 155)}
-        image={`https://creatives-takeover.com/api/og-icp?idea=${slug ?? ""}`}
+        image={`https://creatives-takeover.com/og/idea/${slug ?? ""}`}
         url={`/idea/${slug ?? ""}`}
         type="article"
+        noindex
       />
 
       <div className="mx-auto max-w-3xl">

@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { getSharedOutput } from "@/lib/sharedOutput";
 import type { IcpDraftDocument, StoredIcpArtifact } from "@/lib/icpBuilderSession";
 import { buildIcpScoreCard, isIcpScoreCard, type IcpScoreCard } from "@/lib/icpScoreCard";
 
@@ -136,15 +137,9 @@ export async function upsertIcpScoreShare({
 
 /** Reads a published score card by slug. Returns only the card. */
 export async function getIcpScoreShareBySlug(slug: string): Promise<IcpScoreCard | null> {
-  const { data, error } = await supabase
-    .from(SHARED_OUTPUTS_TABLE)
-    .select("snapshot")
-    .eq("slug", slug)
-    .eq("source_type", "icp_score")
-    .in("visibility", ["unlisted", "public"])
-    .maybeSingle();
-  if (error || !data) return null;
-  const card = (data.snapshot as { scoreCard?: unknown } | null)?.scoreCard;
+  const shared = await getSharedOutput(slug).catch(() => null);
+  if (shared?.source_type !== "icp_score") return null;
+  const card = (shared.snapshot as { scoreCard?: unknown } | null)?.scoreCard;
   return isIcpScoreCard(card) ? card : null;
 }
 
@@ -228,16 +223,8 @@ export async function upsertIcpDraftShare({
 }
 
 export async function getIcpDraftShareBySlug(slug: string) {
-  const { data, error } = await supabase
-    .from(SHARED_OUTPUTS_TABLE)
-    .select("*")
-    .eq("slug", slug)
-    .eq("source_type", "icp")
-    .in("visibility", ["unlisted", "public"])
-    .maybeSingle();
-
-  if (error) throw error;
-  return (data ?? null) as IcpDraftSharedRecord | null;
+  const shared = await getSharedOutput(slug);
+  return shared?.source_type === "icp" ? (shared as unknown as IcpDraftSharedRecord) : null;
 }
 
 export function isIcpDraftSharedSnapshot(value: unknown): value is IcpDraftSharedSnapshot {

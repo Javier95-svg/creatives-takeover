@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
 import { trackActivity } from '@/lib/activity';
+import { trackArtifactShared } from '@/lib/artifactReferral';
 import {
   type BizMapShareSourceType,
   type BizMapShareVisibility,
@@ -78,6 +79,7 @@ export function useBizMapSharing({ sourceType, sourceId, getPayload }: UseBizMap
       });
 
       setShareRecord(record);
+      if (created) trackArtifactShared(sourceType);
 
       await trackActivity(
         created ? 'bizmap_share_link_created' : 'bizmap_share_link_refreshed',

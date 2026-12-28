@@ -1,5 +1,6 @@
 // Vercel Edge Function — generates a 1200×630 OG image for a shared ICP card.
-// Accessible at /api/og-icp?slug=<share-slug>
+// Accessible at /og/icp/<share-slug> and /og/idea/<score-slug>. Never link the
+// /api/ address: robots.txt keeps link-preview crawlers out of /api/.
 // Referenced by the Vercel middleware OG tags and the public page SEO component.
 
 export const config = { runtime: 'edge' };
@@ -18,6 +19,16 @@ function scoreColor(score: number): string {
   if (score >= 80) return '#4ade80';
   if (score >= 50) return '#32b8c6';
   return '#fb923c';
+}
+
+/** One shared result by its link; the table itself cannot be read by visitors. */
+async function readShared(slug: string): Promise<{ source_type?: string; snapshot?: Record<string, unknown> } | null> {
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_shared_output_v1`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_slug: slug }),
+  });
+  return res.ok ? res.json() : null;
 }
 
 export default async function handler(request: Request) {
@@ -60,17 +71,12 @@ export default async function handler(request: Request) {
       /*
        * A score can be published from either side of signup. Guests live behind
        * the edge function; account holders live in bizmap_shared_outputs under
-       * source_type "icp_score", which anon can read because that row carries
-       * only the card. Miss this fallback and every logged-in founder's shared
-       * link renders a scoreless card.
+       * source_type "icp_score", in a row that carries only the card. Miss
+       * this fallback and every logged-in founder's shared link renders a scoreless card.
        */
       if (!card) {
-        const fallback = await fetch(
-          `${SUPABASE_URL}/rest/v1/bizmap_shared_outputs?slug=eq.${encodeURIComponent(ideaSlug)}&source_type=eq.icp_score&visibility=in.(unlisted,public)&select=snapshot&limit=1`,
-          { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } },
-        );
-        const rows = (await fallback.json()) as Array<{ snapshot?: { scoreCard?: Record<string, unknown> } }>;
-        card = rows[0]?.snapshot?.scoreCard;
+        const shared = await readShared(ideaSlug);
+        if (shared?.source_type === 'icp_score') card = shared.snapshot?.scoreCard as Record<string, unknown> | undefined;
       }
 
       if (card && typeof card.displayScore === 'number') {
@@ -86,19 +92,16 @@ export default async function handler(request: Request) {
 
   if (slug && SUPABASE_KEY) {
     try {
-      const res = await fetch(
-        `${SUPABASE_URL}/rest/v1/bizmap_shared_outputs?slug=eq.${encodeURIComponent(slug)}&source_type=eq.icp&visibility=in.(unlisted,public)&select=snapshot&limit=1`,
-        { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` } },
-      );
-      const records = (await res.json()) as Array<{ snapshot: unknown }>;
-      const doc = (records[0]?.snapshot as { draftDocument?: Record<string, unknown> } | undefined)?.draftDocument;
+      const shared = await readShared(slug);
+      const snapshot = shared?.source_type === 'icp' ? shared.snapshot : undefined;
+      const doc = snapshot?.draftDocument as Record<string, unknown> | undefined;
       if (doc) {
         personaName = (doc.customer as { personaName?: string })?.personaName ?? personaName;
         roleLine = (doc.customer as { roleLine?: string })?.roleLine ?? '';
         painQuote = (doc.pain as { quote?: string })?.quote ?? '';
         valueProposition = (doc.build as { valueProposition?: string })?.valueProposition ?? '';
       }
-      const card = (records[0]?.snapshot as { scoreCard?: Record<string, unknown> } | undefined)?.scoreCard;
+      const card = snapshot?.scoreCard as Record<string, unknown> | undefined;
       if (card && typeof card.displayScore === 'number') {
         displayScore = card.displayScore;
         verdictLabel = typeof card.verdictLabel === 'string' ? card.verdictLabel : '';
