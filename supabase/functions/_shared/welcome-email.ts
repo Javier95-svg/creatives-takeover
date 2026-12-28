@@ -39,7 +39,6 @@ export const SITE = "https://creatives-takeover.com";
 export const TEAM = { fromName: "Creatives Takeover Team", replyTo: "admin@creatives-takeover.com" };
 export const JAVIER = { fromName: "Javier from Creatives Takeover", replyTo: "javier@creatives-takeover.com" };
 export const TEAM_SIGN_OFF = "The Creatives Takeover Team";
-const HEADER = `${SITE}/email-signature/brand-header.jpg`;
 const WALLPAPER = `${SITE}/email-signature/brand-wallpaper.jpg`;
 const PHOTO = `${SITE}/email-signature/javier.png`;
 export const FONT = "font-family:Arial,Helvetica,sans-serif";
@@ -63,16 +62,13 @@ const button = (label: string, url: string, bg: string, ink: string) =>
 const footer = (unsubscribeUrl: string, ink: string, text = FOOTER) =>
   `${esc(text)} <a href="${esc(unsubscribeUrl)}" style="color:${ink}">Unsubscribe from tips</a>.`;
 
-/**
- * The brand wallpaper behind a card that opens with the same artwork. The
- * header is a normal image, so apps that ignore backgrounds still show it.
- */
+/** A card on the brand wallpaper. Apps that ignore backgrounds show the dark colour. */
 const shell = (preheader: string, card: string, inner: string, footerInk: string, unsubscribeUrl: string, footerText = FOOTER) =>
   `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;padding:0;background:#17151d">`
   + `<div style="display:none;max-height:0;overflow:hidden">${esc(preheader)}</div>`
   + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="#17151d" background="${WALLPAPER}" style="background-color:#17151d;background-image:url('${WALLPAPER}');background-position:center top;background-size:cover;background-repeat:no-repeat"><tr><td align="center" style="padding:36px 12px">`
   + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px"><tr><td bgcolor="${card}" style="border-radius:16px;overflow:hidden">`
-  + `<img src="${HEADER}" width="560" alt="Creatives Takeover" style="display:block;width:100%;height:auto;border-radius:16px 16px 0 0">${inner}`
+  + inner
   + `<div style="padding:0 28px 28px;${FONT};font-size:13px;line-height:1.5;color:${footerInk}">${footer(unsubscribeUrl, footerInk, footerText)}</div></td></tr></table></td></tr></table></body></html>`;
 
 /** A short letter: the same frame, plain text inside. */

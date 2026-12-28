@@ -49,7 +49,7 @@ test('welcomes come from the team, on the brand wallpaper', () => {
     for (const [, file] of email.html.matchAll(/creatives-takeover\.com\/(email-signature\/[\w.-]+)/g)) {
       assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
     }
-    assert.match(email.html, /brand-header\.jpg/);
+    assert.doesNotMatch(email.html, /brand-header/); // Removed 2026-12-28: the wallpaper is enough.
     assert.match(email.html, /brand-wallpaper\.jpg/);
   }
 });
