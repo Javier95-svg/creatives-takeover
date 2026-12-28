@@ -50,6 +50,7 @@ async function setup(page: Page, user: 'admin' | 'member' | null) {
       body = name === 'admin_trust_queue_v1' ? [flag, message] : name === 'admin_trust_account_v1' ? state.account
         : name === 'admin_trust_find_v1' ? [{ ...account, restriction: 'limited' }]
         : name === 'account_context' ? { userType: 'founder', approvalStatus: 'approved', hasCategoryAccess: true, roleProfile: {}, requiresProject: false, hasProject: true }
+        : name === 'get_shared_output_v1' ? { id: 's1', source_type: 'pmf', slug: 'sample', title: 'QuickPay fit check', summary: 'Shop owners want faster payments.', visibility: 'unlisted', published_at: now, snapshot: { generatedAt: now, overallScore: 62, verdict: 'promising', verdictLabel: 'Promising', summaryInsight: 'Shop owners want faster payments.', strengths: [], gaps: [], buyingSignals: [], commonObjections: [], missingFeatures: [], recommendations: [] } }
         : name === 'demo_show_watermark_v1' ? true : null;
     } else if (name === 'user_roles') body = user === 'admin' ? [{ role: 'admin' }] : [];
     else if (name === 'public_profiles') body = [profile];
@@ -125,7 +126,7 @@ test('a signed-in member reports a profile and reads the real reason when refuse
 
 test('visitors without an account get an email with the page filled in', async ({ page }) => {
   await setup(page, null);
-  for (const [path, noun] of [['/p/sample', 'page'], ['/demo/sample', 'demo']]) {
+  for (const [path, noun] of [['/p/sample', 'page'], ['/demo/sample', 'demo'], ['/share/sample', 'result']]) {
     await page.goto(path);
     const link = page.getByRole('link', { name: `Report this ${noun}` });
     await expect(link).toHaveAttribute('href', new RegExp(`^mailto:admin@creatives-takeover\\.com.*${encodeURIComponent(path)}`));
