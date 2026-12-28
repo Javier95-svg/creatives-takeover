@@ -1,8 +1,9 @@
 /**
  * The three emails after the welcome, for founders and builders who have not
  * come back (type member_follow_up in auth_email_outbox, queued daily by
- * queue_member_follow_ups). Short notes: one point, one link. Day 21 is signed
- * by Javier and goes to builders only (member_follow_up_due); the team sends the rest.
+ * queue_member_follow_ups). Short notes: one point, one link. The two that
+ * open ICP Builder (day 3 and day 21) are signed by Javier and go to builders
+ * only; the team sends the rest.
  * Import-light so Node tests load it directly.
  */
 import { cleanFact, escapeHtml as esc } from "./email-voice.ts";
@@ -149,7 +150,8 @@ function noteFor(step: FollowUpStep, facts: FollowUpFacts): Note {
 
 export function renderFollowUpEmail(member: { name: string | null }, step: FollowUpStep, facts: FollowUpFacts, tracking: WelcomeTracking) {
   const note = noteFor(step, facts);
-  const byJavier = step === "follow_up_day21";
+  // Both notes that open ICP Builder are his; only builders receive them.
+  const byJavier = note.path === "/icp-builder" && note.key !== "tool";
   const url = `${SITE}${note.path}?utm_source=member_email&utm_medium=email&utm_campaign=${step}&utm_content=${note.key}&retention_email_id=${tracking.logId}`;
   const first = firstName(member.name);
   const hello = first ? `Hi ${first},` : "Hi,";

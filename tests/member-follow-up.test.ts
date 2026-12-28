@@ -37,7 +37,7 @@ test('every follow-up keeps the house voice, one tracked link and an unsubscribe
   assert.doesNotMatch(html, /<img src=x>/);
 });
 
-test('only day 21 is from Javier, and founders are never sent to start an ICP draft', () => {
+test('the ICP Builder notes are from Javier, and founders are never sent to start an ICP draft', () => {
   for (const step of FOLLOW_UP_STEPS) for (const value of Object.values(facts)) {
     const email = renderFollowUpEmail({ name: 'Maya' }, step, value, tracking);
     const javier = step === 'follow_up_day21';
@@ -46,7 +46,14 @@ test('only day 21 is from Javier, and founders are never sent to start an ICP dr
     assert.match(email.html, /brand-wallpaper\.jpg/);
     if (step === 'follow_up_day3' && !value.icpId) assert.doesNotMatch(email.text, /icp-builder/);
   }
-  assert.match(renderFollowUpEmail({ name: 'Maya' }, 'follow_up_day3', { isBuilder: true }, tracking).text, /icp-builder/);
+  assert.equal(renderFollowUpEmail({ name: 'Maya' }, 'follow_up_day3', { tool: 'icp_builder' }, tracking).sender.fromName, 'Creatives Takeover Team');
+  for (const projectTitle of ['MimoAI', null]) {
+    const email = renderFollowUpEmail({ name: 'Maya' }, 'follow_up_day3', { isBuilder: true, projectTitle }, tracking);
+    assert.match(email.text, /icp-builder/);
+    assert.equal(email.sender.fromName, 'Javier from Creatives Takeover');
+    assert.match(email.html, /email-signature\/javier\.png/);
+    assert.match(email.html, /brand-wallpaper\.jpg/);
+  }
   const sql = read('supabase/migrations/20261228170000_block_accounts_and_builder_emails.sql');
   assert.match(sql, /p_step <> ''follow_up_day21'' OR p\.user_type = ''builder''/);
 });
