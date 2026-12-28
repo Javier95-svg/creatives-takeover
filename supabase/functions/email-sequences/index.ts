@@ -617,22 +617,28 @@ async function runCron() {
 }
 
 async function handleUnsubscribe(req: Request) {
+  // The /unsubscribe page reads this reply from the browser, so it needs CORS.
+  const headers = { "Content-Type": "text/plain", ...corsHeaders };
   const url = new URL(req.url);
   const userId = url.searchParams.get("user_id") || "";
   const token = url.searchParams.get("token") || "";
 
   if (!userId || !token || !(await verifyUnsubscribeToken(userId, token))) {
-    return new Response("Invalid unsubscribe link.", { status: 401, headers: { "Content-Type": "text/plain" } });
+    return new Response("Invalid unsubscribe link.", { status: 401, headers });
   }
 
-  await supabase
+  const { error } = await supabase
     .from("retention_email_log")
     .update({ unsubscribed: true })
     .eq("user_id", userId);
+  if (error) {
+    console.error("email-sequences: unsubscribe failed:", error.message);
+    return new Response("Could not unsubscribe. Please try again.", { status: 500, headers });
+  }
 
   return new Response("You have been unsubscribed from Creatives Takeover lifecycle emails.", {
     status: 200,
-    headers: { "Content-Type": "text/plain" },
+    headers,
   });
 }
 

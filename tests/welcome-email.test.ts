@@ -53,3 +53,10 @@ test('the username rule in the database accepts what the signup form accepts', (
   for (const ok of ['daniel_vahab', 'maya_hq', 'founder_123', 'JavierForge', 'a__b']) assert.match(ok, rule);
   for (const bad of ['_maya', 'maya_', 'maya-t', 'maya t', '']) assert.doesNotMatch(bad, rule);
 });
+
+test('the unsubscribe page can read the reply to its request', () => {
+  const source = read('supabase/functions/email-sequences/index.ts');
+  const handler = source.slice(source.indexOf('async function handleUnsubscribe'), source.indexOf('serve(async'));
+  assert.match(handler, /const headers = \{[^}]*\.\.\.corsHeaders/);
+  assert.equal(handler.match(/new Response\(/g)?.length, handler.match(/headers( \}|,\s*\})/g)?.length);
+});
