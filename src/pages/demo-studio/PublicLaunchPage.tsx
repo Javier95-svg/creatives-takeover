@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { CheckCircle2, Copy, Loader2, Share2 } from 'lucide-react';
 import { toast } from 'sonner';
 import SEO from '@/components/SEO';
+import { ReportLink } from '@/components/ReportLink';
 import DemoPlayer from '@/components/demo-studio/player/DemoPlayer';
 import LoomEmbed from '@/components/demo-studio/vsl/LoomEmbed';
 import { Button } from '@/components/ui/button';
@@ -404,6 +405,9 @@ export default function PublicLaunchPage() {
             </div>
           </div>
         </footer>
+        <div className="mt-4 flex justify-center">
+          <ReportLink page={{ type: 'launch', id: data.project.slug ?? slug! }} noun="page" className={mutedText} />
+        </div>
       </main>
     </div>
   );

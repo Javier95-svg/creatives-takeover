@@ -389,7 +389,7 @@ export function ProfilePosts({ userId, name, avatarUrl, isOwnProfile, founderIdS
           <PostImageGallery images={post.imageUrls?.length ? post.imageUrls : post.image ? [post.image] : []} authorName={authorName} onOpenChange={setImageViewerOpen} onInteraction={() => setRotationPaused(true)} />
           {post.source === 'community' && <Button variant="link" className="h-auto p-0" asChild><Link to={`/rooms/posts/${post.id}`}>View conversation</Link></Button>}
         </div>
-        {!scheduled && <ProfilePostActions key={user?.id || 'guest'} source={post.source} postId={post.id} shareUrl={shareUrl} metrics={metricsByPost.get(`${post.source}:${post.id}`)} refresh={() => queryClient.invalidateQueries({ queryKey: ['profile-post-metrics'] })} />}
+        {!scheduled && <ProfilePostActions key={user?.id || 'guest'} source={post.source} postId={post.id} shareUrl={shareUrl} canReport={post.source === 'journey' && !ownsPost} metrics={metricsByPost.get(`${post.source}:${post.id}`)} refresh={() => queryClient.invalidateQueries({ queryKey: ['profile-post-metrics'] })} />}
       </Card>
     );
   }

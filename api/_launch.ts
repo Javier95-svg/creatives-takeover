@@ -34,7 +34,7 @@ export async function fetchLaunchProject(slug: string): Promise<any | null> {
   if (!slug || !SUPABASE_KEY) return null;
   const query =
     `demo_studio_projects?slug=eq.${encodeURIComponent(slug)}&launch_published=eq.true&limit=1`
-    + '&select=id,name,tagline,logo_url,category,slug,launch_listed,updated_at,'
+    + '&select=id,name,tagline,logo_url,category,slug,launch_listed,search_approved,updated_at,'
     + 'demo_studio_launch_pages(headline,subheadline,cta_label,theme),'
     + 'demo_studio_vsls(title,loom_embed_url,thumbnail_url,duration_seconds,created_at,is_primary)';
   try {
@@ -119,8 +119,9 @@ export function launchDocument(project: any): PublicSeoDocument {
     description,
     canonical,
     image: `${SITE_ORIGIN}/og/p/${project.slug}${cacheBuster ? `?v=${cacheBuster}` : ''}` || DEFAULT_IMAGE,
-    // Founder opt-in. Unlisted pages stay reachable by link but are never indexed.
-    indexable: project.launch_listed === true,
+    // Founder opt-in, once the account is past the new-account period. Other pages
+    // stay reachable by link but are never indexed.
+    indexable: project.launch_listed === true && project.search_approved === true,
     schema,
     fallbackHtml: `<article><h1>${escapeHtml(headline)}</h1><p>${escapeHtml(description)}</p>${project.tagline ? `<h2>What it is</h2><p>${escapeHtml(project.tagline)}</p>` : ''}${project.category ? `<h2>Category</h2><p>${escapeHtml(project.category)}</p>` : ''}${vsl?.title ? `<h2>Founder pitch</h2><p>${escapeHtml(vsl.title)}</p>` : ''}<h2>Get early access</h2><p>${escapeHtml(page.cta_label || 'Join the waitlist')} — open the page to join the list.</p><p><a href="${SITE_ORIGIN}/launches">More founder launches on Creatives Takeover</a> · <a href="${SITE_ORIGIN}/demo-studio">Build a launch page like this one</a></p></article>`,
   };

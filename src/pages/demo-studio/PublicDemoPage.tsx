@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import SEO from '@/components/SEO';
+import { ReportLink } from '@/components/ReportLink';
 import DemoPlayer from '@/components/demo-studio/player/DemoPlayer';
 import { getPublicDemo } from '@/lib/demoStudio/api';
 import type { PublicDemo } from '@/lib/demoStudio/types';
@@ -82,7 +83,10 @@ export default function PublicDemoPage() {
           allowExport
         />
         <footer className="mt-6 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 text-sm sm:flex-row">
-          <span className="text-white/60">Built with Creatives Takeover</span>
+          <div className="flex flex-wrap items-center justify-center gap-x-5">
+            <span className="text-white/60">Built with Creatives Takeover</span>
+            <ReportLink page={{ type: 'demo', id: publicId! }} noun="demo" className="text-white/60" />
+          </div>
           <Link
             to={buildArtifactReferralPath('demo')}
             className="rounded-full bg-white px-5 py-2.5 font-semibold text-slate-950 transition-opacity hover:opacity-90"

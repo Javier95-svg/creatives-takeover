@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowRight, Copy, ExternalLink, Globe, Linkedin } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { ReportLink } from '@/components/ReportLink';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { trackActivity } from '@/lib/activity';
@@ -355,6 +356,9 @@ export default function SharedBizMapOutputPage() {
               </Button>
               <p className="mt-6 text-xs text-slate-400">Made with Creatives Takeover</p>
             </section>
+            <div className="flex justify-center">
+              <ReportLink page={{ type: 'shared', id: record.slug }} noun="result" />
+            </div>
           </div>
         )}
       </main>

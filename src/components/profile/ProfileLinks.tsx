@@ -67,7 +67,7 @@ export function ProfileLinks({ startupLinks, social }: { startupLinks: StartupLi
           <h3 className="border-b border-primary/25 pb-1.5 text-xs font-semibold uppercase tracking-wider text-primary">Project links</h3>
           <div className="flex flex-wrap content-start justify-start gap-2">
             {startup.map(([key, label, Icon]) => (
-              <a key={key} href={(key === 'website' ? projectWebsite : webUrl(startupLinks?.[key]))!} target="_blank" rel="noopener noreferrer" title={label}
+              <a key={key} href={(key === 'website' ? projectWebsite : webUrl(startupLinks?.[key]))!} target="_blank" rel="noopener noreferrer nofollow ugc" title={label}
                 aria-label={label}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border/70 px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
@@ -82,7 +82,7 @@ export function ProfileLinks({ startupLinks, social }: { startupLinks: StartupLi
           <h3 className="border-b border-border pb-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Social links</h3>
           <div className="flex flex-wrap items-center justify-start gap-2">
             {socials.map(([href, label, icon]) => (
-              <a key={label} href={href} target="_blank" rel="noopener noreferrer" aria-label={label} title={label}
+              <a key={label} href={href} target="_blank" rel="noopener noreferrer nofollow ugc" aria-label={label} title={label}
                 className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-border/70 px-2.5 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-primary/50 hover:bg-muted/50 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                 <span className="text-muted-foreground [&>svg]:h-4 [&>svg]:w-4">{icon}</span><span>{label}</span>
               </a>

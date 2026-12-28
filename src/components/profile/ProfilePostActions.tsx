@@ -7,6 +7,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { ReportLink } from '@/components/ReportLink';
+import { memberErrorMessage } from '@/lib/memberError';
 import { LinkedPostText } from '@/components/social/LinkedPostText';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -27,9 +29,11 @@ interface Comment {
 interface Props {
   source: string; postId: string; shareUrl: string; metrics?: PostMetrics;
   refresh: () => Promise<unknown>;
+  /** Someone else's profile update can be reported. Rooms posts are reported in Rooms. */
+  canReport?: boolean;
 }
 
-export function ProfilePostActions({ source, postId, shareUrl, metrics, refresh }: Props) {
+export function ProfilePostActions({ source, postId, shareUrl, metrics, refresh, canReport = false }: Props) {
   const { user } = useAuth();
   const client = useQueryClient();
   const [expanded, setExpanded] = useState(false);
@@ -91,7 +95,7 @@ export function ProfilePostActions({ source, postId, shareUrl, metrics, refresh 
       commentAttempt.current = null;
       await Promise.all([client.invalidateQueries({ queryKey: commentsKey }), refresh()]);
       toast.success('Comment posted.');
-    } catch { toast.error('Could not post your comment. Your text is still here to retry.'); }
+    } catch (error) { toast.error(memberErrorMessage(error, 'Could not post your comment. Your text is still here to retry.')); }
     finally { setPending(null); lock.current = false; }
   }
 
@@ -130,6 +134,7 @@ export function ProfilePostActions({ source, postId, shareUrl, metrics, refresh 
       </Button>
       <Button variant="ghost" size="icon" className="text-muted-foreground" aria-label="Share post" title="Share" onClick={() => void share()}><Share className="h-5 w-5" /></Button>
     </div>
+    {expanded && canReport && <ReportLink page={{ type: 'profile_post', id: postId }} noun="post" />}
     {expanded && <div className="space-y-4 py-3">
       {comments.isLoading && <p role="status" className="text-sm text-muted-foreground">Loading comments…</p>}
       {comments.isError && <div className="text-sm">Could not load comments. <Button variant="link" onClick={() => void comments.refetch()}>Retry</Button></div>}

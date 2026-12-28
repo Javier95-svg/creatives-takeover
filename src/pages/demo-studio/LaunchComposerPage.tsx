@@ -660,7 +660,7 @@ export default function LaunchComposerPage() {
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {project?.launch_listed
-                      ? 'On. Your page can appear in Google and on the Creatives Takeover launch gallery. You can switch this off any time, and we will ask search engines to drop it, which usually takes a few days.'
+                      ? 'On. Your page can appear in Google and on the Creatives Takeover launch gallery. If your account is new, this starts after about a week. You can switch this off any time, and we will ask search engines to drop it, which usually takes a few days.'
                       : 'Off. Anyone with the link can open your page, but we tell search engines not to index it and it stays off our public gallery.'}
                   </p>
                   {!project?.launch_published && (

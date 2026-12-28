@@ -18,7 +18,7 @@ import {
   getPendingReferralCode,
 } from '@/lib/referral';
 import { logInfo, logWarn, logError } from '@/lib/logger';
-import { CONFIRMATION_LINK_USED, isUsedOrExpiredLinkError } from '@/lib/authErrors';
+import { CONFIRMATION_LINK_USED, isUsedOrExpiredLinkError, ACCOUNT_SUSPENDED, isSuspendedAccountError } from '@/lib/authErrors';
 import { applySignupActivationSource } from '@/lib/retentionSystem';
 import { completeAttributedOAuthSignup } from '@/lib/signupAttribution';
 import { trackJourneyEvent } from '@/lib/journeyOutcomes';
@@ -67,6 +67,12 @@ const AuthCallback = () => {
             setErrorMessage(CONFIRMATION_LINK_USED);
             toast.error(CONFIRMATION_LINK_USED, { duration: 10000 });
             redirectToLogin(6000);
+            return;
+          }
+          if (isSuspendedAccountError({ code: errorCode, message: errorDescription })) {
+            setErrorMessage(ACCOUNT_SUSPENDED);
+            toast.error(ACCOUNT_SUSPENDED, { duration: 10000 });
+            redirectToLogin(10000);
             return;
           }
           logError('OAuth error from URL', undefined, { error, errorDescription });

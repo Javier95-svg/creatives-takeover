@@ -125,6 +125,7 @@ const AdminStoryEditor = lazy(() => import("./pages/AdminStoryEditor"));
 const AdminHeroImages = lazy(() => import("./pages/AdminHeroImages"));
 const AdminAccountRequests = lazy(() => import("./pages/AdminAccountRequests"));
 const AdminAdoption = lazy(() => import("./pages/AdminAdoption"));
+const AdminTrust = lazy(() => import("./pages/AdminTrust"));
 const StoriesRSS = lazy(() => import("./pages/StoriesRSS"));
 const WaitlistPublicPage = lazy(() => import("./pages/WaitlistPublicPage"));
 const AdminVCManagement = lazy(() => import("./pages/AdminVCManagement"));
@@ -512,6 +513,7 @@ function App() {
                         <Route path="/admin/hero-images" element={<AdminRoute><AdminHeroImages /></AdminRoute>} />
                         <Route path="/admin/account-requests" element={<AdminRoute><AdminAccountRequests /></AdminRoute>} />
                         <Route path="/admin/adoption" element={<AdminRoute><AdminAdoption /></AdminRoute>} />
+                        <Route path="/admin/trust" element={<AdminRoute><AdminTrust /></AdminRoute>} />
                         <Route path="/admin/vc-management" element={<AdminRoute><AdminVCManagement /></AdminRoute>} />
                         <Route path="/admin/accelerator-management" element={<AdminRoute><AdminAcceleratorManagement /></AdminRoute>} />
                         <Route path="/prompt-library" element={<ToolRouteWithCreditGate><PromptLibrary /></ToolRouteWithCreditGate>} />

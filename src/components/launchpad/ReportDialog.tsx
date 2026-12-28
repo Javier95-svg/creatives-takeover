@@ -7,22 +7,25 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { launchpadErrorMessage, REPORT_CATEGORIES, reportContent, type ReportCategory } from '@/lib/launchpad';
+import { reportPage, type ReportedPage } from '@/lib/trust';
 
-export type ReportTarget = { postId?: string; commentId?: string } | null;
+type RoomsItem = { postId?: string; commentId?: string; page?: undefined };
+export type ReportTarget = RoomsItem | { page: ReportedPage; noun: string } | null;
 
-/** Three reports from different people hide the item until an admin reviews it. */
+/** Rooms posts and replies, and any public page. The database decides what a report hides (20261229110000_trust_system.sql). */
 export function ReportDialog({ target, onClose }: { target: ReportTarget; onClose: () => void }) {
   const { user } = useAuth();
   const [category, setCategory] = useState<ReportCategory>('spam');
   const [explanation, setExplanation] = useState('');
   const [sending, setSending] = useState(false);
-  const noun = target?.commentId ? 'reply' : 'post';
+  const noun = target?.page ? target.noun : target?.commentId ? 'reply' : 'post';
 
   const submit = async () => {
     if (!user || !target) return;
     setSending(true);
     try {
-      await reportContent(user.id, target, category, explanation);
+      if (target.page) await reportPage(target.page, category, explanation);
+      else await reportContent(user.id, target, category, explanation);
       toast.success('Thanks. The team will review it.');
       setExplanation('');
       onClose();
@@ -34,7 +37,7 @@ export function ReportDialog({ target, onClose }: { target: ReportTarget; onClos
   };
 
   return <Dialog open={Boolean(target)} onOpenChange={(open) => { if (!open) onClose(); }}>
-    <DialogContent className="tool-theme-rooms max-w-md">
+    <DialogContent className={`max-w-md ${target?.page ? '' : 'tool-theme-rooms'}`}>
       <DialogHeader>
         <DialogTitle>Report this {noun}</DialogTitle>
         <DialogDescription>Reports are private. The author is not told who sent it.</DialogDescription>

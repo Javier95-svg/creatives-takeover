@@ -286,7 +286,7 @@ async function loadDocument(type: EntityType, slug: string, rawSlug: string = sl
     return marketplaceDocument(Array.isArray(services) ? services : []);
   }
   if (type === 'launches') {
-    const projects = await getJson('demo_studio_projects?launch_published=eq.true&launch_listed=eq.true&select=slug,name,tagline,logo_url,category,updated_at&order=updated_at.desc&limit=60');
+    const projects = await getJson('demo_studio_projects?launch_published=eq.true&launch_listed=eq.true&search_approved=eq.true&select=slug,name,tagline,logo_url,category,updated_at&order=updated_at.desc&limit=60');
     return launchesDocument(Array.isArray(projects) ? projects : []);
   }
   if (!slug) return null;

@@ -52,7 +52,8 @@ export default async function handler(): Promise<Response> {
     getCofounders(),
     // Founder opt-in only. launch_listed defaults to false, so an unlisted page
     // is never advertised here even though /p/:slug stays reachable by link.
-    getRows('demo_studio_projects?launch_published=eq.true&launch_listed=eq.true&select=slug,updated_at'),
+    // search_approved: the account is past the new-account period.
+    getRows('demo_studio_projects?launch_published=eq.true&launch_listed=eq.true&search_approved=eq.true&select=slug,updated_at'),
   ]);
 
   const entries: SitemapEntry[] = [

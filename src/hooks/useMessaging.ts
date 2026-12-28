@@ -5,6 +5,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { logError, logWarn, logInfo } from '@/lib/logger';
 import { handleError, getUserMessage } from '@/lib/errors';
+import { memberErrorMessage } from '@/lib/memberError';
 import { completeActivationJourney, trackRetentionEvent } from '@/lib/retentionSystem';
 import { messagingV2 } from '@/lib/messagingV2';
 import { broadcastMessagesRead } from '@/lib/messagesReadState';
@@ -1591,11 +1592,11 @@ export const useMessaging = (options: UseMessagingOptions = {}) => {
 
       if (error) throw error;
 
-      toast.success('Message reported');
+      toast.success('Thanks. The team will review it.');
       return true;
     } catch (error) {
       logError('Error reporting message', error);
-      toast.error('Failed to report message.');
+      toast.error(memberErrorMessage(error, 'Failed to report message.'));
       return false;
     }
   }, [user]);

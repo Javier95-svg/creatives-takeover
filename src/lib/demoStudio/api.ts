@@ -1327,6 +1327,7 @@ export async function listPublicLaunches(limit = 60): Promise<PublicLaunchSummar
     .select('slug,name,tagline,logo_url,category,updated_at,demo_studio_launch_pages(headline)')
     .eq('launch_published', true)
     .eq('launch_listed', true)
+    .eq('search_approved', true)
     .order('updated_at', { ascending: false })
     .limit(limit);
   if (error) throw new Error(error.message);

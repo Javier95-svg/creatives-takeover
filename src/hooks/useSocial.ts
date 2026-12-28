@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
+import { memberErrorMessage } from '@/lib/memberError';
 import { trackSocialInteractionCompleted } from '@/lib/socialInteractionAnalytics';
 
 // CONNECTION_EVENT fires whenever connection-request state changes (a request is
@@ -319,7 +320,7 @@ export const useSocial = (targetUserId?: string, { initialConnection, loadNotifi
       toast.success('Follow request sent');
     } catch (error) {
       console.error('Error following user:', error);
-      toast.error('Failed to follow user');
+      toast.error(memberErrorMessage(error, 'Failed to follow user'));
     } finally {
       setLoading(false);
     }
@@ -375,7 +376,7 @@ export const useSocial = (targetUserId?: string, { initialConnection, loadNotifi
       });
     } catch (error) {
       console.error('Error sending friend request:', error);
-      toast.error('Failed to send connection request');
+      toast.error(memberErrorMessage(error, 'Failed to send connection request'));
     } finally {
       setLoading(false);
     }

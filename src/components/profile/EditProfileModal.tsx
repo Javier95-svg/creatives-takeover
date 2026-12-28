@@ -222,7 +222,7 @@ export const EditProfileModal = ({ open, onClose, profile, onSuccess }: EditProf
 
   const handleCropComplete = async (blob: Blob) => {
     try {
-      const fileName = `${profile.id}-${Date.now()}.jpg`;
+      const fileName = `${profile.id}/${Date.now()}.jpg`;
       const { error: uploadError } = await supabase.storage
         .from('avatars')
         .upload(fileName, blob, { upsert: true });

@@ -27,7 +27,7 @@ const Terms = () => {
     <LegalLayout
       path="/terms"
       title="Terms of Service"
-      lastUpdated="December 16, 2026"
+      lastUpdated="December 28, 2026"
       metaDescription="The Terms of Service for Creatives Takeover: Pulse Workspace and its AI tools, Founder ID, community, mentors, subscriptions and credits, cancellation, and program use."
       lede="The agreement between you and Creatives Takeover Ltd for using the platform: what we provide, what we ask of you, how payments and cancelling work, and what happens if something goes wrong."
       contents={CONTENTS}
@@ -111,6 +111,9 @@ const Terms = () => {
                 <p><span className="legal-num">8.4.</span> Mentor sessions are booked on the platform with credits. Any payment, contract or other arrangement you make with a mentor, provider or investor outside the platform is between you and them.</p>
                 <p><span className="legal-num">8.5.</span> If you offer your time or services as a mentor or provider, you must describe yourself and your services accurately, honour the bookings you accept, and keep confidential what founders share with you. We may review, edit or remove listings that break these Terms.</p>
                 <p><span className="legal-num">8.6.</span> We facilitate introductions, discovery, and platform communication, but we are not responsible for independent advice, arrangements, conduct, or outcomes arising from those relationships.</p>
+                <p><span className="legal-num">8.7.</span> You can report a public page, post or message with the report option next to it, or by email. Reports are private: we do not tell the person you reported who sent it.</p>
+                <p><span className="legal-num">8.8.</span> Some actions have daily limits, such as posts, comments and connection requests, with lower limits for new accounts. Our software may pause an action or hide a reported item until we review it. Only a person decides to suspend or close an account.</p>
+                <p><span className="legal-num">8.9.</span> If we hide your content or restrict your account, we tell you why, unless the law prevents it or it would help someone cause harm. You can appeal by email to <a href="mailto:admin@creatives-takeover.com?subject=Appeal">admin@creatives-takeover.com</a>. We answer appeals within 7 days.</p>
               </LegalSection>
 
             <LegalSection id="privacy" number={9} title="Privacy">

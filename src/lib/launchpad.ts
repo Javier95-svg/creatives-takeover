@@ -290,13 +290,16 @@ export async function deleteComment(id: string) {
   if (error) throw error;
 }
 
-export type ReportCategory = 'spam' | 'harassment' | 'misleading_information' | 'inappropriate_content' | 'other';
+export type ReportCategory = 'spam' | 'scam' | 'harassment' | 'impersonation' | 'misleading_information' | 'inappropriate_content' | 'threat_or_safety' | 'other';
 
 export const REPORT_CATEGORIES: ReadonlyArray<{ value: ReportCategory; label: string }> = [
   { value: 'spam', label: 'Spam or self-promotion' },
+  { value: 'scam', label: 'Scam or unsafe link' },
   { value: 'harassment', label: 'Harassment' },
+  { value: 'impersonation', label: 'Pretending to be someone else' },
   { value: 'misleading_information', label: 'Misleading' },
   { value: 'inappropriate_content', label: 'Inappropriate' },
+  { value: 'threat_or_safety', label: 'Threat or danger to someone' },
   { value: 'other', label: 'Something else' },
 ];
 

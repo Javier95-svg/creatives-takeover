@@ -30,7 +30,7 @@ const PrivacyPolicy = () => {
     <LegalLayout
       path="/privacy-policy"
       title="Privacy Policy"
-      lastUpdated="December 26, 2026"
+      lastUpdated="December 28, 2026"
       metaDescription="How Creatives Takeover Ltd collects, uses, shares, stores and protects personal data, which providers help us, which cookies we use and how to exercise your rights."
       lede={
         <>
@@ -275,6 +275,7 @@ const PrivacyPolicy = () => {
           <li><strong>Account and workspace data:</strong> kept while your account is active.</li>
           <li><strong>Billing and tax records:</strong> kept by us and Stripe for the period required by accounting and tax rules, even after account deletion.</li>
           <li><strong>Security and diagnostic logs:</strong> kept as needed for platform reliability, abuse prevention, and investigations.</li>
+          <li><strong>Reports and account safety:</strong> a report includes a copy of the reported content and, for a message, up to two messages before and two after it. Closed reports are deleted after 12 months, and counts used for daily limits after 30 days. We keep a record of moderation decisions and their reasons, including after an account is deleted, to handle appeals and repeat abuse.</li>
           <li><strong>Discovery Call attendance evidence:</strong> derived timing and count metadata is kept with the booking record only as long as reasonably necessary for support, disputes, financial administration, and legal obligations.</li>
           <li><strong>Public content:</strong> may remain visible until removed by you, by us, or as part of ordinary platform moderation.</li>
           <li><strong>Customer research results:</strong> research runs and the companies found are deleted 12 months after they were last used; cached copies of company web pages after 90 days; all of it when the founder&apos;s account is deleted.</li>

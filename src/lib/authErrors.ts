@@ -100,8 +100,18 @@ export function mapSignUpError(error: AuthError | null): string {
   return error.message || "Failed to create account. Please try again.";
 }
 
+/** A suspended or banned account. Say it plainly and say how to appeal (Terms, section 8). */
+export const ACCOUNT_SUSPENDED =
+  "This account is suspended. If you think this is a mistake, email admin@creatives-takeover.com and we'll review it within 7 days.";
+
+export function isSuspendedAccountError(details: { code?: string | null; message?: string | null }): boolean {
+  return details.code === "user_banned" || /user is banned/i.test(details.message ?? "");
+}
+
 export function mapSignInError(error: AuthError | null): string {
   if (!error) return "Login failed. Please check your credentials.";
+
+  if (isSuspendedAccountError(error)) return ACCOUNT_SUSPENDED;
 
   const message = normalizeMessage(error.message);
 

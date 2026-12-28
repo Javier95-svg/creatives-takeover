@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { KIND_VISUALS } from '@/components/launchpad/roomVisuals';
 import { CalendarClock, Loader2, Smile } from 'lucide-react';
 import { toast } from 'sonner';
+import { memberErrorMessage } from '@/lib/memberError';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -196,7 +197,7 @@ function JourneyPostEditor({ userId, name, avatarUrl, onPublished, focusOnOpen =
     } catch (error) {
       if (uploadedPaths.length) await supabase.storage.from('profile-posts').remove(uploadedPaths);
       console.error('Unable to publish journey post', error);
-      toast.error('Could not save your post. Your text and images are still here. Please try again.');
+      toast.error(memberErrorMessage(error, 'Could not save your post. Your text and images are still here. Please try again.'));
     } finally {
       submitting.current = false;
       setBusy(false);

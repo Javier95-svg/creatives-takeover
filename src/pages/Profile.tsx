@@ -25,6 +25,7 @@ import { captureEvent } from "@/lib/analytics";
 import { currentFocusLabel } from "@/lib/currentFocus";
 import { ProfileShareButton } from "@/components/profile/ProfileShareButton";
 import { ProfileLinks } from "@/components/profile/ProfileLinks";
+import { ReportLink } from "@/components/ReportLink";
 import { PublicProgressCard } from "@/components/profile/PublicProgressCard";
 import { ProfileSupportSection } from "@/components/profile/ProfileSupportSection";
 import { FounderIdChecklist } from "@/components/profile/FounderIdChecklist";
@@ -857,6 +858,12 @@ const Profile = () => {
                   profileName={profile.full_name || profile.username || 'This founder'}
                   canManage={isOwnProfile}
                 />
+              )}
+
+              {!isOwnProfile && !previewing && profile.username && (
+                <div className="mt-6 flex justify-center">
+                  <ReportLink page={{ type: 'profile', id: profile.username }} noun="profile" />
+                </div>
               )}
 
               {/* Edit Profile Modal */}
