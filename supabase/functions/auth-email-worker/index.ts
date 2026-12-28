@@ -31,6 +31,7 @@ import {
 import {
   nextWelcomeDesign,
   renderWelcomeEmail,
+  TEAM,
   WELCOME_DESIGNS,
   WELCOME_EMAIL_TYPE,
   WELCOME_SEQUENCE,
@@ -60,7 +61,7 @@ interface Rendered {
   subject: string;
   html: string;
   text: string;
-  /** Set only on emails written as a person: the sender name and where replies go. */
+  /** Set only on member emails: the sender name and where replies go. */
   fromName?: string;
   replyTo?: string;
   headers?: Record<string, string>;
@@ -172,13 +173,13 @@ async function unsubscribeUrls(userId: string) {
 }
 
 /** The design for this email. Stored before sending, so a retry keeps it. */
-async function assignWelcomeDesign(row: OutboxRow, userId: string, email: string, db: SupabaseClient): Promise<WelcomeDesign> {
+async function assignWelcomeDesign(row: OutboxRow, userId: string, email: string, userType: string | null, db: SupabaseClient): Promise<WelcomeDesign> {
   const { data: sent, error } = await db.from("retention_email_log")
     .select("id, template_key").eq("sequence", WELCOME_SEQUENCE).order("sent_at", { ascending: false }).limit(1000);
   if (error) throw new SendError(`Could not read the welcome log: ${error.message}`, false, []);
   const existing = sent?.find((entry) => entry.id === row.id)?.template_key;
   if (WELCOME_DESIGNS.includes(existing)) return existing;
-  const design = nextWelcomeDesign((sent ?? []).map((entry) => entry.template_key));
+  const design = nextWelcomeDesign((sent ?? []).map((entry) => entry.template_key), userType);
   const { error: insertError } = await db.from("retention_email_log").insert({
     id: row.id, user_id: userId, email, sequence: WELCOME_SEQUENCE, template_key: design, delivery_status: "pending",
   });
@@ -196,6 +197,8 @@ async function readMember(row: OutboxRow, db: SupabaseClient) {
   }
   const user = error ? null : data?.user;
   if (!user?.email) return null; // Deleted in the meantime.
+  const bannedUntil = (user as { banned_until?: string }).banned_until;
+  if (bannedUntil && Date.parse(bannedUntil) > Date.now()) return null;
   const { data: profile, error: profileError } = await db
     .from("profiles").select("full_name, username, founder_number, user_type").eq("id", userId).maybeSingle();
   if (profileError) throw new SendError(`Could not read the profile: ${profileError.message}`, false, []);
@@ -204,15 +207,14 @@ async function readMember(row: OutboxRow, db: SupabaseClient) {
   return { userId, email: user.email as string, name: profile?.full_name || nameFromMetadata(user.user_metadata), profile };
 }
 
-/** Sends a note from Javier and records the outcome in retention_email_log (id = row id). */
-async function sendMemberNote(row: OutboxRow, db: SupabaseClient, email: string, rendered: Rendered, oneClickUnsubscribe: string): Promise<string[]> {
+/** Sends a member email and records the outcome in retention_email_log (id = row id). */
+async function sendMemberNote(row: OutboxRow, db: SupabaseClient, email: string, rendered: Rendered, sender: typeof TEAM, oneClickUnsubscribe: string): Promise<string[]> {
   try {
     const id = await postToResend(row.id, 0, [email], {
       subject: rendered.subject,
       html: rendered.html,
       text: rendered.text,
-      fromName: "Javier from Creatives Takeover",
-      replyTo: "javier@creatives-takeover.com",
+      ...sender,
       headers: {
         "List-Unsubscribe": `<${oneClickUnsubscribe}>`,
         "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
@@ -236,14 +238,14 @@ async function sendMemberNote(row: OutboxRow, db: SupabaseClient, email: string,
 async function sendMemberWelcome(row: OutboxRow, db: SupabaseClient): Promise<string[]> {
   const member = await readMember(row, db);
   if (!member) return [];
-  const design = await assignWelcomeDesign(row, member.userId, member.email, db);
+  const design = await assignWelcomeDesign(row, member.userId, member.email, member.profile?.user_type ?? null, db);
   const unsubscribe = await unsubscribeUrls(member.userId);
   const rendered = renderWelcomeEmail({
     name: member.name,
     username: member.profile?.username ?? null,
     founderNumber: member.profile?.founder_number ?? null,
   }, design, { logId: row.id, unsubscribeUrl: unsubscribe.page });
-  return await sendMemberNote(row, db, member.email, rendered, unsubscribe.oneClick);
+  return await sendMemberNote(row, db, member.email, rendered, TEAM, unsubscribe.oneClick);
 }
 
 /** The most useful unfinished thing in the member's own work. */
@@ -281,12 +283,12 @@ async function sendMemberFollowUp(row: OutboxRow, db: SupabaseClient): Promise<s
 
   const unsubscribe = await unsubscribeUrls(member.userId);
   const facts = step === "follow_up_day3" ? await readFollowUpFacts(member.userId, db) : {};
-  const rendered = renderFollowUpEmail({ name: member.name }, step, facts, { logId: row.id, unsubscribeUrl: unsubscribe.page });
+  const rendered = renderFollowUpEmail({ name: member.name }, step, { ...facts, isBuilder: member.profile?.user_type === "builder" }, { logId: row.id, unsubscribeUrl: unsubscribe.page });
   const { error: logError } = await db.from("retention_email_log").upsert({
     id: row.id, user_id: member.userId, email: member.email, sequence: step, template_key: rendered.key, delivery_status: "pending",
   });
   if (logError) throw new SendError(`Could not log the follow-up: ${logError.message}`, false, []);
-  return await sendMemberNote(row, db, member.email, rendered, unsubscribe.oneClick);
+  return await sendMemberNote(row, db, member.email, rendered, rendered.sender, unsubscribe.oneClick);
 }
 
 function sendOne(row: OutboxRow, db: SupabaseClient): Promise<string[]> {

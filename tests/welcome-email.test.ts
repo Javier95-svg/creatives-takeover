@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { firstName, nextWelcomeDesign, renderWelcomeEmail, WELCOME_DESIGNS } from '../supabase/functions/_shared/welcome-email.ts';
+import { firstName, nextWelcomeDesign, renderWelcomeEmail, TEAM, WELCOME_DESIGNS } from '../supabase/functions/_shared/welcome-email.ts';
 import { findVoiceViolations } from '../supabase/functions/_shared/email-voice.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -31,11 +31,27 @@ test('names are used only when they look like one, and are escaped', () => {
   }
 });
 
-test('the four designs take turns and stay level', () => {
+test('the designs take turns, and only builders get the one that opens ICP Builder', () => {
   const sent: string[] = [];
-  for (let i = 0; i < 9; i += 1) sent.push(nextWelcomeDesign(sent));
+  for (let i = 0; i < 9; i += 1) sent.push(nextWelcomeDesign(sent, 'builder'));
   assert.deepEqual(sent.slice(0, 5), [...WELCOME_DESIGNS, 'note']);
-  assert.equal(nextWelcomeDesign(['note', 'paths', 'founder_id', 'note']), 'first_step');
+  for (const type of ['founder', null, undefined]) {
+    assert.equal(nextWelcomeDesign(['note', 'paths', 'founder_id', 'note'], type), 'paths');
+  }
+  assert.equal(nextWelcomeDesign(['note', 'paths', 'founder_id', 'note'], 'builder'), 'first_step');
+});
+
+test('welcomes come from the team, on the brand wallpaper', () => {
+  assert.equal(TEAM.fromName, 'Creatives Takeover Team');
+  for (const design of WELCOME_DESIGNS) {
+    const email = renderWelcomeEmail(member, design, tracking);
+    assert.doesNotMatch(email.html + email.text, /Javier|\bI\b(?! (have|want|already))/);
+    for (const [, file] of email.html.matchAll(/creatives-takeover\.com\/(email-signature\/[\w.-]+)/g)) {
+      assert.ok(existsSync(new URL(`../public/${file}`, import.meta.url)), file);
+    }
+    assert.match(email.html, /brand-header\.jpg/);
+    assert.match(email.html, /brand-wallpaper\.jpg/);
+  }
 });
 
 test('it is queued once, on confirmation, and can never block a signup', () => {

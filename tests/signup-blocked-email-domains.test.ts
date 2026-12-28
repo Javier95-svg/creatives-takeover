@@ -47,6 +47,16 @@ test("the blocklist never includes mainstream mail providers", () => {
   }
 });
 
+test("test accounts are refused, people whose name contains the word are not", () => {
+  const sql = readFileSync(new URL("../supabase/migrations/20261228170000_block_accounts_and_builder_emails.sql", import.meta.url), "utf8");
+  const [name, domain] = [...sql.matchAll(/~ '(\(\^\|[^']+)'/g)].map((match) => new RegExp(match[1]));
+  const isTest = (email: string) => name.test(email.split("@")[0]) || domain.test(email.split("@")[1]);
+  for (const email of ["test@gmail.com", "test123@gmail.com", "maya+test@gmail.com", "icp.e2e.1@x.com", "a@example.com", "a@b.mailosaur.net", "a@site.test"]) assert.ok(isTest(email), email);
+  for (const email of ["contessa@gmail.com", "latest.news@x.com", "protest@x.org", "testa@gmail.com", "maya@testimonial.com", "a@latest.com"]) assert.ok(!isTest(email), email);
+  // Blocked people's addresses are added in the database, never in the repo.
+  assert.doesNotMatch(sql, /block_account\('(?!someone@x\.com)/);
+});
+
 test("enforcement runs before the account row exists and fails open on lookup errors", () => {
   assert.match(migration, /BEFORE INSERT ON auth\.users/);
   assert.match(migration, /EXCEPTION WHEN OTHERS THEN\s+v_blocked := false;/);

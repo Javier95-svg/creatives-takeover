@@ -1,11 +1,12 @@
 /**
  * The three emails after the welcome, for founders and builders who have not
  * come back (type member_follow_up in auth_email_outbox, queued daily by
- * queue_member_follow_ups). Plain notes from Javier: one point, one link.
+ * queue_member_follow_ups). Short notes: one point, one link. Day 21 is signed
+ * by Javier and goes to builders only (member_follow_up_due); the team sends the rest.
  * Import-light so Node tests load it directly.
  */
 import { cleanFact, escapeHtml as esc } from "./email-voice.ts";
-import { firstName, FONT, footer, signature, SITE, type WelcomeTracking } from "./welcome-email.ts";
+import { firstName, FONT, JAVIER, letter, signature, SITE, TEAM, TEAM_SIGN_OFF, teamSignature, type WelcomeTracking } from "./welcome-email.ts";
 
 export const FOLLOW_UP_EMAIL_TYPE = "member_follow_up";
 export const FOLLOW_UP_STEPS = ["follow_up_day3", "follow_up_day7", "follow_up_day21"] as const;
@@ -17,6 +18,8 @@ export interface FollowUpFacts {
   icpId?: string | null;
   tool?: string | null;
   projectTitle?: string | null;
+  /** Starting from scratch: ICP Builder is a builder's first step, not a founder's. */
+  isBuilder?: boolean;
 }
 
 const TOOLS: Record<string, { name: string; path: string }> = {
@@ -88,8 +91,24 @@ function unfinishedNote(facts: FollowUpFacts): Note {
     };
   }
   const title = ownTitle(facts.projectTitle);
+  const key = title ? "project" : "nothing";
+  if (!facts.isBuilder) {
+    return {
+      key,
+      subject: title ? `Your next task for ${title}` : "Your project goes here",
+      body: title ? [
+        `${title} is saved in your workspace.`,
+        "Open it to see your next task.",
+      ] : [
+        "You made an account a few days ago. The best place to begin is the project you already have.",
+        "Add it to your workspace and see your next task.",
+      ],
+      label: "Open my workspace",
+      path: "/dashboard",
+    };
+  }
   return {
-    key: title ? "project" : "nothing",
+    key,
     subject: title ? `Who is ${title} for?` : "A small first step",
     body: [
       title ? `You added ${title} to your workspace. The next question is who it is for.` : "You made an account a few days ago. If you are not sure where to begin, begin with your customer.",
@@ -107,9 +126,9 @@ function noteFor(step: FollowUpStep, facts: FollowUpFacts): Note {
       key: "question",
       subject: "What stopped you?",
       body: [
-        "I'm Javier, the founder of Creatives Takeover. You signed up a little while ago and have not been back since.",
+        "You signed up for Creatives Takeover a little while ago and have not been back since.",
         "What stopped you?",
-        "One line is enough, and blunt is fine. I read the replies myself and use them to decide what to fix.",
+        "One line is enough, and blunt is fine. We read every reply and use them to decide what to fix.",
       ],
       label: "Open my workspace",
       path: "/dashboard",
@@ -130,6 +149,7 @@ function noteFor(step: FollowUpStep, facts: FollowUpFacts): Note {
 
 export function renderFollowUpEmail(member: { name: string | null }, step: FollowUpStep, facts: FollowUpFacts, tracking: WelcomeTracking) {
   const note = noteFor(step, facts);
+  const byJavier = step === "follow_up_day21";
   const url = `${SITE}${note.path}?utm_source=member_email&utm_medium=email&utm_campaign=${step}&utm_content=${note.key}&retention_email_id=${tracking.logId}`;
   const first = firstName(member.name);
   const hello = first ? `Hi ${first},` : "Hi,";
@@ -137,13 +157,14 @@ export function renderFollowUpEmail(member: { name: string | null }, step: Follo
   const p = (html: string, margin = 16) => `<p style="margin:0 0 ${margin}px;${FONT};font-size:16px;line-height:1.6;color:#1b2230">${html}</p>`;
   return {
     key: note.key,
+    sender: byJavier ? JAVIER : TEAM,
     subject: note.subject,
-    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"></head><body style="margin:0;background:#ffffff"><div style="display:none;max-height:0;overflow:hidden">${esc(note.body[note.body.length - 1])}</div><div style="max-width:560px;padding:24px 20px">`
-      + p(esc(hello))
+    html: letter(note.body[note.body.length - 1],
+      p(esc(hello))
       + note.body.map((line) => p(line === "What stopped you?" ? `<strong>${line}</strong>` : esc(line))).join("")
-      + p(`<a href="${esc(url)}" style="color:#1d4ed8">${esc(note.label)}</a>`, 26)
-      + signature("#1b2230", "#5b6475")
-      + `<p style="margin:28px 0 0;${FONT};font-size:13px;line-height:1.5;color:#5b6475">${footer(tracking.unsubscribeUrl, "#5b6475", footerText)}</p></div></body></html>`,
-    text: [hello, ...note.body, `${note.label}: ${url}`, "Javier Alonso\nFounder, Creatives Takeover", `${footerText}\nUnsubscribe from tips: ${tracking.unsubscribeUrl}`].join("\n\n"),
+      + p(`<a href="${esc(url)}" style="color:#1d4ed8">${esc(note.label)}</a>`, 24)
+      + (byJavier ? signature("#1b2230", "#5b6475") : teamSignature),
+      tracking.unsubscribeUrl, footerText),
+    text: [hello, ...note.body, `${note.label}: ${url}`, byJavier ? "Javier Alonso\nFounder, Creatives Takeover" : TEAM_SIGN_OFF, `${footerText}\nUnsubscribe from tips: ${tracking.unsubscribeUrl}`].join("\n\n"),
   };
 }

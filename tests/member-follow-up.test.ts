@@ -37,6 +37,20 @@ test('every follow-up keeps the house voice, one tracked link and an unsubscribe
   assert.doesNotMatch(html, /<img src=x>/);
 });
 
+test('only day 21 is from Javier, and founders are never sent to start an ICP draft', () => {
+  for (const step of FOLLOW_UP_STEPS) for (const value of Object.values(facts)) {
+    const email = renderFollowUpEmail({ name: 'Maya' }, step, value, tracking);
+    const javier = step === 'follow_up_day21';
+    assert.equal(email.sender.fromName, javier ? 'Javier from Creatives Takeover' : 'Creatives Takeover Team');
+    assert.equal(/Javier/.test(email.html), javier);
+    assert.match(email.html, /brand-wallpaper\.jpg/);
+    if (step === 'follow_up_day3' && !value.icpId) assert.doesNotMatch(email.text, /icp-builder/);
+  }
+  assert.match(renderFollowUpEmail({ name: 'Maya' }, 'follow_up_day3', { isBuilder: true }, tracking).text, /icp-builder/);
+  const sql = read('supabase/migrations/20261228170000_block_accounts_and_builder_emails.sql');
+  assert.match(sql, /p_step <> ''follow_up_day21'' OR p\.user_type = ''builder''/);
+});
+
 test('the series is checked again at send, and any return ends it', () => {
   const worker = read('supabase/functions/auth-email-worker/index.ts');
   const send = worker.slice(worker.indexOf('async function sendMemberFollowUp'), worker.indexOf('function sendOne('));

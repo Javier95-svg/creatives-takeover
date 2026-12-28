@@ -43,7 +43,7 @@ export const EMAIL_RATE_LIMITED =
  */
 export const SIGNUP_EMAIL_BLOCKED_CODE = "email_domain_blocked";
 export const SIGNUP_EMAIL_BLOCKED =
-  "Please use an email address you'll keep. Temporary inbox addresses can't be used to create an account.";
+  "Please use your own email address, one you'll keep. Temporary and test addresses can't be used to create an account.";
 
 export function isEmailRateLimitError(error: Pick<AuthError, "message"> & { code?: string } | null): boolean {
   return error?.code === "over_email_send_rate_limit" || normalizeMessage(error?.message).includes("email rate limit");
