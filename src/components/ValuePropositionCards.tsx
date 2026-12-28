@@ -1,6 +1,6 @@
-import { useState, useCallback, useEffect, useRef, type ChangeEvent } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Lightbulb, Users, Rocket, LayoutDashboard, Upload, Loader2, GraduationCap, TrendingUp, Handshake, BookOpen, ArrowRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 
 // Card destinations that robots.txt disallows. Rendering a link to one wastes a
 // homepage link slot and asks Google to fetch a URL it is told to skip; the card
@@ -9,10 +9,6 @@ const ROBOTS_DISALLOWED_LINKS = new Set(["/dashboard"]);
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
-import { toast } from "sonner";
 import {
   Carousel,
   CarouselContent,
@@ -21,12 +17,7 @@ import {
 } from "@/components/ui/carousel";
 import { usePrefersReducedMotion } from "@/hooks/usePrefersReducedMotion";
 import TitleFx from "@/components/home/TitleFx";
-
-interface ValueCardImage {
-  position: number;
-  image_url: string;
-  alt_text: string | null;
-}
+import { NUTSHELL_CARDS } from "@/components/home/nutshellCards";
 
 const ValuePropositionCards = () => {
   const [api, setApi] = useState<CarouselApi>();
@@ -34,250 +25,7 @@ const ValuePropositionCards = () => {
   const carouselContentRef = useRef<HTMLDivElement | null>(null);
   const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const [isAutoScrollPaused, setIsAutoScrollPaused] = useState(false);
-  const [cardImages, setCardImages] = useState<ValueCardImage[]>([]);
-  const [uploading, setUploading] = useState<number | null>(null);
-  const [optimisticPreviews, setOptimisticPreviews] = useState<Record<number, string>>({});
-  const fileInputRefs = useRef<Record<number, HTMLInputElement | null>>({});
-  const { user } = useAuth();
-  const isAdmin = user?.email?.toLowerCase() === 'admin@creatives-takeover.com';
   const prefersReducedMotion = usePrefersReducedMotion();
-
-  // Six pillars, most relevant first (refreshed 2026-10-24). `position` is
-  // the slot of the image uploaded for each card (value_proposition_images),
-  // so each topic keeps the picture that matches it.
-  const allCards = [
-    {
-      position: 6,
-      icon: LayoutDashboard,
-      title: "Pick up where you left off",
-      subtitle: "Workspace",
-      buttonLabel: "Validate, Build, Launch",
-      description: "Every tool works on the same project, so nothing starts from a blank page. The customer profile you build shapes the demo people try, what they tell you feeds your Build, Narrow, Pivot or Stop decision, and that decision carries into your first version, your launch plan and your first sales.\n\nYour dashboard keeps this week's tasks, your progress and the evidence you collect in one place, so you can see what is done and what comes next.",
-      link: "/demo",
-      linkLabel: "Explore a sample workspace",
-      image: "https://images.unsplash.com/photo-1553877522-43269d4ea984?w=800&h=600&fit=crop&q=80&fm=webp",
-      imageAlt: "A project dashboard with progress gauges"
-    },
-    {
-      position: 1,
-      icon: Lightbulb,
-      title: "Answers that already know your project",
-      subtitle: "Pulse",
-      buttonLabel: "Meet Pulse",
-      description: "Pulse reads your project before you ask: your customer profile, demo, validation, product, go-to-market plan, traction, tasks and open assumptions. You don't have to explain your idea again every time you have a question.\n\nIt keeps the decisions and facts you choose to save, adds up to three notes a day on risks, opportunities or contradictions in your evidence, and shows the sources behind every answer. Pulse is included on every plan and its replies use no credits.",
-      link: "/demo",
-      linkLabel: "See Pulse in the sample workspace",
-      image: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=800&h=600&fit=crop&q=80&fm=webp",
-      imageAlt: "A thinking head with a lightbulb idea"
-    },
-    {
-      position: 4,
-      icon: Handshake,
-      title: "Help from people, not just tools",
-      subtitle: "People",
-      buttonLabel: "Find Help",
-      description: "You don't have to work everything out alone. Find experts in specific fields for feedback on the decision you're stuck on, and a cofounder whose skills fill the gaps in your team.\n\nWhen you need hands, the service marketplace connects you with providers in sales, marketing, operations and tech support, on the same platform where you build, so you don't have to look for help elsewhere.",
-      link: "/mentorship",
-      linkLabel: "Find a mentor",
-      image: "https://images.unsplash.com/photo-1587614382346-4ec70e388b28?w=800&h=600&fit=crop&q=80&fm=webp",
-      imageAlt: "People helping each other up"
-    },
-    {
-      position: 2,
-      icon: GraduationCap,
-      title: "Show your progress with one link",
-      subtitle: "Founder ID",
-      buttonLabel: "Share your Progress",
-      description: "Your Founder ID shows who you are, what you're building and how far you've come, at one short link: creatives-takeover.com/@you. Share it with customers, partners and investors instead of explaining your project from scratch.\n\nVisitors can follow your updates and offer the help you ask for, from feedback to introductions. You choose what is public; your workspace stays private.",
-      link: "/founder-id",
-      linkLabel: "Get your Founder ID",
-      image: "https://images.unsplash.com/photo-1531482615713-2afd69097998?w=800&h=600&fit=crop&q=80&fm=webp",
-      imageAlt: "A group of founders standing together"
-    },
-    {
-      position: 3,
-      icon: TrendingUp,
-      title: "Investors and programs, when you're ready",
-      subtitle: "Insighta",
-      buttonLabel: "Prepare to Raise",
-      description: "When you have evidence, know who to talk to. VC Search and Accelerator Hunt let you filter investors and programs by industry, stage and check size, so you build a focused list instead of reaching out blind.\n\nInsighta Test checks how ready you are and Pitch Deck Analyzer helps you sharpen your deck. On Pro, Find Your Angel connects you with angel investors backing early-stage founders. We can't promise investment; these tools help you prepare for the conversation.",
-      link: "/vc-search",
-      linkLabel: "Explore investors",
-      image: "https://images.unsplash.com/photo-1551836022-d5d88e9218df?w=800&h=600&fit=crop&q=80&fm=webp",
-      imageAlt: "A bag of money"
-    },
-    {
-      position: 5,
-      icon: BookOpen,
-      title: "Learn from other founders",
-      subtitle: "Startup Pedia and Newspaper",
-      buttonLabel: "Learn",
-      description: "Startup Pedia gives clear, practical answers to specific questions on customers, validation, MVPs, go-to-market and fundraising, each with a link to the tool that puts it into practice.\n\nThe Newspaper covers how real companies started: the decisions, the lessons and the mistakes, told as business cases rather than recycled advice.",
-      link: "/startup-pedia",
-      linkLabel: "Browse Startup Pedia",
-      image: "https://images.unsplash.com/photo-1456324504439-367cee3b3c32?w=800&h=600&fit=crop&q=80&fm=webp",
-      imageAlt: "Founder stories and guides on Creatives Takeover"
-    }
-  ];
-
-  useEffect(() => {
-    const fetchCardImages = async () => {
-      try {
-        const { data, error } = await supabase
-          .from('value_proposition_images')
-          .select('position, image_url, alt_text')
-          .eq('is_active', true)
-          .order('position', { ascending: true });
-
-        if (error) {
-          console.error('Error fetching value proposition images:', error);
-          return;
-        }
-
-        if (data) {
-          setCardImages(data);
-        }
-      } catch (error) {
-        console.error('Error fetching value proposition images:', error);
-      }
-    };
-
-    void fetchCardImages();
-  }, []);
-
-  const handleImageUpload = async (
-    position: number,
-    file: File,
-    event?: ChangeEvent<HTMLInputElement>
-  ) => {
-    if (!isAdmin) {
-      toast.error('Only admins can upload images');
-      return;
-    }
-
-    const allowedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!allowedTypes.includes(file.type)) {
-      toast.error('Invalid file type. Please upload a JPEG, PNG, WebP, or GIF image.');
-      return;
-    }
-
-    const maxSize = 5242880;
-    if (file.size > maxSize) {
-      toast.error('File size exceeds 5MB limit. Please upload a smaller image.');
-      return;
-    }
-
-    const previousImages = [...cardImages];
-    const previousImage = previousImages.find((img) => img.position === position);
-    const targetCard = allCards.find((card) => card.position === position);
-    const fallbackAlt = targetCard?.imageAlt || `Value proposition image ${position}`;
-
-    const reader = new FileReader();
-    reader.onloadend = () => {
-      const previewUrl = reader.result as string;
-      setOptimisticPreviews((prev) => ({ ...prev, [position]: previewUrl }));
-      setCardImages((prev) => {
-        const updated = [...prev];
-        const existingIndex = updated.findIndex((img) => img.position === position);
-        if (existingIndex >= 0) {
-          updated[existingIndex] = { ...updated[existingIndex], image_url: previewUrl };
-        } else {
-          updated.push({ position, image_url: previewUrl, alt_text: fallbackAlt });
-        }
-        return updated;
-      });
-    };
-    reader.readAsDataURL(file);
-
-    try {
-      setUploading(position);
-      toast.loading('Uploading image...', { id: `upload-value-card-${position}` });
-
-      const fileExt = file.name.split('.').pop() || 'jpg';
-      const fileName = `${position}/${Date.now()}.${fileExt}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('value-proposition-images')
-        .upload(fileName, file, {
-          cacheControl: '3600',
-          upsert: true,
-          contentType: file.type,
-        });
-
-      if (uploadError) {
-        console.error('Storage upload error:', uploadError);
-        toast.error(`Upload failed: ${uploadError.message || 'Storage error'}`, {
-          id: `upload-value-card-${position}`,
-        });
-        throw uploadError;
-      }
-
-      const { data: { publicUrl } } = supabase.storage
-        .from('value-proposition-images')
-        .getPublicUrl(fileName);
-
-      setOptimisticPreviews((prev) => ({ ...prev, [position]: publicUrl }));
-      setCardImages((prev) => {
-        const updated = [...prev];
-        const existingIndex = updated.findIndex((img) => img.position === position);
-        if (existingIndex >= 0) {
-          updated[existingIndex] = { ...updated[existingIndex], image_url: publicUrl };
-        } else {
-          updated.push({ position, image_url: publicUrl, alt_text: fallbackAlt });
-        }
-        return updated;
-      });
-
-      const { error: upsertError } = await supabase
-        .from('value_proposition_images')
-        .upsert(
-          {
-            position,
-            image_url: publicUrl,
-            alt_text: fallbackAlt,
-            is_active: true,
-          },
-          { onConflict: 'position' }
-        );
-
-      if (upsertError) {
-        throw upsertError;
-      }
-
-      toast.success('Image uploaded successfully!', { id: `upload-value-card-${position}` });
-    } catch (error: any) {
-      console.error('Error uploading image:', error);
-      setOptimisticPreviews((prev) => {
-        const updated = { ...prev };
-        delete updated[position];
-        return updated;
-      });
-
-      if (previousImage) {
-        setCardImages((prev) => {
-          const updated = [...prev];
-          const existingIndex = updated.findIndex((img) => img.position === position);
-          if (existingIndex >= 0) {
-            updated[existingIndex] = previousImage;
-          } else {
-            updated.push(previousImage);
-          }
-          return updated;
-        });
-      } else {
-        setCardImages((prev) => prev.filter((img) => img.position !== position));
-      }
-
-      toast.error(`Failed to upload image: ${error?.message || 'Unknown error'}`, {
-        id: `upload-value-card-${position}`,
-      });
-    } finally {
-      setUploading(null);
-      if (event?.target) {
-        event.target.value = '';
-      }
-    }
-  };
 
   // Handle carousel API setup and sync selected index
   const onSelect = useCallback(() => {
@@ -406,13 +154,8 @@ const ValuePropositionCards = () => {
             className="w-full"
           >
             <CarouselContent ref={carouselContentRef} className="-ml-4 items-stretch">
-              {allCards.map((card, index) => {
+              {NUTSHELL_CARDS.map((card, index) => {
                 const Icon = card.icon;
-                const storedImage = cardImages.find((img) => img.position === card.position);
-                const imageSrc = optimisticPreviews[card.position] || storedImage?.image_url || card.image;
-                // The card describes its own photo; stored alt text dates from older card topics.
-                const altText = card.imageAlt || storedImage?.alt_text;
-                const isUploadingPosition = uploading === card.position;
                 return (
                   <CarouselItem key={card.title} className="pl-4 basis-full h-full">
                     <Card className="value-prop-card surface-panel trust-outline overflow-hidden h-full relative rounded-4xl" data-value-card>
@@ -429,61 +172,14 @@ const ValuePropositionCards = () => {
                       </Button>
                       <div className="grid md:grid-cols-2 h-full">
                         {/* Image - Left */}
-                        <figure className="value-prop-card__media relative h-64 md:h-full md:min-h-[320px] group">
+                        <figure className="value-prop-card__media relative h-64 md:h-full md:min-h-[320px]">
                           <img
-                            src={imageSrc}
-                            alt={altText}
+                            src={card.image}
+                            alt={card.imageAlt}
                             className="value-prop-card__image w-full h-full object-cover"
                             loading="lazy"
                           />
                           <div className="absolute inset-0 bg-gradient-to-t from-background/15 via-transparent to-transparent" />
-                          {isAdmin && (
-                            <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/40">
-                              <div className="w-full max-w-[200px] px-4">
-                                <Input
-                                  ref={(el) => {
-                                    fileInputRefs.current[card.position] = el;
-                                  }}
-                                  type="file"
-                                  accept="image/jpeg,image/png,image/webp,image/gif"
-                                  onChange={(e) => {
-                                    const file = e.target.files?.[0];
-                                    if (file) {
-                                      void handleImageUpload(card.position, file, e);
-                                    }
-                                  }}
-                                  disabled={isUploadingPosition}
-                                  className="hidden"
-                                  id={`value-card-upload-${card.position}`}
-                                />
-                                <Button
-                                  type="button"
-                                  variant="secondary"
-                                  size="sm"
-                                  onClick={() => {
-                                    const fileInput = fileInputRefs.current[card.position];
-                                    if (fileInput) {
-                                      fileInput.click();
-                                    }
-                                  }}
-                                  disabled={isUploadingPosition}
-                                  className="w-full"
-                                >
-                                  {isUploadingPosition ? (
-                                    <>
-                                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                                      Uploading...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Upload className="h-4 w-4 mr-2" />
-                                      Change Image
-                                    </>
-                                  )}
-                                </Button>
-                              </div>
-                            </div>
-                          )}
                         </figure>
 
                         {/* Content - Right */}
@@ -532,7 +228,7 @@ const ValuePropositionCards = () => {
 
           {/* Mobile dot indicators */}
           <div className="flex justify-center gap-2 mt-5 md:hidden" aria-label="Slide navigation">
-            {allCards.map((_, idx) => (
+            {NUTSHELL_CARDS.map((_, idx) => (
               <button
                 key={idx}
                 onClick={() => goToCard(idx)}
@@ -544,7 +240,7 @@ const ValuePropositionCards = () => {
 
           {/* Navigation Buttons */}
           <div className="value-prop-nav hidden md:grid grid-cols-3 gap-3 mt-8 max-w-4xl mx-auto">
-            {allCards.map((card, index) => (
+            {NUTSHELL_CARDS.map((card, index) => (
               <Button
                 key={card.buttonLabel}
                 variant={selectedIndex === index ? "default" : "outline"}
