@@ -13,6 +13,9 @@ Desktop: in the middle, with the page dimmed. Phone: a small card at the bottom 
 ## Looking at it
 Open `/?reel=preview`. It shows at once, signed in or not, and nothing is counted or remembered.
 
+## Sound
+It plays with sound. Browsers refuse that until the visitor has clicked, tapped or pressed a key on the page; then it starts muted and the first click or key press turns the sound on.
+
 ## How often
 At most once a day per device. Join Today hides it for 30 days (`ct_reel_popup_v2`, listed on the legal pages).
 

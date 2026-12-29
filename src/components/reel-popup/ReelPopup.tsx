@@ -41,7 +41,7 @@ function useCookieStripHeight() {
 
 /**
  * The reel card. Desktop: a vertical card in the middle of a dimmed page,
- * playing muted. Phone: a small card at the bottom that opens to the same
+ * playing with sound. Phone: a small card at the bottom that opens to the same
  * centred card on tap. Clicking outside closes it; the page still scrolls.
  */
 export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Props) {
@@ -51,7 +51,9 @@ export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Pr
   const { set: setAttribution } = useCTAAttribution();
   const [open, setOpen] = useState(device === 'desktop');
   const [playing, setPlaying] = useState(false);
-  const [muted, setMuted] = useState(true);
+  const [muted, setMuted] = useState(false);
+  /** The browser refused sound because nobody has clicked on the page yet. */
+  const [soundBlocked, setSoundBlocked] = useState(false);
   const [ending, setEnding] = useState(false);
   const strip = useCookieStripHeight();
 
@@ -75,8 +77,34 @@ export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Pr
   // On a phone, opening the card is the request to play.
   useEffect(() => {
     if (!open || (device === 'desktop' && (reducedMotion || savesData()))) return;
-    void video.current?.play().catch(() => { /* The play button stays. */ });
+    const element = video.current;
+    if (!element) return;
+    element.play().catch((error: unknown) => {
+      if (!(error instanceof DOMException) || error.name !== 'NotAllowedError' || !element.isConnected) return;
+      element.muted = true;
+      setMuted(true);
+      setSoundBlocked(true);
+      void element.play().catch(() => { /* The play button stays. */ });
+    });
   }, [open, device, reducedMotion]);
+
+  // Then the first click or key press anywhere turns the sound on.
+  useEffect(() => {
+    if (!soundBlocked) return;
+    const allow = (event: Event) => {
+      setSoundBlocked(false);
+      // The sound button does it itself.
+      if (event.target instanceof Element && event.target.closest('[data-reel-sound]')) return;
+      if (video.current) video.current.muted = false;
+      setMuted(false);
+    };
+    document.addEventListener('click', allow, true);
+    document.addEventListener('keydown', allow, true);
+    return () => {
+      document.removeEventListener('click', allow, true);
+      document.removeEventListener('keydown', allow, true);
+    };
+  }, [soundBlocked]);
 
   const join = (placement: 'button' | 'video') => {
     setAttribution(REEL_POPUP_ID, page);
@@ -130,7 +158,13 @@ export default function ReelPopup({ device, page, onClose, onJoin, onVideo }: Pr
             <button type="button" className="reel-popup__round" onClick={toggle} aria-label={playing ? 'Pause video' : 'Play video'}>
               {playing ? <Pause aria-hidden="true" /> : <Play aria-hidden="true" />}
             </button>
-            <button type="button" className="reel-popup__round" onClick={() => setMuted((value) => !value)} aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
+            <button
+              type="button"
+              data-reel-sound=""
+              className="reel-popup__round"
+              onClick={() => setMuted((value) => !value)}
+              aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+            >
               {muted ? <VolumeX aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
             </button>
           </div>

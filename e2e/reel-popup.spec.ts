@@ -67,6 +67,36 @@ test('it sits in the middle, and a click outside closes it', async ({ page }) =>
   await expect(popup(page)).toHaveCount(0);
 });
 
+const isMuted = (page: Page) => popup(page).locator('video').evaluate((element: HTMLVideoElement) => element.muted);
+
+test('it plays with sound once the visitor has clicked on the page', async ({ page }) => {
+  await visit(page, '/');
+  await page.locator('h1').first().click();
+  await page.clock.runFor(11_000);
+  await expect(popup(page).getByRole('button', { name: 'Pause video' })).toBeVisible();
+  expect(await isMuted(page)).toBe(false);
+  await popup(page).getByRole('button', { name: 'Turn sound off' }).click();
+  expect(await isMuted(page)).toBe(true);
+});
+
+test('when the browser blocks sound, the first click turns it on', async ({ page }) => {
+  // Headless browsers allow sound, so this stands in for one that does not.
+  await page.addInitScript(() => {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
+      return this.muted ? play.call(this) : Promise.reject(new DOMException('blocked', 'NotAllowedError'));
+    };
+  });
+  for (const target of ['video', '[data-reel-sound]']) {
+    await visit(page, '/?reel=preview');
+    await expect(popup(page).getByRole('button', { name: 'Turn sound on' })).toBeVisible();
+    expect(await isMuted(page)).toBe(true);
+    await page.clock.runFor(1000);
+    await popup(page).locator(target).click({ position: { x: 20, y: 20 } });
+    expect(await isMuted(page)).toBe(false);
+  }
+});
+
 test('joining opens signup without the pop-up', async ({ page }) => {
   await visit(page, '/');
   await page.clock.runFor(11_000);
@@ -89,6 +119,7 @@ test.describe('phone', () => {
     await shot(page, 'phone-small');
     await popup(page).getByRole('button', { name: 'Play video' }).click();
     await expect(popup(page).locator('video')).toBeVisible();
+    expect(await popup(page).locator('video').evaluate((element: HTMLVideoElement) => element.muted)).toBe(false);
     await shot(page, 'phone-open');
     await popup(page).getByRole('button', { name: 'Close video' }).click();
     await expect(popup(page)).toHaveCount(0);
