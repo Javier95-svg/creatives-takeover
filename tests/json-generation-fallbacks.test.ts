@@ -215,3 +215,26 @@ test('with a hedge, the backup starts beside a slow or busy Gemini, and not besi
     assert.equal(called.filter((name) => name === 'lovable').length, 1, 'a failed backup is not asked twice');
   });
 });
+
+test('fallbacksOnly goes straight to the backups and never asks Gemini again', async () => {
+  await withProviders(ALL_KEYS, () => chat('{"ok":true}'), async (called) => {
+    const { generateJsonText } = await import('../supabase/functions/_shared/json-generation.ts');
+    assert.equal((await generateJsonText({ ...request, fallbacksOnly: true })).provider, 'lovable');
+    assert.ok(!called.includes('gemini'));
+  });
+});
+
+test('Pitch Deck and Fundraising Readiness have a backup outside Gemini', () => {
+  const read = (path: string) => readFileSync(new URL(`../supabase/functions/${path}`, import.meta.url), 'utf8');
+  assert.match(read('fundraising-readiness-analyzer/index.ts'), /await generateJsonText\(/);
+  assert.doesNotMatch(read('fundraising-readiness-analyzer/index.ts'), /callGemini\(/);
+  assert.match(read('pitch-deck-analyzer/index.ts'), /fallbacksOnly: true/);
+});
+
+test("the backup reads every slide's text, and refuses a deck that is only images", async () => {
+  const { deckTextForBackup } = await import('../supabase/functions/_shared/pdf-text.ts');
+  assert.equal(deckTextForBackup(['', ' 3 ', 'Logo']), null);
+  const text = deckTextForBackup([...Array.from({ length: 30 }, () => 'market '.repeat(400)), 'The ask: 500k for the team']);
+  assert.ok(text && text.length < 21_000);
+  assert.match(text!, /Slide 31: The/);
+});

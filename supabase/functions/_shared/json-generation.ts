@@ -37,7 +37,7 @@ const RETRY_PAUSES_MS = [2_000, 5_000];
 const MIN_ATTEMPT_MS = 8_000;
 // callGemini reports an upstream 503 as status 502 with "Gemini error: 503" as
 // the message, so the message is what identifies it.
-const isTransientGeminiError = (error: unknown) =>
+export const isTransientGeminiError = (error: unknown) =>
   error instanceof GeminiError
   && (error.status === 503 || error.status === 429 || /Gemini error: (503|429)\b|high demand/i.test(error.message));
 const isDeadGeminiKey = (error: unknown) =>
@@ -67,6 +67,8 @@ export interface TextGenerationRequest {
    * Gemini models and the first fallback start beside it. The first answer wins.
    */
   hedgeAfterMs?: number;
+  /** For callers that already tried Gemini their own way (a PDF): start at the first fallback. */
+  fallbacksOnly?: boolean;
   /** Images as data URLs (data:image/png;base64,...). Providers without vision are skipped. */
   images?: string[];
 }
@@ -227,7 +229,7 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
   let lastError: unknown = null;
 
   const askGemini = async (models: GeminiModelSpec[], onTrouble: () => void): Promise<JsonGenerationResult> => {
-  if (!paused && !isOpen("gemini") && Deno.env.get("GEMINI_API_KEY")?.trim()) {
+  if (!request.fallbacksOnly && !paused && !isOpen("gemini") && Deno.env.get("GEMINI_API_KEY")?.trim()) {
     const geminiDeadline = deadline - (fallbacks.length && request.timeoutMs > FALLBACK_RESERVE_MS * 2 ? FALLBACK_RESERVE_MS : 0);
     for (let attempt = 0; attempt <= RETRY_PAUSES_MS.length; attempt++) {
       try {
@@ -310,7 +312,7 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
     const provider = fallbacks[index];
     const budget = index === fallbacks.length - 1 ? remaining : Math.max(4_000, Math.floor(remaining / (fallbacks.length - index)));
     try {
-      const answer = await callChatCompletions(provider, request, budget, json);
+      const answer = await callChatCompletions(provider, request, budget, json, request.fallbacksOnly);
       recordSpend(request, answer);
       return answer;
     } catch (error) {

@@ -280,3 +280,21 @@ test('Pulse Home keeps an answer that hit the length limit and says it was cut s
     assert.match(saved.content, /^A long answer[\s\S]*cut short/);
   });
 });
+
+// 2026-12-29: two slow Gemini models used the whole 50 s of the daily insights,
+// so Lovable was never asked and the founder got none.
+test('slow Gemini models cannot use the time reserved for the backups', async () => {
+  const slowGemini = (call: Call, signal?: AbortSignal | null) => call.url === GEMINI_OPENAI_URL
+    ? new Promise<Response>((_, reject) => signal?.addEventListener('abort', () => reject(new Error('aborted'))))
+    : Response.json({ choices: [{ message: { content: '{"ok":true}' }, finish_reason: 'stop' }] });
+  const messages = [{ role: 'user', content: 'x' }];
+  const specs = [PULSE_STRATEGY_SPEC, PULSE_QUICK_SPEC];
+  await withGateway(slowGemini, async () => {
+    const result = await pulseJson('pulse-insights', specs, messages, { maxTokens: 10, timeoutMs: 1600, totalMs: 5200, fallbackReserveMs: 1900 });
+    assert.equal(result.provider, 'lovable');
+    assert.equal(result.attempts.length, 2, 'both Gemini models were still tried first');
+  });
+  await withGateway(slowGemini, async () => {
+    await assert.rejects(pulseJson('pulse-insights', specs, messages, { maxTokens: 10, timeoutMs: 1600, totalMs: 3200 }), PulseLlmError, 'without a reserve it fails as it did');
+  });
+});

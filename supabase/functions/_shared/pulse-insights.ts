@@ -72,7 +72,9 @@ export async function handlePulseInsights(db: SupabaseClient, userId: string | n
         // not specified"): every insights call failed that way until 2026-12-20.
         { role: 'user', content: 'Write today\'s insights from the saved context.' }],
       // 2048 left Lovable's answer cut off once thinking was counted.
-      { maxTokens: 4096, timeoutMs: 30000, totalMs: 50000 });
+      // 2026-12-29: two slow Gemini models used all 50 s, so no backup was asked
+      // and the founder got nothing. The last 25 s now belong to the backups.
+      { maxTokens: 4096, timeoutMs: 30000, totalMs: 75000, fallbackReserveMs: 25000 });
       insights = parsePulseInsights(result.data, evidenceKeys);
       model = result.provider === 'gemini' ? result.model : `${result.provider}/${result.model}`;
     } catch { /* every provider failed (each attempt is logged); not cached, so the next visit retries */ }

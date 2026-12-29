@@ -3,8 +3,11 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
 import { checkAndDeductCredits, getUserFromAuth, refundCredits } from '../_shared/credit-deduction.ts';
 import { CREDIT_COSTS } from '../_shared/credit-constants.ts';
 import { resolveCreditIdempotencyKey } from '../_shared/request-idempotency.ts';
-import { callGemini, type GeminiModelSpec } from '../_shared/gemini.ts';
+import type { GeminiModelSpec } from '../_shared/gemini.ts';
+import { generateJsonText } from '../_shared/json-generation.ts';
 
+// The shared chain retries a busy Gemini, then asks Lovable, Groq and OpenAI
+// (2026-12-29: this tool had no backup outside Gemini).
 // Fast models first. callGemini shares one deadline across models, and on
 // 2026-11-11 gemini-3.8-flash (first in GEMINI_TEXT_MODELS) timed out and
 // returned 503 "high demand", spending the whole budget before any fallback.
@@ -469,16 +472,16 @@ CRITICAL: Judge against ${stage} standards, NOT scaling-stage perfection.`;
               required: ['verdict', 'confidence', 'strengths', 'critical_gaps', 'prioritized_actions', 'summary']
             };
 
-    const generation = await callGemini({
-      models: READINESS_MODELS,
-      systemInstruction,
-      parts: [{
-        text: `${prompt}\n\nReturn only a JSON object that matches this JSON Schema (fields marked required must be present):\n${JSON.stringify(readinessSchema)}`,
-      }],
+    const generation = await generateJsonText({
+      label: 'fundraising-readiness',
+      feature: 'FUNDRAISING_READINESS',
+      geminiModels: READINESS_MODELS,
+      system: systemInstruction,
+      prompt: `${prompt}\n\nReturn only a JSON object that matches this JSON Schema (fields marked required must be present):\n${JSON.stringify(readinessSchema)}`,
       temperature: 0.4,
-      maxOutputTokens: 4096,
-      json: true,
+      maxTokens: 4096,
       timeoutMs: 90_000,
+      openaiModel: 'gpt-4o-mini',
     });
 
     const parsedAnalysis = (() => {

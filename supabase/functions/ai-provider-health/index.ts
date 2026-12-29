@@ -16,7 +16,7 @@ import { requireAdminOrWorker } from "../_shared/guards.ts";
 import { escapeHtml } from "../_shared/email-voice.ts";
 import { adminRecipients } from "../_shared/admin-recipients.ts";
 import { callGemini, GEMINI_SEARCH_MODELS, GEMINI_TEXT_MODELS } from "../_shared/gemini.ts";
-import { FAST_JSON_MODELS } from "../_shared/json-generation.ts";
+import { FAST_JSON_MODELS, isTransientGeminiError } from "../_shared/json-generation.ts";
 import { PULSE_GEMINI_MODELS } from "../_shared/pulse-routing.ts";
 
 /** Gemini models mvp-builder-generate calls (FREE_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL there). */
@@ -78,6 +78,15 @@ const withTimeout = async (url: string, init: RequestInit) => {
     await new Promise((resolve) => setTimeout(resolve, RETRY_DELAYS_MS[attempt]));
   }
 };
+
+/**
+ * Pauses before asking a busy Gemini again. The tools retry and then use a
+ * backup, so one burst is not a failure: on 2026-12-29 twelve seconds of 503
+ * "high demand" sent a "Gemini failing" alert.
+ */
+const GEMINI_BUSY_PAUSES_MS = [5_000, 12_000];
+/** The scheduler stops listening after 60 s, so every retry has to fit inside this. */
+const GEMINI_CHECK_MS = 52_000;
 
 /** Reads a provider error body into one short line, e.g. "429 credit_balance_exhausted". */
 const describeFailure = async (response: Response) => {
@@ -147,15 +156,25 @@ const CHECKS: ProviderCheck[] = [
   },
   {
     provider: "gemini_text",
-    affects: "ICP Builder, PMF Lab, GTM Strategist, Insighta Test, Pitch Deck Analyzer",
+    affects: "First choice of ICP Builder, PMF Lab, GTM Strategist, Pulse, Pitch Deck Analyzer and Fundraising Readiness; free MVP Builder runs on it alone",
     run: async () => {
-      await callGemini({
-        models: FAST_JSON_MODELS,
-        parts: [{ text: 'Return {"ok":true}' }],
-        maxOutputTokens: 20,
-        json: true,
-        timeoutMs: TIMEOUT_MS,
-      });
+      const deadline = Date.now() + GEMINI_CHECK_MS;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await callGemini({
+            models: FAST_JSON_MODELS,
+            parts: [{ text: 'Return {"ok":true}' }],
+            maxOutputTokens: 20,
+            json: true,
+            timeoutMs: Math.min(TIMEOUT_MS, deadline - Date.now()),
+          });
+          return;
+        } catch (error) {
+          const wait = GEMINI_BUSY_PAUSES_MS[attempt];
+          if (wait === undefined || !isTransientGeminiError(error) || deadline - Date.now() - wait < 5_000) throw error;
+          await new Promise((resolve) => setTimeout(resolve, wait));
+        }
+      }
     },
   },
   {
@@ -201,7 +220,7 @@ const CHECKS: ProviderCheck[] = [
   },
   {
     provider: "openai",
-    affects: "Fallback for ICP, PMF and GTM when Gemini fails; search fallback",
+    affects: "Demo voiceovers; last text and search backup",
     run: async () => {
       const response = await withTimeout("https://api.openai.com/v1/chat/completions", {
         method: "POST",
@@ -225,7 +244,7 @@ const CHECKS: ProviderCheck[] = [
   },
   {
     provider: "groq",
-    affects: "Free text fallback (added 2026-11-12, not wired into tools yet)",
+    affects: "Second free backup when Gemini fails, after the Lovable gateway",
     // Groq retires model ids often, so ask which chat models this key has
     // and ping one of them rather than naming a model that may be gone.
     run: async () => {
@@ -259,7 +278,7 @@ const CHECKS: ProviderCheck[] = [
   },
   {
     provider: "lovable_gateway",
-    affects: "Chatbot, business insights, market validation, outreach generator, community feedback, Pulse insights",
+    affects: "First backup when Gemini fails; also business insights, market validation, outreach generator, community feedback",
     run: async () => {
       const response = await withTimeout("https://ai.gateway.lovable.dev/v1/chat/completions", {
         method: "POST",
@@ -302,7 +321,7 @@ const CHECKS: ProviderCheck[] = [
   },
   {
     provider: "perplexity",
-    affects: "BizMap research, trends analyzer, market provider health",
+    affects: "No founder tool: only the admin article generator (its scheduled job was switched off on 2026-12-29)",
     run: async () => {
       const response = await withTimeout("https://api.perplexity.ai/chat/completions", {
         method: "POST",
@@ -447,6 +466,15 @@ function budgetEmail(kind: "warning" | "paused", spend: MonthSpend) {
     </div>`;
 }
 
+/** Says plainly whether founders are affected when Gemini is down. */
+function geminiNote(changes: Array<CheckResult & { recovered: boolean }>, all: CheckResult[]) {
+  if (!changes.some((change) => change.provider === "gemini_text" && !change.ok)) return "";
+  const backups = all.filter((result) => result.ok && (result.provider === "lovable_gateway" || result.provider === "groq")).length;
+  return `<p style="margin:0 0 16px;color:#444"><strong>${backups
+    ? "Most tools keep working: the backups are answering. Free MVP Builder has no backup outside Gemini."
+    : "The free backups are failing too, so the AI tools are likely down for founders."}</strong></p>`;
+}
+
 function alertEmail(changes: Array<CheckResult & { recovered: boolean }>, all: CheckResult[], spend: MonthSpend | null = null) {
   const row = (r: CheckResult & { recovered?: boolean }) => `
     <tr>
@@ -459,6 +487,7 @@ function alertEmail(changes: Array<CheckResult & { recovered: boolean }>, all: C
     <div style="font-family:Arial,sans-serif;max-width:720px">
       <h2 style="margin:0 0 8px">AI provider status changed</h2>
       <p style="margin:0 0 16px;color:#444">These changed since the last check:</p>
+      ${geminiNote(changes, all)}
       <table style="border-collapse:collapse;width:100%;font-size:14px">${changes.map(row).join("")}</table>
       <p style="margin:20px 0 8px;color:#444">All providers now:</p>
       <table style="border-collapse:collapse;width:100%;font-size:13px">${all.map(row).join("")}</table>

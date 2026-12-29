@@ -150,12 +150,18 @@ export function readJsonObject(content: string): Record<string, unknown> {
 export interface PulseJsonResult { data: Record<string, unknown>; provider: ProviderName; model: string; attempts: PulseAttempt[] }
 
 /** A JSON object from the first provider that returns a complete, parseable one. */
-export async function pulseJson(label: string, models: PulseModelSpec[], messages: ChatMessage[], options: { maxTokens: number; timeoutMs: number; totalMs: number; temperature?: number }): Promise<PulseJsonResult> {
+export async function pulseJson(label: string, models: PulseModelSpec[], messages: ChatMessage[], options: { maxTokens: number; timeoutMs: number; totalMs: number; temperature?: number;
+  /** Time the Gemini models may not use, so a slow Gemini cannot stop Lovable and Groq being asked. */
+  fallbackReserveMs?: number }): Promise<PulseJsonResult> {
   const deadline = Date.now() + options.totalMs;
   const attempts: PulseAttempt[] = [];
-  for (const candidate of await pulseCandidates(models)) {
-    const remaining = deadline - Date.now();
-    if (remaining < 1500) break;
+  const candidates = await pulseCandidates(models);
+  const reserve = candidates.some(candidate => candidate.provider !== 'gemini') ? options.fallbackReserveMs ?? 0 : 0;
+  for (const candidate of candidates) {
+    const left = deadline - Date.now();
+    if (left < 1500) break;
+    const remaining = candidate.provider === 'gemini' ? left - reserve : left;
+    if (remaining < 1500) continue;
     const started = Date.now();
     let response: Response | undefined;
     try {
