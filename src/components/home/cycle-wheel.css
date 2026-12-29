@@ -14,13 +14,9 @@
   aspect-ratio: 1 / 1;
 }
 
-/* The names sit outside the ring; on narrow wheels the ring moves in so they
-   stay inside the card. */
+/* The names sit outside the ring. */
 .cw__stage { position: absolute; inset: 0; }
-
-@container (max-width: 440px) {
-  .cw__stage { inset: 12%; }
-}
+.cw__curve { display: none; }
 
 .cw__svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 
@@ -129,6 +125,23 @@
 
 .cw__node.is-active .cw__label,
 .cw__node:hover .cw__label { color: var(--cw-ink); }
+
+/* Narrow wheels (phones): the names curve along the ring, so it can fill the
+   card, with segments wide enough for their icons. */
+@container (max-width: 440px) {
+  .cw__stage { inset: -3%; }
+  .cw__label { display: none; }
+  .cw__curve { display: inline; cursor: pointer; }
+  .cw__curve text { fill: var(--cw-muted); font-size: 3.7px; font-weight: 600; letter-spacing: 0.02em; transition: fill 0.3s ease; }
+  .cw__curve.is-active text { fill: var(--cw-ink); }
+  .cw__seg { stroke-width: 9.5; }
+  .cw__seg.is-active { stroke-width: 12; }
+  .cw__icon { width: 44px; height: 44px; }
+  .cw__icon svg { width: 6cqw; height: 6cqw; }
+  .cw__centre-icon { width: 9cqw; height: 9cqw; }
+  .cw__kicker { font-size: clamp(9px, 3cqw, 12px); }
+  .cw__name { font-size: clamp(15px, 6cqw, 24px); }
+}
 
 @media (prefers-reduced-motion: reduce) {
   .cw__centre-inner { animation: none; }

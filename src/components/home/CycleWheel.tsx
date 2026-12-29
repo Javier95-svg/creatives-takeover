@@ -1,4 +1,4 @@
-import type { CSSProperties, ElementType } from "react";
+import { useId, type CSSProperties, type ElementType } from "react";
 
 import "./cycle-wheel.css";
 
@@ -12,6 +12,9 @@ type WheelStep = { shortLabel: string; icon: ElementType; accent: string };
 const RADIUS = 35;
 const LABEL_RADIUS = 43;
 const GAP = 3;
+/** Narrow wheels: the names curve along the outside of the ring. */
+const CURVE_RADIUS = 42.8;
+const CURVE_RADIUS_BELOW = 45.4;
 
 const pointAt = (angle: number, radius: number) => {
   const rad = (angle * Math.PI) / 180;
@@ -25,11 +28,21 @@ const arc = (from: number, to: number, radius: number) => {
   return `M ${a.x} ${a.y} A ${radius} ${radius} 0 0 1 ${b.x} ${b.y}`;
 };
 
+/** The line a curved name sits on. Below the middle it runs the other way, so no name is upside down. */
+const nameLine = (angle: number, span: number) => {
+  const below = Math.sin((angle * Math.PI) / 180) > 0;
+  if (!below) return arc(angle - span / 2, angle + span / 2, CURVE_RADIUS);
+  const a = pointAt(angle + span / 2, CURVE_RADIUS_BELOW);
+  const b = pointAt(angle - span / 2, CURVE_RADIUS_BELOW);
+  return `M ${a.x} ${a.y} A ${CURVE_RADIUS_BELOW} ${CURVE_RADIUS_BELOW} 0 0 0 ${b.x} ${b.y}`;
+};
+
 export default function CycleWheel({ steps, active, onSelect }: {
   steps: WheelStep[];
   active: number;
   onSelect: (index: number) => void;
 }) {
+  const id = useId();
   const count = steps.length;
   const span = 360 / count;
   // Identity at the top, then clockwise.
@@ -49,6 +62,12 @@ export default function CycleWheel({ steps, active, onSelect }: {
               className={`cw__seg ${state(index)}`}
               style={{ "--accent": item.accent } as CSSProperties}
             />
+          ))}
+          {steps.map((item, index) => (
+            <g key={item.shortLabel} className={`cw__curve ${state(index)}`} onClick={() => onSelect(index)}>
+              <path id={`${id}-${index}`} d={nameLine(angleOf(index), span)} fill="none" />
+              <text textAnchor="middle"><textPath href={`#${id}-${index}`} startOffset="50%">{item.shortLabel}</textPath></text>
+            </g>
           ))}
         </svg>
 
