@@ -242,7 +242,7 @@ const PodcastEpisodeBanner = ({
                 onClick={() => setIsExpanded((open) => !open)}
                 aria-expanded={isExpanded}
                 aria-controls={descriptionId}
-                className="mt-1.5 inline-flex items-center rounded-sm text-sm font-medium text-primary underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="tap-area mt-1.5 inline-flex items-center rounded-sm text-sm font-medium text-primary underline-offset-4 transition-colors hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {isExpanded ? "View less" : "View more"}
               </button>

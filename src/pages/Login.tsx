@@ -561,7 +561,7 @@ const Login = () => {
                 </div>
                 <Link
                   to="/forgot-password"
-                  className="inline-flex items-center text-sm text-primary hover:text-primary/80 transition-colors font-medium sm:whitespace-nowrap"
+                  className="tap-area inline-flex items-center text-sm text-primary hover:text-primary/80 transition-colors font-medium sm:whitespace-nowrap"
                 >
                   Forgot your password?
                 </Link>

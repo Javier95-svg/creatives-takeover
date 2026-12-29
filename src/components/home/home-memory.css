@@ -22,6 +22,10 @@
   .hm-section { padding: 144px 0 80px; }
 }
 
+@media (max-width: 639px) {
+  .hm-section { padding: 68px 0 44px; }
+}
+
 .hm-header {
   max-width: 1120px;
   margin: 0 auto 48px;

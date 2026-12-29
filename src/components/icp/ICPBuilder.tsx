@@ -2003,7 +2003,7 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
     const guidedPct = isGuided ? ((guidedStep + 1) / GUIDED_SCREEN_ORDER.length) * 100 : 0;
 
     return (
-      <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-28 pt-32 text-foreground sm:px-6 md:pt-36">
+      <div className="mx-auto flex min-h-screen max-w-3xl flex-col px-4 pb-28 pt-[9.5rem] text-foreground sm:px-6 md:pt-36">
         <div className="mb-8 space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -2046,7 +2046,7 @@ const ICPBuilder: React.FC<ICPBuilderProps> = ({ backControl }) => {
             </div>
           ) : null}
           <div className="relative z-[70] mx-auto flex max-w-3xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">{getEnterHint(session.currentScreen)}</div>
+            <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground [@media(pointer:coarse)]:invisible max-sm:[@media(pointer:coarse)]:hidden">{getEnterHint(session.currentScreen)}</div>
             <Button
               type="button"
               /*

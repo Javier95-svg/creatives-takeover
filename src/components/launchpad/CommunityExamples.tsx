@@ -40,7 +40,7 @@ function ExamplePostCard({ post, onUse }: { post: ExamplePost; onUse: () => void
       <h3 className="mt-3 font-space-grotesk text-lg font-semibold leading-snug">{post.title}</h3>
       <p className={cn('mt-1 whitespace-pre-line text-sm text-muted-foreground', !expanded && 'line-clamp-4')}>{post.body}</p>
       <button type="button" onClick={() => setExpanded(!expanded)} aria-expanded={expanded}
-        className="mt-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
+        className="tap-area mt-1 text-sm font-medium text-primary underline-offset-4 hover:underline">
         {expanded ? 'Show less' : 'Show more'}
       </button>
       {/* Reddit-style indicators. Examples have no real votes, so the pills

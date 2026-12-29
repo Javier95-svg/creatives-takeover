@@ -59,26 +59,25 @@ export function CookieConsentBanner() {
       role="region"
       aria-label="Cookie consent"
       data-testid="cookie-consent"
-      className="fixed inset-x-0 bottom-0 z-[70] border-t border-border bg-background/95 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md shadow-[0_-12px_32px_-24px_rgba(15,23,42,0.45)] animate-in fade-in slide-in-from-bottom-4 duration-300"
+      className="fixed inset-x-0 bottom-0 z-[70] border-t border-border bg-background/95 px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom,0px))] sm:pt-4 sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] backdrop-blur-md shadow-[0_-12px_32px_-24px_rgba(15,23,42,0.45)] animate-in fade-in slide-in-from-bottom-4 duration-300"
     >
       <div className="mx-auto flex max-w-5xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:pr-8">
-        <div className="pr-8 text-sm leading-relaxed text-muted-foreground sm:pr-0">
+        <div className={`text-[13px] leading-snug text-muted-foreground sm:pr-0 sm:text-sm sm:leading-relaxed${settingsOpen ? ' pr-8' : ''}`}>
           <p>
             {askingAgain && <span className="font-medium text-foreground">Our cookie policy has changed. </span>}
             {settingsOpen && status !== 'unknown' && (
               <span className="font-medium text-foreground">Current choice: {status === 'granted' ? 'accepted' : 'rejected'}. </span>
             )}
-            We use cookies to improve our platform performance, understand how users interact with our
-            features, and identify areas where we can enhance the user experience.{' '}
+            We use cookies to improve performance, see how our features are used and find what to improve.{' '}
             <Link
               to="/privacy-policy"
-              className="font-medium text-foreground underline underline-offset-2 hover:text-primary"
+              className="no-touch-target !min-h-0 font-medium text-foreground underline underline-offset-2 hover:text-primary"
             >
               Privacy Policy
             </Link>
           </p>
         </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:shrink-0 sm:items-center">
+        <div className="grid grid-cols-2 gap-3 sm:flex sm:shrink-0 sm:items-center sm:gap-2">
           <Button
             variant="outline"
             onClick={reject}

@@ -168,9 +168,11 @@ const PricingComparison = () => {
             </CardContent>
           </Card>
 
-          <div className="flex justify-center gap-2">
+          <div className="flex justify-center">
             {plans.map((plan, index) => (
-              <button key={plan.key} type="button" onClick={() => setCurrentMobileIndex(index)} className={`h-2 rounded-full transition-all ${index === currentMobileIndex ? "w-6 bg-primary" : "w-2 bg-muted-foreground/30"}`} aria-label={`Show ${plan.name} plan`} />
+              <button key={plan.key} type="button" onClick={() => setCurrentMobileIndex(index)} className="grid h-11 w-11 place-items-center" aria-label={`Show ${plan.name} plan`} aria-current={index === currentMobileIndex}>
+                <span className={`h-2 rounded-full transition-all ${index === currentMobileIndex ? "w-6 bg-primary" : "w-2 bg-muted-foreground/40"}`} />
+              </button>
             ))}
           </div>
         </div>

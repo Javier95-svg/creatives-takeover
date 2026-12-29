@@ -309,13 +309,13 @@ function WorkingDemoTry({ onOlderDraft }: { onOlderDraft: () => void }) {
             )}
           </form>
           {!stage && (
-            <section className="mx-auto mt-14 max-w-5xl" aria-labelledby="demo-examples">
+            <section className="mx-auto mt-14 max-w-2xl lg:max-w-5xl" aria-labelledby="demo-examples">
               <h2 id="demo-examples" className="text-lg font-semibold">Or play an example first</h2>
               <p className="mt-1 text-sm text-muted-foreground">Invented products, each made here from the sentence shown.</p>
               <div className="mt-4 grid gap-3 md:grid-cols-3">
                 {exampleDemos.map((item, index) => (
                   <button key={item.demo.productName} type="button" aria-expanded={example === index} onClick={() => { setExample(example === index ? null : index); captureEvent('working_demo_example_opened', { example: item.demo.productName }); }}
-                    className={cn('rounded-xl border border-border border-t-4 bg-card p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none', example === index && 'ring-2 ring-ring')} style={{ borderTopColor: item.demo.color }}>
+                    className={cn('flex flex-col rounded-xl border border-border border-t-4 bg-card p-4 text-left transition hover:-translate-y-0.5 hover:shadow-md motion-reduce:transform-none', example === index && 'ring-2 ring-ring')} style={{ borderTopColor: item.demo.color }}>
                     <span className="font-semibold">{item.demo.productName}</span>
                     <span className="mt-1 block text-sm text-muted-foreground">{item.description}</span>
                   </button>

@@ -2019,17 +2019,17 @@ All colors MUST be HSL.
       line-height: 1.5;
     }
     
-    /* Tablet typography - between mobile and desktop */
-    h1:not(.pulse-home-headline) {
-      font-size: clamp(2rem, 4vw, 3rem) !important;
+    /* Tablet typography: only for headings without a size of their own. */
+    h1 {
+      font-size: clamp(2rem, 4vw, 3rem);
     }
     
     h2 {
-      font-size: clamp(1.75rem, 3.5vw, 2.25rem) !important;
+      font-size: clamp(1.75rem, 3.5vw, 2.25rem);
     }
     
     h3 {
-      font-size: clamp(1.5rem, 3vw, 1.875rem) !important;
+      font-size: clamp(1.5rem, 3vw, 1.875rem);
     }
     
     /* Better spacing for tablet */
@@ -2234,6 +2234,19 @@ All colors MUST be HSL.
 
   /* Touch device optimizations */
   @media (hover: none) and (pointer: coarse) {
+    /* Phones have their own rules; this covers tablets. Under 16px, Safari
+       zooms in when a field is tapped. */
+    input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+    textarea,
+    select {
+      font-size: max(16px, 1rem) !important;
+    }
+    /* Small text links and buttons get a finger-sized tap area. */
+    .tap-area {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+    }
     .hover\\:scale-105:hover {
       transform: none !important;
     }
@@ -3408,6 +3421,11 @@ img {
 }
 
 @media (max-width: 639px) {
+  .section-shell {
+    padding-top: 4.25rem;
+    padding-bottom: 4.25rem;
+  }
+
   .homepage-section-badge {
     padding: 0.45rem 0.8rem;
     letter-spacing: 0.18em;

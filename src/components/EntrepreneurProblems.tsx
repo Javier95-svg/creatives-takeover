@@ -361,7 +361,7 @@ const EntrepreneurProblems = () => {
 
       <div className="container mx-auto px-4 sm:px-6 relative z-10">
         {/* Section Header */}
-        <ScrollReveal className="text-center mb-14 sm:mb-16 max-w-3xl mx-auto">
+        <ScrollReveal className="text-center mb-8 sm:mb-16 max-w-3xl mx-auto">
           <Badge variant="outline" className="homepage-section-badge mb-5">
             Own Your Path
           </Badge>
@@ -379,7 +379,7 @@ const EntrepreneurProblems = () => {
           <div className="absolute left-8 md:left-1/2 top-0 bottom-0 w-px bg-border/80 hidden sm:block" />
 
           {/* Timeline Items */}
-          <div className="space-y-10 md:space-y-14">
+          <div className="space-y-8 md:space-y-14">
             {journeySteps.map((step, index) => {
               const Icon = step.icon;
               const accentClasses = getAccentClasses(step.accentColor);
@@ -392,9 +392,9 @@ const EntrepreneurProblems = () => {
                   variant={isEven ? "slide-left" : "slide-right"}
                 >
                   {isMobile ? (
-                  <div className="space-y-5">
+                  <div className="space-y-3">
                     <div className="text-center">
-                      <div className="mb-3 flex justify-center">
+                      <div className="mb-2 flex justify-center">
                         <span className="inline-flex items-center rounded-full border border-border/72 bg-background/88 px-3 py-1 text-label font-medium uppercase tracking-[0.18em] text-muted-foreground">
                           {step.phase}
                         </span>
@@ -406,7 +406,7 @@ const EntrepreneurProblems = () => {
 
                     <div className="w-full">
                       {index <= 6 ? (
-                        <FounderJourneyVideo position={step.mediaPosition} className="founder-journey-gif" />
+                        <FounderJourneyVideo position={step.mediaPosition} className="founder-journey-gif !aspect-[3/1]" />
                       ) : (
                         <div className={`mx-auto w-14 h-14 rounded-full flex items-center justify-center ${accentClasses.icon} shadow-sm transition-colors`}>
                           <Icon className="w-7 h-7" />

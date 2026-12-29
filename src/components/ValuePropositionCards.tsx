@@ -227,14 +227,18 @@ const ValuePropositionCards = () => {
           </Carousel>
 
           {/* Mobile dot indicators */}
-          <div className="flex justify-center gap-2 mt-5 md:hidden" aria-label="Slide navigation">
+          <div className="flex justify-center mt-2 md:hidden" aria-label="Slide navigation">
             {NUTSHELL_CARDS.map((_, idx) => (
               <button
                 key={idx}
+                type="button"
                 onClick={() => goToCard(idx)}
-                className={`h-1.5 rounded-full transition-all duration-300 ${idx === selectedIndex ? 'w-6 bg-primary' : 'w-1.5 bg-muted-foreground/30'}`}
+                className="no-touch-target grid h-11 !min-w-0 w-9 place-items-center"
                 aria-label={`Go to slide ${idx + 1}`}
-              />
+                aria-current={idx === selectedIndex}
+              >
+                <span className={`h-1.5 rounded-full transition-all duration-300 ${idx === selectedIndex ? 'w-6 bg-primary' : 'w-1.5 bg-muted-foreground/40'}`} />
+              </button>
             ))}
           </div>
 

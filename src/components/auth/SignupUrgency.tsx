@@ -11,7 +11,7 @@ export default function SignupUrgency() {
       </span>
       <div>
         <p className="signup-urgency__title">Your Founder ID comes free with sign-up</p>
-        <p className="signup-urgency__body">Every new account gets its own Founder ID card and a founder number, chosen randomly.</p>
+        <p className="signup-urgency__body">Every new account gets its own Founder ID card and a permanent founder number, given in the order people join.</p>
       </div>
     </div>
   );

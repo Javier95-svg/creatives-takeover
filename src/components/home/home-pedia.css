@@ -4,6 +4,7 @@
 
 .hpd-section { padding: 72px 0; }
 @media (min-width: 1024px) { .hpd-section { padding: 104px 0; } }
+@media (max-width: 639px) { .hpd-section { padding: 52px 0; } }
 
 .hpd {
   --hpd-ink: hsl(var(--foreground));

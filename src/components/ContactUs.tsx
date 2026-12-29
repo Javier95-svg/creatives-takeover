@@ -142,9 +142,9 @@ const ContactUs = () => {
       <div className="container mx-auto px-6 relative z-10">
         {/* Header */}
         <header className="text-center max-w-3xl mx-auto mb-16 animate-slide-up">
-          <h2 className="text-6xl font-bold mb-4 gradient-text animate-text-shimmer animate-fade-in leading-relaxed pb-2 flex items-center justify-center gap-3">
+          <h2 className="text-4xl sm:text-6xl font-bold mb-4 gradient-text animate-text-shimmer animate-fade-in leading-relaxed pb-2 flex items-center justify-center gap-3">
             <span>Contact Us</span>
-            <Send className="w-10 h-10" />
+            <Send className="h-8 w-8 shrink-0 sm:h-10 sm:w-10" aria-hidden="true" />
           </h2>
           <p className="text-lg text-foreground/85 leading-relaxed">
             We'd love to hear from you. We're open to collab opportunities or suggestions. Send us a message, and we will respond as soon as possible.

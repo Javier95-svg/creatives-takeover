@@ -105,6 +105,13 @@
 
 .auth-editorial .signup-premium-form-shell { max-width: 400px; }
 
+/* The card is invisible, so on phones its padding only narrows the form. */
+@media (max-width: 767px) {
+  .auth-editorial .signup-premium-card { padding-left: 0; padding-right: 0; }
+  .auth-editorial .signup-premium-card-header,
+  .auth-editorial .signup-premium-card > div:last-child { padding-left: 8px; padding-right: 8px; }
+}
+
 @media (min-width: 768px) {
   .auth-editorial .signup-premium-header { margin-bottom: 4px; }
   .auth-editorial .signup-premium-right-title { font-size: 2.4rem; letter-spacing: -0.04em; }

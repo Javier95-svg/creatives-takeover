@@ -4,6 +4,7 @@
 
 .hfid-section { padding: 72px 0; }
 @media (min-width: 1024px) { .hfid-section { padding: 104px 0; } }
+@media (max-width: 639px) { .hfid-section { padding: 52px 0; } }
 
 .hfid {
   --hfid-bg: #0e0f0c;
