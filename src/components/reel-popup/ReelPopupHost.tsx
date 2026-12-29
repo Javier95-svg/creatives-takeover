@@ -1,14 +1,13 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import { captureEvent as sendEvent } from '@/lib/analytics';
-import { getAnalyticsConsent } from '@/lib/consent';
 import {
-  hasShownInterest,
   hideReelPopup,
   isReelPopupPage,
   mayShowReelPopup,
   recordReelPopupShown,
   REEL_POPUP_ID,
+  REEL_POPUP_SECONDS,
   reelPopupGroup,
 } from '@/lib/reelPopup';
 
@@ -42,44 +41,29 @@ export default function ReelPopupHost({ preview = false }: { preview?: boolean }
   const { pathname } = useLocation();
   const allowed = isReelPopupPage(pathname);
   const [device, setDevice] = useState<ReelPopupDevice | null>(() => (preview ? deviceNow() : null));
-  const visit = useRef({ seconds: 0, scroll: 0, pages: new Set<string>(), typedAt: -Infinity, decided: false });
+  const visit = useRef({ seconds: 0, typedAt: -Infinity, decided: false });
   const shownAt = useRef(0);
 
   useEffect(() => {
-    visit.current.pages.add(pathname);
-  }, [pathname]);
-
-  useEffect(() => {
-    const onScroll = () => {
-      const room = document.documentElement.scrollHeight - window.innerHeight;
-      if (room > 200) visit.current.scroll = Math.max(visit.current.scroll, window.scrollY / room);
-    };
     const onInput = () => { visit.current.typedAt = performance.now(); };
-    window.addEventListener('scroll', onScroll, { passive: true });
     document.addEventListener('input', onInput, true);
-    return () => {
-      window.removeEventListener('scroll', onScroll);
-      document.removeEventListener('input', onInput, true);
-    };
+    return () => document.removeEventListener('input', onInput, true);
   }, []);
 
   useEffect(() => {
     if (preview) return;
     const tick = () => {
       const now = visit.current;
-      if (document.visibilityState !== 'visible') return;
+      if (!allowed || now.decided || document.visibilityState !== 'visible') return;
       now.seconds += 1;
-      if (now.decided || !allowed) return;
-      if (!hasShownInterest({ seconds: now.seconds, scroll: now.scroll, pages: now.pages.size })) return;
+      if (now.seconds < REEL_POPUP_SECONDS) return;
       if (isEditing() || performance.now() - now.typedAt < TYPING_PAUSE_MS || isBusyScreen()) return;
       const nextDevice = deviceNow();
-      // On a phone the cookie strip already takes the bottom of the screen.
-      if (nextDevice === 'phone' && getAnalyticsConsent() === 'unknown') return;
 
       now.decided = true;
       if (!mayShowReelPopup()) return;
       const group = reelPopupGroup();
-      const properties = { group, device: nextDevice, page: pathname, seconds: now.seconds, pages: now.pages.size, scroll: Math.round(now.scroll * 100) };
+      const properties = { group, device: nextDevice, page: pathname, seconds: now.seconds };
       sendEvent('reel_popup_eligible', properties);
       if (group !== 'popup') return;
       const showing = recordReelPopupShown();

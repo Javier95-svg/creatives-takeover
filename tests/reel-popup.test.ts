@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test, { beforeEach } from 'node:test';
 import {
-  hasShownInterest, hideReelPopup, isReelPopupPage, mayShowReelPopup, recordReelPopupShown,
+  hideReelPopup, isReelPopupPage, mayShowReelPopup, recordReelPopupShown,
   REEL_POPUP_GROUP_KEY, reelPopupGroup, resetReelPopupForTests,
 } from '../src/lib/reelPopup.ts';
 import { REEL_POPUP_KEY, reelPopupSignupProps } from '../src/lib/reelPopupRecord.ts';
@@ -27,30 +27,25 @@ beforeEach(() => {
   resetReelPopupForTests();
 });
 
-test('it waits 30 seconds and for a sign of interest', () => {
-  assert.equal(hasShownInterest({ seconds: 29, scroll: 1, pages: 5 }), false);
-  assert.equal(hasShownInterest({ seconds: 300, scroll: 0.49, pages: 1 }), false);
-  assert.equal(hasShownInterest({ seconds: 30, scroll: 0.5, pages: 1 }), true);
-  assert.equal(hasShownInterest({ seconds: 30, scroll: 0, pages: 2 }), true);
+test('it belongs to the homepage only', () => {
+  assert.ok(isReelPopupPage('/'));
+  for (const path of ['/about', '/pricing', '/newspaper', '/signup', '/enterprise', '/demo-studio', '/dashboard']) assert.ok(!isReelPopupPage(path), path);
 });
 
-test('it stays off signup, login, legal, enterprise, member pages and unknown routes', () => {
-  for (const path of ['/', '/about/', '/newspaper', '/newspaper/some-story', '/startup-pedia/topics/programs', '/pricing']) assert.ok(isReelPopupPage(path), path);
-  for (const path of ['/signup', '/sign-up', '/login', '/auth/callback', '/reset-password', '/onboarding', '/start', '/terms', '/privacy-policy', '/cookie-settings',
-    '/enterprise', '/enterprise/cohort-tracking', '/demo', '/demo/abc', '/demo-studio/try', '/embed/demo/abc', '/p/shop', '/w/shop', '/profile/maya', '/@maya',
-    '/share/x', '/icp-builder', '/subscription-success', '/contact', '/dashboard', '/newspaper/admin/new', '/made-up']) assert.ok(!isReelPopupPage(path), path);
-});
-
-test('closing or joining hides it for 30 days; ignoring it allows one more', () => {
+test('at most once a day, and not for 30 days after joining', () => {
   assert.ok(mayShowReelPopup(NOW));
-  assert.equal(recordReelPopupShown(NOW), 1);
-  assert.ok(mayShowReelPopup(NOW + DAY));
-  assert.equal(recordReelPopupShown(NOW + DAY), 2);
-  assert.ok(!mayShowReelPopup(NOW + 2 * DAY));
-  assert.ok(mayShowReelPopup(NOW + 31 * DAY));
-  hideReelPopup('closed', NOW + 31 * DAY);
-  assert.ok(!mayShowReelPopup(NOW + 60 * DAY));
-  assert.ok(mayShowReelPopup(NOW + 62 * DAY));
+  recordReelPopupShown(NOW);
+  hideReelPopup('closed', NOW + 1000);
+  assert.ok(!mayShowReelPopup(NOW + DAY - 1000));
+  assert.ok(mayShowReelPopup(NOW + DAY + 2000));
+  assert.equal(recordReelPopupShown(NOW + 2 * DAY), 2);
+  hideReelPopup('clicked', NOW + 2 * DAY);
+  assert.ok(!mayShowReelPopup(NOW + 31 * DAY));
+  assert.ok(mayShowReelPopup(NOW + 33 * DAY));
+});
+
+test('every signed-out visitor is shown it', () => {
+  assert.equal(reelPopupGroup(() => 0.99), 'popup');
 });
 
 test('a damaged record never breaks the page', () => {
@@ -58,24 +53,24 @@ test('a damaged record never breaks the page', () => {
   assert.ok(mayShowReelPopup(NOW));
 });
 
-test('visitors split in half, and the half is stored only with consent', () => {
-  assert.equal(reelPopupGroup(() => 0.49), 'popup');
+test('a held-back share can be switched on, and is stored only with consent', () => {
+  assert.equal(reelPopupGroup(() => 0.49, 0.5), 'popup');
   resetReelPopupForTests();
-  assert.equal(reelPopupGroup(() => 0.5), 'none');
-  assert.equal(reelPopupGroup(() => 0.1), 'none', 'kept for the visit');
+  assert.equal(reelPopupGroup(() => 0.5, 0.5), 'none');
+  assert.equal(reelPopupGroup(() => 0.1, 0.5), 'none', 'kept for the visit');
   assert.equal(store.has(REEL_POPUP_GROUP_KEY), false);
 
   resetReelPopupForTests();
   setAnalyticsConsent('granted');
-  assert.equal(reelPopupGroup(() => 0.9), 'none');
+  assert.equal(reelPopupGroup(() => 0.9, 0.5), 'none');
   resetReelPopupForTests();
-  assert.equal(reelPopupGroup(() => 0.1), 'none', 'kept between visits');
+  assert.equal(reelPopupGroup(() => 0.1, 0.5), 'none', 'kept between visits');
   setAnalyticsConsent('denied');
   assert.equal(store.has(REEL_POPUP_GROUP_KEY), false, 'rejecting removes it');
 
   resetReelPopupForTests();
   recordReelPopupShown(NOW);
-  assert.equal(reelPopupGroup(() => 0.9), 'popup', 'someone who saw it stays in that half');
+  assert.equal(reelPopupGroup(() => 0.9, 0.5), 'popup', 'someone who saw it stays in that half');
 });
 
 test('a signup within a day is tied to the pop-up', () => {
