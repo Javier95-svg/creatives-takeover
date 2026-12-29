@@ -54,9 +54,9 @@ const frozenFiles = {
   // description kept; each row
   // leads with the result (h4) and names the tool in the chip; rows reordered
   // with investors last, each keeping its own GIF via mediaPosition.
-  // Rehashed 2026-12-28 for the approved phone tightening: shorter photos and
-  // smaller gaps. Content and order are unchanged.
-  '../src/components/EntrepreneurProblems.tsx': 'f2b6982095a68fefc577b79250e1d29467ab9c08459e2af431211ec0044e1ec0',
+  // Rehashed 2026-12-28 for the approved phone tightening: smaller gaps.
+  // Content and order are unchanged. 2026-12-29: GIFs keep their original height.
+  '../src/components/EntrepreneurProblems.tsx': 'db3175de745d7559fe8a75b35b6ef9cbd4b3464fc71c356ec6a571de39daf561',
   // Updated for the canonical core-tool navigation: support tools no longer
   // appear as stage prerequisites, while Stage VII retains its original name
   // and order.

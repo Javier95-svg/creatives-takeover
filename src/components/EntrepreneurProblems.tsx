@@ -406,7 +406,7 @@ const EntrepreneurProblems = () => {
 
                     <div className="w-full">
                       {index <= 6 ? (
-                        <FounderJourneyVideo position={step.mediaPosition} className="founder-journey-gif !aspect-[3/1]" />
+                        <FounderJourneyVideo position={step.mediaPosition} className="founder-journey-gif" />
                       ) : (
                         <div className={`mx-auto w-14 h-14 rounded-full flex items-center justify-center ${accentClasses.icon} shadow-sm transition-colors`}>
                           <Icon className="w-7 h-7" />
