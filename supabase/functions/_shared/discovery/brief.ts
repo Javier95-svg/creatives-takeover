@@ -46,6 +46,25 @@ export function toBrief(answer: Record<string, unknown> | null, setup: PmfSetup,
   };
 }
 
+/** The answer as an object. Models sometimes send the bare list, or a trailing comma, instead of what was asked. */
+export function parseAnswer(answer: string, prompt: string): Record<string, unknown> | null {
+  const text = answer.replace(/^\s*```(?:json)?/i, "").replace(/```\s*$/, "").trim();
+  const object = text.indexOf("{"), array = text.indexOf("[");
+  const bare = array >= 0 && (object < 0 || array < object);
+  const part = bare ? text.slice(array, text.lastIndexOf("]") + 1) : object >= 0 ? text.slice(object, text.lastIndexOf("}") + 1) : "";
+  for (const candidate of [part, part.replace(/,\s*([}\]])/g, "$1")]) {
+    try {
+      const value = JSON.parse(candidate);
+      if (!Array.isArray(value)) return value && typeof value === "object" ? value : null;
+      const key = /Return \{"(\w+)":\s*\[/.exec(prompt)?.[1];
+      // A list holding the whole answer, or the list that belongs under the asked key.
+      if (key && value.length === 1 && value[0] && typeof value[0] === "object" && Array.isArray(value[0][key])) return value[0];
+      return key ? { [key]: value } : null;
+    } catch { /* The repaired text is next. */ }
+  }
+  return null;
+}
+
 /** Three failures in a row: leave the source alone for an hour. */
 export function isResting(steps: ReadonlyArray<{ status: string; finished_at: string | null }>, now = Date.now()): boolean {
   const last = steps.slice(0, 3);

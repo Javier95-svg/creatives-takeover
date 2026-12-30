@@ -29,6 +29,14 @@ export function toComments(hits: readonly Hit[]): Comment[] {
   });
 }
 
+const ADVERT = /\b(remote|location|willing to relocate|résumé|resume|technologies)\s*:|\|\s*(full[- ]?time|remote|onsite|hybrid)\b|\bwe(['’]re| are) hiring\b/i;
+const AT_WORK = /\b(at work|(my|our) (team|company|job|employer|startup|manager|on-?call|servers?|infra(structure)?|stack|alerts?|customers|clients|codebase|production|pipelines?)|I (work|run|manage|maintain|lead|operate|built|build|deploy)|we (run|use|used|maintain|deploy|have|had|switched|moved|built)|I(['’]m| am) (an?|the) [\w -]{0,30}(engineer|developer|admin|sysadmin|architect|scientist|analyst|sre|devops|cto|founder))\b/i;
+/** No job adverts, and writers who speak about their own work first: they are the ones who can be recognised. */
+export const worthReading = (comments: readonly Comment[]): Comment[] => {
+  const kept = comments.filter((comment) => !ADVERT.test(comment.text));
+  return [...kept.filter((comment) => AT_WORK.test(comment.text)), ...kept.filter((comment) => !AT_WORK.test(comment.text))];
+};
+
 async function query(words: string): Promise<Hit[]> {
   const params = new URLSearchParams({ query: words.slice(0, 80), tags: "comment", hitsPerPage: "40", numericFilters: `created_at_i>${Math.floor(Date.now() / 1000) - 365 * DAY}` });
   const response = await fetch(`${API}?${params}`, { signal: AbortSignal.timeout(8_000) });
@@ -73,11 +81,11 @@ export const hackernews: Source = {
     // One from each query in turn, so one broad query does not fill the list.
     const hits = lists.map((list) => (list.status === "fulfilled" ? list.value : []));
     const mixed = Array.from({ length: Math.max(0, ...hits.map((list) => list.length)) }, (_, index) => hits.flatMap((list) => list[index] ?? [])).flat();
-    const comments = toComments(mixed).slice(0, MAX_READ);
+    const comments = worthReading(toComments(mixed)).slice(0, MAX_READ);
     if (!comments.length) return { people: [], detail: { read: 0 } };
     const answer = await tools.ask("pmf-discovery-comments",
-      `You read public comments and pick the writers who are ${brief.customer}. isCustomer is true only when the comment itself, in the first person, says or clearly shows that the writer does this work now ("our on-call rotation", "I run the servers at my company"); roleQuote is that sentence. An opinion about the topic is not enough. problem is "example" when they tell about a time they had to deal with "${brief.topic}" (${brief.problem}), "general" when they only remark on it, "none" otherwise; problemQuote is their sentence about it. workaroundQuote: where they say they are unhappy with what they use, or built their own way around it. sells is true for vendors, recruiters and people promoting a product. under18 is true if they say they are under 18. Copy quotes word for word, at most 40 words, or leave them empty. Leave out writers who are not a match.`,
+      `You read public comments and pick the writers who are ${brief.customer}, or who do that work under another job title. isCustomer is true only when the comment itself, in the first person, says or clearly shows that the writer does this work now ("our on-call rotation", "I run the servers at my company"); roleQuote is that sentence. An opinion about the topic is not enough. problem is "example" when they tell about a time they had to deal with "${brief.topic}" (${brief.problem}), "general" when they only remark on it, "none" otherwise; problemQuote is their sentence about it. workaroundQuote: where they say they are unhappy with what they use, or built their own way around it. sells is true for vendors, recruiters and people promoting a product. under18 is true if they say they are under 18. Copy quotes word for word, at most 40 words, or leave them empty. Leave out writers who are not a match.`,
       `${comments.map((comment) => `### id: ${comment.id}\n${comment.text}`).join("\n\n")}\n\nReturn {"people":[{"id":"","isCustomer":true,"role":"","roleQuote":"","problem":"example|general|none","problemQuote":"","workaroundQuote":"","sells":false,"under18":false}]}`, 2_800);
-    return { people: peopleOf(comments, answer), detail: { read: comments.length } };
+    return { people: peopleOf(comments, answer), detail: { read: comments.length, judged: Array.isArray(answer.people) ? answer.people.length : 0 } };
   },
 };

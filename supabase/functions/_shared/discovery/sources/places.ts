@@ -74,6 +74,8 @@ export async function findPlaces(tools: Tools, brief: SearchBrief, canSpend: boo
   // Found on a page about something else: look once for the place's own website, or leave it out.
   let lookups = 0;
   const checked = await Promise.all(named.map(async (place): Promise<Place | null> => {
+    // An association is reached through its front page, not an article on it.
+    if (isOwnSite(place.name, place.url) && place.type === "association") return { ...place, url: new URL(place.url).origin };
     if (isRightLink(place)) return place;
     if (lookups >= 3) return null;
     lookups += 1;

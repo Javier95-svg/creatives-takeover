@@ -194,3 +194,20 @@ test('places link to their own site, not to a page that mentions them', async ()
   assert.equal(isOwnSite('Speciality & Fine Food Fair', 'https://foodtech.wiki/events'), false);
   assert.equal(isOwnSite("Nisa Today's", 'https://www.fas.usda.gov/data/report.pdf'), false);
 });
+
+test('an AI answer in the wrong wrapper is still read, a broken one is not', async () => {
+  const { parseAnswer } = await import('../supabase/functions/_shared/discovery/brief.ts');
+  const ask = 'x\n\nReturn {"domains":["example.com"]}', people = 'Return {"organisations":[{"id":""}]}';
+  assert.deepEqual(parseAnswer('["a.com","b.com"]', ask), { domains: ['a.com', 'b.com'] });
+  assert.deepEqual(parseAnswer('```json\n{"domains":["a.com",]}\n```', ask), { domains: ['a.com'] });
+  assert.deepEqual(parseAnswer('[{"id":"a"},{"id":"b"}]', people), { organisations: [{ id: 'a' }, { id: 'b' }] });
+  assert.deepEqual(parseAnswer('[{"organisations":[{"id":"a"}]}]', people), { organisations: [{ id: 'a' }] });
+  for (const bad of ['', 'Sorry', '{"domains":["a.com"', 'null']) assert.equal(parseAnswer(bad, ask), null);
+});
+
+test('Hacker News: adverts are left out and people talking about their own work come first', async () => {
+  const { worthReading } = await import('../supabase/functions/_shared/discovery/sources/hackernews.ts');
+  const make = (id: string, text: string) => ({ id, author: id, text, at: 1 });
+  const list = worthReading([make('opinion', 'Alert fatigue is a real problem in this industry.'), make('advert', 'Prowork | Senior SRE | Full-time. On-call alerts.'), make('worker', 'Our on-call rotation gets paged for nothing twice a night.')]);
+  assert.deepEqual(list.map((item) => item.id), ['worker', 'opinion']);
+});
