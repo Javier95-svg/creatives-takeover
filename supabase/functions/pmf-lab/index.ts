@@ -264,7 +264,7 @@ async function updatePerson(db: Db, userId: string, context: Context, body: Reco
 
 async function decide(db: Db, userId: string, context: Context, body: Record<string, unknown>) {
   const [conversations, evidence, last] = await Promise.all([
-    db.from("pmf_interviews").select("id,interviewee_name,basic_profile,segment,target_match,relationship,found_through,solution_pitched,incentivized,source_lead_id,participant_key,talked_on,created_at")
+    db.from("pmf_interviews").select("id,interviewee_name,basic_profile,segment,target_match,relationship,found_through,solution_pitched,incentivized,source_lead_id,participant_key,talked_on,created_at,picked_for_pain")
       .eq("user_id", userId).eq("validation_context_id", context.id).limit(500),
     db.from("pmf_evidence_items").select("*").eq("user_id", userId).eq("validation_context_id", context.id).eq("status", "accepted").limit(2000),
     db.from("pmf_analysis_results").select("id,verdict,analysis_data,rules_version").eq("user_id", userId).eq("validation_context_id", context.id)

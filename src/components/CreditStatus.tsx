@@ -105,7 +105,7 @@ export function CreditStatus({ requiredCredits, feature, showPurchaseLink = true
       return ` Tech Stack Builder is available on every plan. Your first build is free, then it costs ${CREDIT_COSTS.TECH_STACK_GENERATION} credits per generation.`;
     }
     if (featureLower.includes('pmf') || featureLower.includes('product-market fit')) {
-      return ` PMF Lab is free on every plan. Only searching the web for people to interview costs credits: ${CREDIT_COSTS.PMF_DISCOVERY} per search.`;
+      return ` PMF Lab is free on every plan. Only searching the web for people to interview costs credits: the first search for each idea is free, then ${CREDIT_COSTS.PMF_DISCOVERY} per search.`;
     }
     if (featureLower.includes('insighta') || featureLower.includes('test')) {
       return ' Insighta Test is included on every plan.';

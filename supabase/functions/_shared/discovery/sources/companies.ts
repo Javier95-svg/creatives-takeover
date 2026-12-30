@@ -1,0 +1,117 @@
+/**
+ * People named on their own company's website. Three small steps: find sites
+ * that match, then read four sites at a time and keep only people whose name
+ * and job are written there.
+ */
+import { checkLocation, extractContactRoutes, normalizeDomain, parseSitePeople, quoteAppearsIn, teamPageLinks } from "../../../../../src/lib/gtmResearch.ts";
+import { countryByCode } from "../../../../../src/lib/researchCountries.ts";
+import { companyPages, pagesBlock, readPageCached } from "../../site-pages.ts";
+import type { CrawledPage } from "../../site-crawler.ts";
+import type { CustomerKind } from "../kinds.ts";
+import type { Evidence, FoundPerson } from "../score.ts";
+import { whereText } from "../brief.ts";
+import type { Source, SourceResult } from "../tools.ts";
+
+export const SITES_PER_STEP = 4;
+export const MAX_SITES = 16;
+
+/** Lists, shops, news and networks: pages about companies, not a company's own site. */
+const NOT_A_COMPANY = /(^|\.)(linkedin|facebook|instagram|twitter|x|youtube|tiktok|pinterest|reddit|quora|medium|substack|wikipedia|yelp|tripadvisor|trustpilot|glassdoor|indeed|crunchbase|bloomberg|forbes|theguardian|bbc|nytimes|amazon|ebay|etsy|google|apple|microsoft|github|eventbrite|meetup|yell|yellowpages|clutch|g2|capterra|producthunt|zoominfo|apollo|rocketreach|dnb|opencorporates|companieshouse|slideshare|issuu|scribd)\.[a-z.]{2,8}$/i;
+const PUBLIC_BODY = /\.(gov|edu|mil|ac|gob|gouv)(\.[a-z]{2})?$/i;
+export const isCompanySite = (domain: string) => !NOT_A_COMPANY.test(domain) && !PUBLIC_BODY.test(domain);
+
+const OWNER = /\b(owner|co-?owner|founder|co-?founder|proprietor|managing director|director|principal|partner|dueñ[oa]|propietari[oa]|fundador[a]?|inhaber(in)?|geschäftsführer(in)?|gérante?|propriétaire|fondat(eur|rice)|titolare|proprietari[oa]|eigenaar|eigenaresse)\b/i;
+const NOT_THE_ROLE = /\b(former|ex-|retired|assistant to|intern|student|ambassador|advis(e|o)r)\b/i;
+const STOP = new Set(["and", "the", "of", "for", "in", "at", "a", "an", "small", "independent", "local", "medium", "business", "company", "companies", "people", "who", "with"]);
+const stems = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word.length > 2 && !STOP.has(word)).map((word) => word.replace(/(ies|es|s)$/, "").slice(0, 7));
+
+/** Does this job title belong to the customer? Code decides; the AI's opinion is not enough. */
+export function titleFits(title: string, roles: readonly string[], kind: CustomerKind): boolean {
+  if (NOT_THE_ROLE.test(title)) return false;
+  if ((kind === "local_owner" || kind === "founder_creator") && OWNER.test(title)) return true;
+  const words = new Set(stems(title));
+  return roles.some((role) => {
+    const wanted = stems(role);
+    return wanted.length > 0 && wanted.filter((word) => words.has(word)).length >= Math.min(2, wanted.length);
+  });
+}
+
+export const companies: Source = {
+  key: "companies",
+  paid: true,
+  health: () => Promise.resolve(Boolean(Deno.env.get("TAVILY_API_KEY"))),
+
+  async search(tools, brief, step): Promise<SourceResult> {
+    const where = whereText(brief);
+    if (step.batch === 0) {
+      const results = (await Promise.all(brief.companyQueries.slice(0, 3).map((query) => tools.web(`${query}${where ? ` ${where}` : ""}`, 20).catch((error) => {
+        console.warn("pmf-discovery company search failed", error instanceof Error ? error.message : error);
+        return null;
+      }))));
+      if (results.every((list) => list === null)) throw new Error("The web search did not answer");
+      const seen = new Map<string, { url: string; title: string; snippet?: string }>();
+      for (const item of results.flatMap((list) => list ?? [])) {
+        const domain = normalizeDomain(item.url);
+        if (domain && isCompanySite(domain) && !brief.skipSites?.includes(domain) && !seen.has(domain)) seen.set(domain, item);
+      }
+      if (!seen.size) return { people: [], detail: { sites: [] } };
+      const answer = await tools.ask("pmf-discovery-sites",
+        `From web results, pick the websites that belong to one organisation of this kind: ${brief.organisation}. ${where ? `Prefer organisations based in ${where}. ` : ""}Leave out directories, marketplaces, magazines, job boards, associations, software vendors and agencies that sell to them. Best match first.`,
+        `${[...seen].map(([domain, item]) => `${domain} — ${item.title}: ${(item.snippet ?? "").slice(0, 220)}`).join("\n")}\n\nReturn {"domains":["example.com"]}`, 900);
+      const picked = (Array.isArray(answer.domains) ? answer.domains : []).map((value) => normalizeDomain(String(value))).filter((domain): domain is string => Boolean(domain && seen.has(domain)));
+      const { data: blocked } = await tools.db.from("gtm_suppressions").select("domain").is("email", null).is("profile_url", null).in("domain", picked);
+      const hidden = new Set((blocked ?? []).map((row: { domain: string }) => row.domain));
+      const sites = [...new Set(picked)].filter((domain) => !hidden.has(domain)).slice(0, MAX_SITES);
+      return { people: [], detail: { sites }, more: sites.length > 0 };
+    }
+
+    const sites = (step.detail.sites as string[] | undefined) ?? [];
+    const batch = sites.slice((step.batch - 1) * SITES_PER_STEP, step.batch * SITES_PER_STEP);
+    const read = await Promise.all(batch.map(async (domain) => {
+      const { pages } = await companyPages(tools.db, { domain });
+      const extra = (await Promise.all(teamPageLinks(pages, domain, null).map((url) => readPageCached(tools.db, url)))).flat();
+      return { domain, pages: [...extra, ...pages] };
+    }));
+    const readable = read.filter((item) => item.pages.length);
+    if (!readable.length) return { people: [], detail: { read: 0 }, more: step.batch * SITES_PER_STEP < sites.length };
+    const answer = await tools.ask("pmf-discovery-people",
+      `For each organisation, using only its own pages: say whether it is this kind of organisation: ${brief.organisation}, with a quote that shows it; where it is based, with a quote (an address or a place name); and list the people who work there as: ${brief.roles.join(", ")}. Copy every quote word for word (at most 30 words). A person's quote must contain their full name and their job. Leave out people from other organisations, customers in testimonials, writers of articles, former staff, and anyone under 18. Never guess a name, a job or a place.`,
+      `${readable.map((item) => `### id: ${item.domain}\n${pagesBlock(item.pages.slice(0, 5), 2_000)}`).join("\n\n")}\n\nReturn {"organisations":[{"id":"","name":"","matches":true,"matchQuote":"","country":"GB","place":"","placeQuote":"","people":[{"firstName":"","lastName":"","title":"","quote":"","sourceUrl":""}]}]}`, 2_800);
+    const entries = Array.isArray(answer.organisations) ? answer.organisations as Array<Record<string, unknown>> : [];
+    const people = readable.flatMap((item) => {
+      const entry = entries.find((candidate) => normalizeDomain(String(candidate?.id ?? "")) === item.domain);
+      return entry ? peopleOf(item.domain, item.pages, entry, brief) : [];
+    });
+    return { people, detail: { read: readable.length, named: people.length }, more: step.batch * SITES_PER_STEP < sites.length };
+  },
+};
+
+const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
+
+/** Everything the AI pointed at is checked again on the page before it counts. */
+export function peopleOf(domain: string, pages: readonly CrawledPage[], entry: Record<string, unknown>, brief: { roles: string[]; kind: CustomerKind; countries: string[] }): FoundPerson[] {
+  if (entry.matches === false) return [];
+  const on = (quote: string) => pages.find((page) => quoteAppearsIn(quote, `${page.title}\n${page.description}\n${page.text}`));
+  const matchQuote = text(entry.matchQuote, 300);
+  const matchPage = on(matchQuote);
+  const location = checkLocation({ country: entry.country, quote: entry.placeQuote }, domain, pages, brief.countries);
+  const placeQuote = text(entry.placeQuote, 200);
+  const placePage = on(placeQuote);
+  // A place is only shown when the quote names it.
+  const town = text(entry.place, 80);
+  const place = town && placePage && placeQuote.toLowerCase().includes(town.split(",")[0].toLowerCase()) ? town : location.country ? countryByCode(location.country)?.name ?? null : null;
+  const contact = extractContactRoutes(pages, domain)[0]?.value ?? null;
+  return parseSitePeople({ people: entry.people }, pages, 6).filter((person) => titleFits(person.title, brief.roles, brief.kind)).slice(0, 2).map((person): FoundPerson => {
+    const evidence: Evidence[] = [{ kind: "role", quote: person.quote, url: person.sourceUrl }];
+    if (matchPage) evidence.push({ kind: "organisation", quote: matchQuote, url: matchPage.url });
+    if (placePage) evidence.push({ kind: "place", quote: placeQuote, url: placePage.url });
+    return {
+      source: "company", name: `${person.firstName} ${person.lastName}`, role: person.title, company: text(entry.name, 120) || domain, domain, place,
+      profileUrl: person.sourceUrl, permalink: person.sourceUrl, contactRoute: contact, problemQuote: null, evidence,
+      signals: {
+        role: true, organisation: Boolean(matchPage), problem: null, workaround: false, ageDays: null, checked: true,
+        place: !brief.countries.length ? "not_asked" : location.country === null ? "unknown" : location.inScope ? "confirmed" : "elsewhere",
+      },
+    };
+  });
+}

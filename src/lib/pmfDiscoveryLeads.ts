@@ -1,6 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { captureEvent, trackCustomerEvidenceRecorded } from '@/lib/analytics';
 import type { PMFDiscoveryLeadStatus } from '@/hooks/useCustomerDiscovery';
+import type { EvidenceKind, Likelihood, ScoreParts } from '../../supabase/functions/_shared/discovery/score';
 import { completeReturnCue, scheduleReturnCue } from '@/lib/returnCues';
 
 export type PMFDiscoveryLeadActivityType =
@@ -11,7 +12,7 @@ export type PMFDiscoveryLeadActivityType =
   | 'interview_scheduled'
   | 'interview_logged';
 
-export type PMFDiscoveryLeadSource = 'reddit' | 'platform' | 'hackernews' | 'x' | 'linkedin' | 'web'
+export type PMFDiscoveryLeadSource = 'reddit' | 'platform' | 'hackernews' | 'company' | 'x' | 'linkedin' | 'web'
   | 'network' | 'referral' | 'demo' | 'gtm' | 'event';
 
 export const LEAD_SOURCE_LABEL: Record<PMFDiscoveryLeadSource, string> = {
@@ -19,6 +20,7 @@ export const LEAD_SOURCE_LABEL: Record<PMFDiscoveryLeadSource, string> = {
   // Platform members are found through Rooms replies.
   platform: 'Rooms',
   hackernews: 'Hacker News',
+  company: 'Company website',
   x: 'X',
   linkedin: 'LinkedIn',
   web: 'Web',
@@ -66,6 +68,22 @@ export interface PMFDiscoveryLead {
   referred_by?: string | null;
   relationship?: 'stranger' | 'introduced' | 'friend_family' | null;
   replied_at?: string | null;
+  /** What the search knows, since 31 Dec 2026. score_version is empty for people it did not find. */
+  company?: string | null;
+  place?: string | null;
+  score_parts?: ScoreParts | null;
+  score_version?: number | null;
+  likelihood?: Likelihood | null;
+  contact_route?: string | null;
+}
+
+export interface LeadEvidence { kind: EvidenceKind; quote: string; url: string; said_on: string | null }
+
+/** The words behind a score, each with the page they were read on. */
+export async function fetchLeadEvidence(leadId: string): Promise<LeadEvidence[]> {
+  const { data, error } = await client.from('pmf_lead_evidence').select('kind, quote, url, said_on').eq('lead_id', leadId).order('created_at');
+  if (error) throw error;
+  return data ?? [];
 }
 
 const client = supabase as any;
@@ -151,45 +169,6 @@ export async function saveDiscoveryLeadNotes(userId: string, leadId: string, not
   if (error) throw error;
   await logDiscoveryLeadActivity(userId, leadId, 'note_added', { note_length: sanitized.length });
   captureEvent('pmf_discovery_lead_note_added', { note_length: sanitized.length });
-}
-
-export interface ExternalMentionSeed {
-  platform: 'x' | 'linkedin';
-  title: string;
-  url: string;
-  snippet?: string;
-  username?: string;
-}
-
-/**
- * Save a web-search X/LinkedIn mention as a low-confidence lead. These are
- * "verify manually" — the URL is the source of truth, the handle best-effort.
- */
-export async function upsertExternalLead(userId: string, validationContextId: string, mention: ExternalMentionSeed): Promise<PMFDiscoveryLead> {
-  const username = (mention.username || mention.title).trim().slice(0, 80);
-  const profileUrl = mention.username
-    ? (mention.platform === 'x'
-      ? `https://x.com/${encodeURIComponent(mention.username)}`
-      : `https://www.linkedin.com/in/${encodeURIComponent(mention.username)}`)
-    : mention.url;
-  const { data, error } = await client
-    .from('pmf_discovery_leads')
-    .upsert({
-      user_id: userId,
-      validation_context_id: validationContextId,
-      source: mention.platform,
-      normalized_username: username.toLowerCase(),
-      username,
-      profile_url: profileUrl,
-      latest_permalink: mention.url,
-      latest_pain_quote: mention.snippet?.trim() || mention.title,
-      last_seen_at: new Date().toISOString(),
-    }, { onConflict: LEAD_CONFLICT })
-    .select('*')
-    .single();
-  if (error) throw error;
-  captureEvent('pmf_discovery_external_lead_saved', { platform: mention.platform, has_username: Boolean(mention.username) });
-  return data as PMFDiscoveryLead;
 }
 
 /** One row per person per idea. */

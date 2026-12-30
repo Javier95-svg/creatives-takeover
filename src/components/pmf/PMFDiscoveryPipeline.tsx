@@ -22,6 +22,7 @@ import {
 } from '@/lib/pmfConversations';
 import { followUpMessage } from '@/lib/pmfDiscoveryOutreach';
 import { fitReasons, outreachAdvice, PEOPLE_AT_A_TIME, rankPeople } from '@/lib/pmfPeople';
+import { WhyThisPerson } from '@/components/pmf/lab/WhyThisPerson';
 import { InvitationComposer, type InvitationContext } from '@/components/pmf/lab/InvitationComposer';
 import {
   discoveryLeadsCsv, fetchLeadActivities, leadDisplayHandle, LEAD_SOURCE_LABEL, logDiscoveryLeadActivity,
@@ -351,6 +352,8 @@ export default function PMFDiscoveryPipeline({
               {!showDismissed && tabFor(lead.status) === 'to_contact' && <p className="text-sm">{fitReasons(lead, customerGroups).join('. ')}.</p>}
 
               {lead.latest_pain_quote && <p className="line-clamp-2 text-xs italic text-muted-foreground">“{lead.latest_pain_quote}”</p>}
+
+              {lead.score_version != null && <WhyThisPerson lead={lead} />}
 
               <div className="flex flex-wrap items-center gap-2">
                 {primary(lead)}

@@ -9,9 +9,6 @@ import {
   scoreDiscoveryPost,
 } from '../supabase/functions/_shared/pmf-discovery-search.ts';
 import { retryWithBackoff } from '../supabase/functions/_shared/api-retry.ts';
-import { mapHackerNewsHit } from '../supabase/functions/_shared/hackernews.ts';
-import { buildDeterministicPeople } from '../supabase/functions/_shared/pmf-discovery-contract.ts';
-import { toExternalMention } from '../supabase/functions/_shared/external-mentions.ts';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const post = (overrides: Record<string, unknown> = {}) => ({
@@ -108,18 +105,6 @@ test('lead migration enforces ownership, lifecycle, and service-only finalizatio
   assert.match(migration, /GRANT EXECUTE ON FUNCTION[\s\S]*TO service_role/);
 });
 
-test('edge orchestration gates health, bounds search, and finalizes leads before completion', () => {
-  const edge = read('supabase/functions/pmf-customer-discovery/index.ts');
-  const deductAt = edge.indexOf('const creditResult = await checkAndDeductCredits');
-  const finalizeAt = edge.indexOf("serviceClient.rpc('finalize_pmf_discovery_leads'");
-  const completeAt = edge.indexOf("await emitDiscovery('pmf_customer_discovery_completed'");
-  assert.match(edge, /body\.action === 'health'/);
-  assert.match(edge, /\.from\('user_roles'\)/);
-  assert.match(edge, /mapWithConcurrency\(searchJobs\.slice\(0, searchVersion === 2 \? 10 : 4\), 3/);
-  assert.match(edge, /pmf_customer_discovery_degraded/);
-  assert.ok(deductAt > 0 && deductAt < finalizeAt && finalizeAt < completeAt);
-});
-
 test('validation stage normalizes safely and reorders the query plan by intent', () => {
   assert.equal(normalizeValidationStage('solution_validation'), 'solution_validation');
   assert.equal(normalizeValidationStage('pricing'), 'pricing');
@@ -154,58 +139,6 @@ test('stage boost lifts posts matching the stage intent without breaking the 0-1
   assert.ok(pricingScore.rankScore > defaultScore.rankScore);
 });
 
-test('hacker news hits map into the shared post shape and unusable hits are dropped', () => {
-  const mapped = mapHackerNewsHit({
-    objectID: '412345',
-    title: 'Ask HN: How do you chase late invoices?',
-    story_text: '<p>Clients pay late &amp; it hurts cash flow.</p>',
-    author: 'founder_hn',
-    points: 42,
-    num_comments: 17,
-    created_at_i: Math.floor(Date.now() / 1000) - 86_400 * 3,
-  });
-  assert.ok(mapped);
-  assert.equal(mapped?.id, 'hn-412345');
-  assert.equal(mapped?.source, 'hackernews');
-  assert.equal(mapped?.subreddit, '');
-  assert.equal(mapped?.permalink, 'https://news.ycombinator.com/item?id=412345');
-  assert.equal(mapped?.body, 'Clients pay late & it hurts cash flow.');
-  assert.equal(mapped?.ageDays, 3);
-  assert.equal(mapHackerNewsHit({ objectID: '1', title: 'No author' }), null);
-  assert.equal(mapHackerNewsHit({ objectID: '2', author: 'someone' }), null);
-});
-
-test('deterministic people carry per-source profile urls', () => {
-  const people = buildDeterministicPeople([
-    { id: 'r1', title: 'Reddit pain', subreddit: 'freelance', permalink: 'https://reddit.test/r1', author: 'reddit_user', source: 'reddit' },
-    { id: 'hn-2', title: 'HN pain', subreddit: '', permalink: 'https://news.ycombinator.com/item?id=2', author: 'hn_user', source: 'hackernews' },
-  ]);
-  assert.equal(people.length, 2);
-  assert.equal(people[0].source, 'reddit');
-  assert.equal(people[0].profileUrl, 'https://www.reddit.com/user/reddit_user');
-  assert.equal(people[1].source, 'hackernews');
-  assert.equal(people[1].profileUrl, 'https://news.ycombinator.com/user?id=hn_user');
-});
-
-test('external mentions extract handles safely and reject off-platform urls', () => {
-  const xMention = toExternalMention({ title: 'Founder thread', url: 'https://x.com/maker_jane/status/123' }, 'x');
-  assert.equal(xMention?.platform, 'x');
-  assert.equal(xMention?.username, 'maker_jane');
-
-  const reserved = toExternalMention({ title: 'Search page', url: 'https://x.com/search?q=invoices' }, 'x');
-  assert.ok(reserved);
-  assert.equal(reserved?.username, undefined);
-
-  const linkedinProfile = toExternalMention({ title: 'Profile', url: 'https://www.linkedin.com/in/jane-doe-123/' }, 'linkedin');
-  assert.equal(linkedinProfile?.username, 'jane-doe-123');
-  const linkedinPost = toExternalMention({ title: 'Post', url: 'https://www.linkedin.com/posts/jane-doe_invoicing-activity-9' }, 'linkedin');
-  assert.equal(linkedinPost?.username, 'jane-doe');
-
-  assert.equal(toExternalMention({ title: 'Spoof', url: 'https://evil.example/x.com/fake' }, 'x'), null);
-  assert.equal(toExternalMention({ title: 'Spoof', url: 'https://linkedin.com.evil.example/in/fake' }, 'linkedin'), null);
-  assert.equal(toExternalMention({ title: 'No url' }, 'x'), null);
-});
-
 test('multi-source migration widens sources, adds opt-in, and scopes function grants', () => {
   const migration = read('supabase/migrations/20260716180000_pmf_discovery_multi_source_network.sql');
   assert.match(migration, /CHECK \(source IN \('reddit', 'platform', 'hackernews', 'x', 'linkedin', 'web'\)\)/);
@@ -220,48 +153,7 @@ test('multi-source migration widens sources, adds opt-in, and scopes function gr
   assert.doesNotMatch(returnsTable, /last_active_at/, 'precise last_active_at must not be exposed to callers');
 });
 
-test('the discovery page asks two questions, puts people first and no longer matches "founders"', () => {
-  const discovery = read('src/components/pmf/PMFCustomerDiscovery.tsx');
-  const pipeline = read('src/components/pmf/PMFDiscoveryPipeline.tsx');
-  assert.match(discovery, /What do you want to find out\?/);
-  assert.match(discovery, /VALIDATION_STAGES\.map/);
-  assert.match(discovery, /Who has this problem\?/);
-  assert.match(discovery, /What problem do they have\?/);
-  // Product, industry and search filters are optional and folded away.
-  assert.match(discovery, /More detail <span[^>]*>\(optional\)/);
-  assert.match(discovery, /disabled=\{isGenerating \|\| !ready\}/);
-  assert.match(discovery, /externalMentions/);
-  // Seeing the idea first skews what people say, so no demo goes out with the first message.
-  assert.doesNotMatch(discovery, /Attach a demo to your outreach/);
-  assert.match(discovery, /aria-label="Scan history"/);
-  // People found go straight into the list; the search only points there.
-  assert.doesNotMatch(discovery, /People to talk to \(/);
-  assert.match(discovery, /They are in Your conversations under To contact/);
-  assert.doesNotMatch(discovery, /Search v\{|source requests|PMFCommunityMatches|Founders on the platform/);
-  // The "validation network" matched a mentor as a founder with a score of 0; it is gone.
-  for (const removed of ['src/components/pmf/PMFCommunityMatches.tsx', 'src/components/ValidationNetworkCard.tsx', 'src/lib/pmfValidationMatches.ts']) {
-    assert.throws(() => read(removed), removed);
-  }
-  assert.doesNotMatch(read('src/pages/Account.tsx'), /ValidationNetworkCard/);
-  assert.match(pipeline, /LEAD_SOURCE_LABEL/);
-  assert.match(pipeline, /fetchLeadActivities/);
-});
-
-test('client surfaces flags, filters, pipeline, export, and interview linkage', () => {
-  const discovery = read('src/components/pmf/PMFCustomerDiscovery.tsx');
-  const pipeline = read('src/components/pmf/PMFDiscoveryPipeline.tsx');
-  const interview = read('src/components/pmf/lab/ConversationForm.tsx');
+test('the production deploy workflow asks for a backup and a dry run', () => {
   const workflow = read('.github/workflows/supabase-production-deploy.yml');
-  assert.match(discovery, /pmf-discovery-search-v2/);
-  assert.match(discovery, /pmf-discovery-pipeline-v1/);
-  assert.match(discovery, /includeSubreddits/);
-  assert.match(pipeline, /Export CSV/);
-  assert.match(pipeline, /Your conversations/);
-  assert.match(interview, /lead/);
-  assert.match(workflow, /workflow_dispatch:/);
-  assert.match(workflow, /schema_backup_reference:/);
-  assert.match(workflow, /ledger_reconciliation_record:/);
-  assert.match(workflow, /supabase db push --linked --dry-run/);
-  assert.match(workflow, /environment: production/);
-  assert.match(workflow, /version: 2\.98\.2/);
+  for (const step of [/workflow_dispatch:/, /schema_backup_reference:/, /ledger_reconciliation_record:/, /supabase db push --linked --dry-run/, /environment: production/, /version: 2\.98\.2/]) assert.match(workflow, step);
 });

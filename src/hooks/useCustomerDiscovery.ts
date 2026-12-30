@@ -1,373 +1,118 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useCreditActions } from '@/hooks/useCreditActions';
-import { toast } from 'sonner';
 import { trackActivity } from '@/lib/activity';
-
-// ─── Types ──────────────────────────────────────────────────────────────────
-export type PMFThreadCategory =
-  | 'pain_point' | 'solution_request' | 'money_talk' | 'seeking_alternatives' | 'hot_discussion';
-
-export interface PMFCommunity {
-  name: string;
-  platform?: string;
-  source?: 'reddit' | 'web';
-  subscribers?: number;
-  url?: string;
-  whyRelevant?: string;
-  howToEngage?: string;
-}
-
-export type PMFDiscoverySourceNetwork = 'reddit' | 'hackernews';
-
-export interface PMFThread {
-  id?: string;
-  title: string;
-  url?: string;
-  source?: PMFDiscoverySourceNetwork | string;
-  subreddit?: string;
-  snippet?: string;
-  painQuote?: string;
-  outreachAngle?: string;
-  category?: PMFThreadCategory;
-  upvotes?: number;
-  comments?: number;
-  ageDays?: number;
-  author?: string;
-  relevanceScore?: number;
-  intentScore?: number;
-  freshnessScore?: number;
-  rankScore?: number;
-  matchedQueries?: string[];
-  rankingReason?: string;
-  isNew?: boolean;
-}
-
-export interface PMFPainPoint {
-  label: string;
-  summary: string;
-  intensity: number; // 1-5
-  threadCount: number;
-  totalEngagement: number;
-  exampleQuote: string;
-  threadIds: string[];
-}
-
-export interface PMFPerson {
-  username: string;
-  subreddit?: string;
-  permalink: string;
-  painQuote: string;
-  category?: PMFThreadCategory;
-  source?: PMFDiscoverySourceNetwork | string;
-  profileUrl?: string;
-  rankScore?: number;
-  intentScore?: number;
-  isNew?: boolean;
-  leadId?: string;
-  leadStatus?: PMFDiscoveryLeadStatus;
-  occurrenceCount?: number;
-  isRepeat?: boolean;
-}
-
-export interface PMFExternalMention {
-  platform: 'x' | 'linkedin';
-  title: string;
-  url: string;
-  snippet?: string;
-  username?: string;
-}
+import type { CustomerKind, FinderKey, PlaceType } from '../../supabase/functions/_shared/discovery/kinds';
+import { ENOUGH_TO_CHARGE } from '../../supabase/functions/_shared/discovery/score';
 
 export type PMFDiscoveryLeadStatus = 'new' | 'saved' | 'contacted' | 'replied' | 'interview_scheduled' | 'interviewed' | 'dismissed';
-
-export interface PMFSourceMeta {
-  redditAvailable?: boolean;
-  redditStatus?: 'missing_credentials' | 'authentication_failed' | 'rate_limited' | 'api_unavailable' | 'available';
-  redditHttpStatus?: number;
-  reason?: string;
-  redditThreads?: number;
-  hackernewsThreads?: number;
-  externalMentions?: number;
-  subreddits?: number;
-  webCommunities?: number;
-  peopleCount?: number;
-  requestsAttempted?: number;
-  requestsSucceeded?: number;
-  requestsFailed?: number;
-  retryCount?: number;
-  partial?: boolean;
-  durationMs?: number;
-}
-
 export type PMFValidationStage = 'problem_discovery' | 'solution_validation' | 'pricing';
 
-export interface PMFDiscoveryQueryMeta {
-  searchVersion: 1 | 2;
-  validationStage?: PMFValidationStage;
-  queryVariants: string[];
-  requestsAttempted: number;
-  requestsSucceeded: number;
-  requestsFailed: number;
-  retryCount: number;
-  rawCandidates: number;
-  returnedThreads: number;
-  partial: boolean;
-  durationMs: number;
-}
+/** A group, association, event or search where customers meet. */
+export interface PMFCommunity { name: string; url?: string; type?: PlaceType; whyRelevant?: string; howToEngage?: string }
+export interface PMFPerson { username: string; permalink: string; painQuote: string; source?: string; leadId?: string; subreddit?: string }
 
-export interface PMFDiscoveryError {
-  message: string;
-  errorCode: string;
-  stage?: 'configuration' | 'source' | 'generation' | 'credits' | 'persistence';
-  retryable: boolean;
-  creditsUsed: number;
-  refunded: boolean;
-  sourceMeta?: PMFSourceMeta;
-}
-
+/** One search for people. Rows from before 31 December 2026 (engine 1) have no plan. */
 export interface PMFDiscovery {
-  id: string | null;
-  createdAt?: string;
-  productName: string;
-  targetAudience: string;
-  problem: string;
-  communities: PMFCommunity[];
-  threads: PMFThread[];
-  painPoints: PMFPainPoint[];
-  people: PMFPerson[];
-  externalMentions: PMFExternalMention[];
-  dmTemplate: string;
-  sourceMeta: PMFSourceMeta;
-  queryMeta?: PMFDiscoveryQueryMeta;
-}
-
-export interface PMFDiscoveryRunSummary {
   id: string;
   createdAt: string;
+  engine: number;
+  status: 'running' | 'completed' | 'failed';
   productName: string;
-  targetAudience: string;
+  communities: PMFCommunity[];
+  people: PMFPerson[];
+  dmTemplate: string;
+  customerKind: CustomerKind | null;
+  plan: { countries?: string[]; group?: string | null; sources?: Array<{ key: FinderKey; why: string }>; sensitive?: boolean; limited?: boolean; missed?: FinderKey[] };
+  suggestedCount: number;
+  creditsCharged: number;
 }
+export interface PeopleSearch { group?: string | null; countries: string[]; finders?: FinderKey[] | null }
 
-export interface DiscoveryInput {
-  product?: string;
-  audience?: string;
-  industry?: string;
-  problem: string;
-  searchVersion?: 1 | 2;
-  validationStage?: PMFValidationStage;
-  filters?: {
-    timeRange?: 'month' | 'year' | 'all';
-    includeSubreddits?: string[];
-    excludeSubreddits?: string[];
-  };
-}
+const COLUMNS = 'id, created_at, engine, status, product_name, communities, people, search_meta, customer_kind, plan, suggested_count, credits_charged';
+const POLL_MS = 3_000;
+const asArray = <T,>(value: unknown): T[] => (Array.isArray(value) ? (value as T[]) : []);
+const table = () => (supabase as any).from('pmf_customer_discovery');
 
-const PMF_DISCOVERY_TABLE = 'pmf_customer_discovery' as never;
+const mapRow = (row: Record<string, any>): PMFDiscovery => ({
+  id: row.id, createdAt: row.created_at, engine: row.engine ?? 1, status: row.status ?? 'completed', productName: row.product_name ?? '',
+  communities: asArray<PMFCommunity>(row.communities), people: asArray<PMFPerson>(row.people), dmTemplate: row.search_meta?.dmTemplate ?? '',
+  customerKind: row.customer_kind ?? null, plan: row.plan ?? {}, suggestedCount: row.suggested_count ?? 0, creditsCharged: row.credits_charged ?? 0,
+});
 
-const asArray = <T,>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : []);
-
-const readFunctionErrorPayload = async (error: unknown, data: unknown): Promise<Record<string, unknown>> => {
+const readRefusal = async (error: unknown, data: unknown): Promise<Record<string, unknown>> => {
   if (data && typeof data === 'object') return data as Record<string, unknown>;
-  const response = (error as { context?: { clone?: () => Response } } | null)?.context;
-  if (!response || typeof response.clone !== 'function') return {};
-  try {
-    return await response.clone().json() as Record<string, unknown>;
-  } catch {
-    return {};
-  }
+  const response = (error as { context?: Response } | null)?.context;
+  return typeof response?.clone === 'function' ? await response.clone().json().catch(() => ({})) : {};
 };
 
-const DISCOVERY_ROW_COLUMNS = 'id, created_at, product_name, target_audience, problem, communities, threads, pain_points, people, search_meta, source_meta';
-
-const mapDiscoveryRow = (row: Record<string, unknown>): PMFDiscovery => {
-  const searchMeta = row.search_meta as {
-    dmTemplate?: string;
-    queryMeta?: PMFDiscoveryQueryMeta;
-    externalMentions?: PMFExternalMention[];
-  } | null;
-  return {
-    id: (row.id as string) ?? null,
-    createdAt: (row.created_at as string) ?? undefined,
-    productName: (row.product_name as string) ?? '',
-    targetAudience: (row.target_audience as string) ?? '',
-    problem: (row.problem as string) ?? '',
-    communities: asArray<PMFCommunity>(row.communities),
-    threads: asArray<PMFThread>(row.threads),
-    painPoints: asArray<PMFPainPoint>(row.pain_points),
-    people: asArray<PMFPerson>(row.people),
-    externalMentions: asArray<PMFExternalMention>(searchMeta?.externalMentions),
-    dmTemplate: searchMeta?.dmTemplate ?? '',
-    sourceMeta: (row.source_meta as PMFSourceMeta) ?? {},
-    queryMeta: searchMeta?.queryMeta,
-  };
-};
-
-// ─── Hook ───────────────────────────────────────────────────────────────────
+/** The latest search for people for one idea. It runs on the server; this follows it. */
 export function useCustomerDiscovery(validationContextId?: string | null, originatingHandoffId?: string | null) {
   const { user } = useAuth();
-  const { ensureCredits, handleCreditError, showCreditReceipt } = useCreditActions();
+  const { handleCreditError, showCreditReceipt } = useCreditActions();
   const [discovery, setDiscovery] = useState<PMFDiscovery | null>(null);
-  const [discoveryError, setDiscoveryError] = useState<PMFDiscoveryError | null>(null);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [runs, setRuns] = useState<PMFDiscoveryRunSummary[]>([]);
-  const activeContextRef = useRef(validationContextId);
-  activeContextRef.current = validationContextId;
+  const [nextIsFree, setNextIsFree] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const contextRef = useRef(validationContextId);
+  contextRef.current = validationContextId;
+  /** Searches started here, so only they announce their result. */
+  const startedRef = useRef<string | null>(null);
 
-  const listRuns = useCallback(async () => {
+  const load = useCallback(async () => {
     if (!user || !validationContextId) return;
-    try {
-      const { data, error } = await supabase
-        .from(PMF_DISCOVERY_TABLE)
-        .select('id, created_at, product_name, target_audience')
-        .eq('user_id', user.id)
-        .eq('validation_context_id', validationContextId)
-        .order('created_at', { ascending: false })
-        .limit(10);
-      if (error || !data) return;
-      if (activeContextRef.current !== validationContextId) return;
-      setRuns((data as Array<Record<string, unknown>>).map((row) => ({
-        id: String(row.id),
-        createdAt: String(row.created_at ?? ''),
-        productName: (row.product_name as string) ?? '',
-        targetAudience: (row.target_audience as string) ?? '',
-      })));
-    } catch (err) {
-      console.warn('Failed to list discovery runs:', err);
-    }
+    const [latest, delivered] = await Promise.all([
+      table().select(COLUMNS).eq('user_id', user.id).eq('validation_context_id', validationContextId).order('created_at', { ascending: false }).limit(1).maybeSingle(),
+      table().select('id', { count: 'exact', head: true }).eq('user_id', user.id).eq('validation_context_id', validationContextId).eq('engine', 2).eq('status', 'completed').gte('suggested_count', ENOUGH_TO_CHARGE),
+    ]);
+    if (contextRef.current !== validationContextId) return;
+    if (latest.error) { console.warn('Could not load the people search:', latest.error); setLoadFailed(true); return; }
+    setLoadFailed(false);
+    setDiscovery(latest.data ? mapRow(latest.data) : null);
+    if (!delivered.error) setNextIsFree(!delivered.count);
   }, [user, validationContextId]);
 
-  const loadDiscovery = useCallback(async (runId?: string) => {
-    if (!user || !validationContextId) return;
-    try {
-      let query = supabase
-        .from(PMF_DISCOVERY_TABLE)
-        .select(DISCOVERY_ROW_COLUMNS)
-        .eq('user_id', user.id);
-      query = query.eq('validation_context_id', validationContextId);
-      if (runId) query = query.eq('id', runId);
-      const { data, error } = await query
-        .order('created_at', { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (error) {
-        console.warn('Failed to load customer discovery:', error);
-        return;
-      }
-      if (data && activeContextRef.current === validationContextId) setDiscovery(mapDiscoveryRow(data as Record<string, unknown>));
-    } catch (err) {
-      console.warn('Failed to load customer discovery:', err);
-    }
-  }, [user, validationContextId]);
+  useEffect(() => { setDiscovery(null); setError(null); void load(); }, [load]);
+
+  const running = discovery?.status === 'running';
+  useEffect(() => {
+    if (!running) return;
+    const timer = window.setInterval(() => void load(), POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [load, running]);
 
   useEffect(() => {
-    if (!user) return;
-    void loadDiscovery();
-    void listRuns();
-  }, [user, loadDiscovery, listRuns]);
+    if (!discovery || running || startedRef.current !== discovery.id) return;
+    startedRef.current = null;
+    if (discovery.status === 'failed') { setError('The search stopped before it finished. Nothing was charged. Try again.'); return; }
+    if (discovery.creditsCharged > 0) showCreditReceipt('PMF_DISCOVERY', discovery.creditsCharged, undefined, { featureName: 'PMF Lab people search' });
+    void trackActivity('pmf_discovery_generated', { communities: discovery.communities.length, people: discovery.suggestedCount }, user?.id);
+  }, [discovery, running, showCreditReceipt, user?.id]);
 
-  const generateDiscovery = useCallback(async (input: DiscoveryInput) => {
-    if (!user || !validationContextId) {
-      toast.error('Sign in to find customers to talk to.');
-      return false;
-    }
-    if (!input.problem?.trim() && !input.product?.trim() && !input.audience?.trim()) {
-      toast.error('Describe your product, audience, or the problem you solve.');
-      return false;
-    }
-
-    const credits = ensureCredits('PMF_DISCOVERY');
-    if (credits === null) return false;
-
-    setDiscoveryError(null);
-    setIsGenerating(true);
+  const start = useCallback(async (input: PeopleSearch): Promise<boolean> => {
+    if (!user || !validationContextId) return false;
+    setStarting(true);
+    setError(null);
     try {
-      const { data, error } = await supabase.functions.invoke('pmf-customer-discovery', {
-        body: {
-          productName: input.product,
-          targetAudience: input.audience,
-          industry: input.industry,
-          problem: input.problem,
-          searchVersion: input.searchVersion,
-          validationStage: input.validationStage,
-          filters: input.filters,
-          validationContextId,
-          originatingHandoffId: originatingHandoffId ?? null,
-        },
-      });
-
-      if (error || !data?.success) {
-        const payload = await readFunctionErrorPayload(error, data);
-        const wasCreditError = handleCreditError(error, payload, 'PMF_DISCOVERY');
-        if (!wasCreditError) {
-          const message = typeof payload.error === 'string'
-            ? payload.error
-            : 'Could not generate your discovery list. Please try again.';
-          setDiscoveryError({
-            message,
-            errorCode: typeof payload.errorCode === 'string' ? payload.errorCode : 'DISCOVERY_FAILED',
-            stage: payload.stage as PMFDiscoveryError['stage'],
-            retryable: Boolean(payload.retryable),
-            creditsUsed: typeof payload.creditsUsed === 'number' ? payload.creditsUsed : 0,
-            refunded: Boolean(payload.refunded),
-            sourceMeta: payload.sourceMeta as PMFSourceMeta | undefined,
-          });
-          toast.error(message);
-        }
+      const { data, error: failure } = await supabase.functions.invoke('pmf-customer-discovery', { body: { ...input, validationContextId, originatingHandoffId: originatingHandoffId ?? null } });
+      if (failure || !data?.success) {
+        const refusal = await readRefusal(failure, data);
+        if (!handleCreditError(failure, refusal, 'PMF_DISCOVERY')) setError(typeof refusal.error === 'string' ? refusal.error : 'The search could not start. Nothing was charged. Try again.');
         return false;
       }
-
-      const communities = asArray<PMFCommunity>(data.communities);
-      const threads = asArray<PMFThread>(data.threads);
-      const painPoints = asArray<PMFPainPoint>(data.painPoints);
-      const people = asArray<PMFPerson>(data.people);
-
-      setDiscovery({
-        id: data.id ?? null,
-        productName: input.product ?? '',
-        targetAudience: input.audience ?? '',
-        problem: input.problem ?? '',
-        communities,
-        threads,
-        painPoints,
-        people,
-        externalMentions: asArray<PMFExternalMention>(data.externalMentions),
-        dmTemplate: typeof data.dmTemplate === 'string' ? data.dmTemplate : '',
-        sourceMeta: (data.sourceMeta as PMFSourceMeta) ?? {},
-        queryMeta: data.queryMeta as PMFDiscoveryQueryMeta | undefined,
-      });
-      void listRuns();
-
-      showCreditReceipt(
-        'PMF_DISCOVERY',
-        typeof data?.creditsUsed === 'number' ? data.creditsUsed : credits,
-        typeof data?.newBalance === 'number' ? data.newBalance : undefined,
-        { featureName: 'PMF Customer Discovery' },
-      );
-
-      void trackActivity('pmf_discovery_generated', {
-        communities: communities.length,
-        threads: threads.length,
-        people: people.length,
-        redditAvailable: Boolean(data.sourceMeta?.redditAvailable),
-      }, user.id);
+      startedRef.current = data.id;
+      await load();
       return true;
-    } catch (err) {
-      console.error('Discovery error:', err);
-      const message = 'Something went wrong while contacting customer discovery. Please try again.';
-      setDiscoveryError({
-        message,
-        errorCode: 'DISCOVERY_REQUEST_FAILED',
-        retryable: true,
-        creditsUsed: 0,
-        refunded: false,
-      });
-      toast.error(message);
+    } catch (failure) {
+      console.error('The people search did not start:', failure);
+      toast.error('The search could not start. Check your connection and try again.');
       return false;
-    } finally {
-      setIsGenerating(false);
-    }
-  }, [user, validationContextId, originatingHandoffId, ensureCredits, handleCreditError, showCreditReceipt, listRuns]);
+    } finally { setStarting(false); }
+  }, [handleCreditError, load, originatingHandoffId, user, validationContextId]);
 
-  return { discovery, discoveryError, isGenerating, generateDiscovery, loadDiscovery, runs, listRuns };
+  return { discovery, running, starting, error, loadFailed, nextIsFree, start, reload: load };
 }

@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.ur
 test('pmf lab opens on the next conversation beside where the founder stands', () => {
   const page = read('src/pages/PMFLabPage.tsx');
 
-  assert.match(page, /<FindingsReview[\s\S]*<NextConversation[\s\S]*<Standing[\s\S]*<Learned[\s\S]*<Patterns[\s\S]*<AddPeople[\s\S]*<PMFCustomerDiscovery[\s\S]*<VerdictHistory/);
+  assert.match(page, /<FindingsReview[\s\S]*<NextConversation[\s\S]*<Standing[\s\S]*<Learned[\s\S]*<Patterns[\s\S]*<ThreeWays[\s\S]*<AddPeople[\s\S]*<PMFDiscoveryPipeline[\s\S]*<VerdictHistory/);
   // The survey is for products that already have users, so it is folded away.
   assert.match(page, /title="I already have users"[\s\S]*<PMFSurveyStep/);
 });
@@ -17,7 +17,7 @@ test('pmf funnel analytics events are wired on client actions', () => {
   const labHook = read('src/hooks/usePmfDecision.ts');
   const surveyHook = read('src/hooks/usePMFSurvey.ts');
   const surveyResponseEdge = read('supabase/functions/pmf-survey-respond/index.ts');
-  const discoveryEdge = read('supabase/functions/pmf-customer-discovery/index.ts');
+  const discoveryEdge = read('supabase/functions/pmf-customer-discovery/index.ts') + read('supabase/functions/pmf-discovery-worker/index.ts');
 
   for (const event of [
     'pmf_lab_viewed',

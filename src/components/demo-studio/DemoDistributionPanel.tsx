@@ -151,7 +151,7 @@ export default function DemoDistributionPanel({ demoTitle, validationContextId, 
         <div className="space-y-1.5">
           <p className="text-sm font-medium text-muted-foreground">
             <Users className="mr-1 inline h-3 w-3" />
-            People who described this problem
+            People who match your customer
           </p>
           <ul className="flex flex-wrap gap-1.5">
             {people.map((person) => (

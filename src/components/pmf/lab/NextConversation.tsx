@@ -62,7 +62,7 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
     <section aria-labelledby="pmf-next" className="space-y-7 rounded-2xl bg-[#2a1650] p-5 text-white sm:p-8">
       <div className="space-y-2">
         <p className="text-[#dccff2]">Your next conversation</p>
-        <h2 id="pmf-next" className="break-words font-space-grotesk text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
+        <h2 id="pmf-next" className="scroll-mt-32 break-words font-space-grotesk text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
           {chosen ? leadDisplayHandle(chosen) : lab.conversations.length ? 'Who is next?' : 'Who do you know?'}
         </h2>
         {chosen?.role && <p className="text-lg">{chosen.role}</p>}

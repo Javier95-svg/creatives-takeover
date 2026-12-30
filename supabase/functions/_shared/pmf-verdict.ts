@@ -27,6 +27,8 @@ export interface Person {
   paidToTalk?: boolean;
   /** The idea was described before the problem questions. */
   pitchedFirst?: boolean;
+  /** Our search found them because they complained about this problem in public. */
+  pickedForPain?: boolean;
 }
 
 export interface Finding {
@@ -77,6 +79,7 @@ export const RULES = {
   firmPeople: 8,
   firmPeopleBuild: 10,
   firmQuoteShare: 0.5,
+  pickedForPainShare: 0.5,
   stableOver: 3,
 } as const;
 
@@ -261,6 +264,13 @@ export function decideVerdict(allPeople: Person[], findings: Finding[]): Verdict
   const missing: string[] = [];
   if (counted.length < needed) missing.push(`Talk to ${more(needed - counted.length)} to make this firm.`);
   if (quoteShare < RULES.firmQuoteShare) missing.push('Add transcripts: less than half of the deciding evidence has a checked quote.');
+  // People picked because they complained will say the problem is real. That cannot settle a yes.
+  const speakers = counted.filter((person) => deciding.some((item) => item.personId === person.id));
+  const picked = speakers.filter((person) => person.pickedForPain).length;
+  if (decision.verdict !== 'stop' && picked > speakers.length * RULES.pickedForPainShare) {
+    const balance = Math.ceil(picked / RULES.pickedForPainShare - EPS) - speakers.length;
+    missing.push(`Most of these people were found because they complained about it. Talk to ${more(balance)} who match your customer but never mentioned the problem.`);
+  }
   if (!stable) missing.push('The answer changed in your last three conversations. See if it holds.');
   return { ...base, verdict: decision.verdict, firm: missing.length === 0, confidence, checks, missing };
 }

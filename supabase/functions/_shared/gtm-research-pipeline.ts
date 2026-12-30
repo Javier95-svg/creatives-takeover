@@ -14,6 +14,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0
 import { estimateCostUsd, generateJsonText } from "./json-generation.ts";
 import { searchWeb, type WebSearchResult } from "./web-research.ts";
 import { crawlSite, type CrawledPage } from "./site-crawler.ts";
+import { companyPages, pagesBlock, readPageCached, urlKey } from "./site-pages.ts";
 import { hasCompanySearch, searchCompanies } from "./company-search.ts";
 import { countryNames, describeCountries } from "../../../src/lib/researchCountries.ts";
 import { resolvePulseContext } from "./pulse-context.ts";
@@ -130,18 +131,6 @@ async function findSources(db: SupabaseClient, runId: string, query: string): Pr
   return (await search(db, runId, query, 10)).sources;
 }
 
-/** A URL compared without scheme, "www.", query or trailing slash. */
-const urlKey = (value: string) => {
-  try {
-    const url = new URL(value);
-    return `${url.hostname.replace(/^www\./, "").toLowerCase()}${url.pathname.replace(/\/+$/, "")}`;
-  } catch { return value; }
-};
-
-const pagesBlock = (pages: readonly CrawledPage[], perPage = 3_500) => pages
-  .map((page) => `URL: ${page.url}\nTitle: ${page.title}\n${page.description ? `Description: ${page.description}\n` : ""}${page.text.slice(0, perPage)}`)
-  .join("\n\n---\n\n");
-
 async function previousDetail(db: SupabaseClient, runId: string, key: ResearchStepKey): Promise<Record<string, unknown>[]> {
   // Partial steps count: a discovery batch that found nothing still used its
   // queries, and its batch number must not be reused.
@@ -249,7 +238,7 @@ const QUERIES_PER_BATCH = 4;
 
 async function exclusions(db: SupabaseClient, run: ResearchRun): Promise<string[]> {
   const [{ data: suppressed }, { data: existing }, { data: contacted }] = await Promise.all([
-    db.from("gtm_suppressions").select("domain").is("email", null),
+    db.from("gtm_suppressions").select("domain").is("email", null).is("profile_url", null),
     run.project_id
       ? db.from("gtm_prospect_companies").select("domain").eq("user_id", run.user_id).eq("project_id", run.project_id)
       : db.from("gtm_prospect_companies").select("domain").eq("user_id", run.user_id).is("project_id", null),
@@ -417,37 +406,10 @@ async function uncheckedCandidates(db: SupabaseClient, runId: string, candidates
 // ---- 6. Qualify companies (five per invocation) ---------------------------------------------
 
 /**
- * The organisation's pages, starting where it was found: a program page
- * inside a university site rather than the university's homepage. Cached for
- * 30 days per starting page (the key is the domain for homepages).
- */
-async function companyPages(db: SupabaseClient, candidate: Candidate): Promise<{ pages: CrawledPage[]; blocked: boolean }> {
-  const start = candidate.url && new URL(candidate.url).pathname.replace(/\/+$/, "") ? candidate.url : `https://${candidate.domain}`;
-  const cacheKey = start === `https://${candidate.domain}` ? candidate.domain : urlKey(start);
-  const { data: cached } = await db.from("gtm_domain_cache").select("pages, blocked, fetched_at").eq("domain", cacheKey).maybeSingle();
-  if (cached && Date.now() - Date.parse(cached.fetched_at as string) < 30 * 86_400_000) {
-    return { pages: (cached.pages ?? []) as CrawledPage[], blocked: Boolean(cached.blocked) };
-  }
-  const crawl = await crawlSite(start, { maxPages: 3, timeoutMs: 8_000 });
-  await db.from("gtm_domain_cache").upsert({ domain: cacheKey, pages: crawl.pages, blocked: crawl.blocked, http_status: crawl.status, fetched_at: new Date().toISOString() });
-  return { pages: crawl.pages, blocked: crawl.blocked };
-}
-
-/**
  * Contact pages, published emails and phone numbers. When the pages read for
  * the check show no email or phone but link to a contact page, that page is
  * read too (one extra request, cached with the rest).
  */
-/** One page, read at most once every 30 days (cached with the organisations' pages). */
-async function readPageCached(db: SupabaseClient, url: string): Promise<CrawledPage[]> {
-  const cacheKey = urlKey(url);
-  const { data: cached } = await db.from("gtm_domain_cache").select("pages, fetched_at").eq("domain", cacheKey).maybeSingle();
-  if (cached && Date.now() - Date.parse(cached.fetched_at as string) < 30 * 86_400_000) return (cached.pages ?? []) as CrawledPage[];
-  const crawl = await crawlSite(url, { maxPages: 1, timeoutMs: 6_000 });
-  await db.from("gtm_domain_cache").upsert({ domain: cacheKey, pages: crawl.pages, blocked: crawl.blocked, http_status: crawl.status, fetched_at: new Date().toISOString() });
-  return crawl.pages;
-}
-
 async function contactFor(db: SupabaseClient, candidate: Candidate, pages: CrawledPage[], country: string | null): Promise<{ routes: ContactRoute[]; details: ContactDetails }> {
   let routes = extractContactRoutes(pages, candidate.domain);
   let details = extractContactDetails(pages, candidate.domain, country);

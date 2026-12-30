@@ -9,7 +9,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { captureEvent } from '@/lib/analytics';
 import { DEFAULT_FOLLOW_UP_DAYS, FOLLOW_UP_OPTIONS, followUpDate } from '@/lib/pmfConversations';
 import { leadDisplayHandle, logDiscoveryLeadActivity, saveInvitationDetail, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
-import { buildInvitation, MIN_DETAIL } from '@/lib/pmfPeople';
+import { buildInvitation, foundAt, MIN_DETAIL } from '@/lib/pmfPeople';
 import { personalLink } from '@/lib/pmfBookingTimes';
 import { cn } from '@/lib/utils';
 
@@ -29,7 +29,7 @@ export function InvitationComposer({ lead, invitation, onSent, onOpenChat, dark 
   const [days, setDays] = useState(DEFAULT_FOLLOW_UP_DAYS);
   const [sending, setSending] = useState(false);
   const name = leadDisplayHandle(lead);
-  const draft = buildInvitation({ name, detail, referredBy: lead.referred_by, ...invitation, bookingUrl: personalLink(invitation.bookingUrl, lead.id) });
+  const draft = buildInvitation({ name, detail, referredBy: lead.referred_by, foundAt: foundAt(lead), ...invitation, bookingUrl: personalLink(invitation.bookingUrl, lead.id) });
   const message = edited ?? draft;
   const quiet = dark ? 'text-[#dccff2]' : 'text-muted-foreground';
   const field = dark ? 'border-[#a98fd4] bg-[#38216a] text-white placeholder:text-[#b8a4dc]' : '';
@@ -56,15 +56,16 @@ export function InvitationComposer({ lead, invitation, onSent, onOpenChat, dark 
     <div className="space-y-4">
       {(lead.latest_permalink || lead.profile_url) && lead.source !== 'platform' && (
         <a href={lead.latest_permalink || lead.profile_url || '#'} target="_blank" rel="noreferrer" className={cn('inline-flex min-h-11 items-center gap-1.5 text-sm underline underline-offset-4', dark ? 'text-white' : 'text-primary')}>
-          {lead.profile_url?.startsWith('mailto:') && !lead.latest_permalink ? 'Write to them by email' : 'Read what they wrote first'}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          {lead.profile_url?.startsWith('mailto:') && !lead.latest_permalink ? 'Write to them by email' : lead.source === 'company' ? 'Look at their website first' : 'Read what they wrote first'}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
         </a>
       )}
       <div className="space-y-2">
         <Label htmlFor={`why-${lead.id}`}>Why {name.split(' ')[0]}? One thing only they would recognise</Label>
         <Textarea id={`why-${lead.id}`} rows={2} maxLength={400} value={detail} className={field}
-          onChange={(event) => { setDetail(event.target.value); setEdited(null); }} placeholder="e.g. I saw your post about empty Friday slots in November" />
+          onChange={(event) => { setDetail(event.target.value); setEdited(null); }} placeholder={lead.source === 'company' ? 'e.g. You make your own cheese and sell it the same week' : 'e.g. I saw your post about empty Friday slots in November'} />
         {!draft && <p className={cn('text-sm', quiet)}>{detail.trim().length ? `A few more words, at least ${MIN_DETAIL} letters.` : 'The invitation appears once you add this. Generic messages are not answered.'}</p>}
       </div>
+      {lead.source === 'company' && lead.contact_route && <p className={cn('text-sm', quiet)}>{/^https?:/i.test(lead.contact_route) ? <>You can write to them through <a href={lead.contact_route} target="_blank" rel="noreferrer" className="underline underline-offset-4">their contact page</a>.</> : `How to reach them: ${lead.contact_route}`}</p>}
       {draft && (
         <>
           <div className="space-y-2">

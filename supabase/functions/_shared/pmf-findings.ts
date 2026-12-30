@@ -43,6 +43,7 @@ export interface ConversationRow {
   participant_key: string | null;
   talked_on: string | null;
   created_at: string;
+  picked_for_pain?: boolean;
 }
 
 // ── Quotes ─────────────────────────────────────────────────────────────────
@@ -157,7 +158,7 @@ export function splitTranscript(body: string, size = 10_000): string[] {
 export function sourceKind(foundThrough: string | null | undefined): string {
   switch (foundThrough) {
     case 'reddit': case 'hackernews': case 'platform': return 'community';
-    case 'x': case 'linkedin': case 'web': case 'gtm': return 'research';
+    case 'x': case 'linkedin': case 'web': case 'gtm': case 'company': return 'research';
     case 'referral': case 'demo': case 'event': return foundThrough;
     default: return 'network';
   }
@@ -191,6 +192,7 @@ export function toVerdictInput(conversations: readonly ConversationRow[], items:
       friendOrFamily: known?.friendOrFamily || row.relationship === 'friend_family',
       paidToTalk: known?.paidToTalk || row.incentivized,
       pitchedFirst: known?.pitchedFirst || row.solution_pitched,
+      pickedForPain: known?.pickedForPain || row.picked_for_pain === true,
     });
   });
   const findings = accepted.filter((item) => keyOf.has(item.interview_id)).map((item): Finding => ({

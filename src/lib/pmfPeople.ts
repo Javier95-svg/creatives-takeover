@@ -19,6 +19,9 @@ export interface PersonLead {
   latest_pain_quote?: string | null;
   latest_permalink?: string | null;
   profile_url?: string | null;
+  company?: string | null;
+  place?: string | null;
+  contact_route?: string | null;
   platform_user_id?: string | null;
   rank_score: number;
   last_seen_at: string;
@@ -32,20 +35,23 @@ const PUBLIC = new Set(['reddit', 'hackernews', 'platform', 'x', 'linkedin', 'we
 
 const matchesGroup = (lead: PersonLead, groups: readonly string[]) => groups.some((group) => same(group, lead.customer_group));
 const showsSigns = (lead: PersonLead) => lead.source === 'demo' || (PUBLIC.has(lead.source) && Boolean(lead.latest_pain_quote));
-const isWarm = (lead: PersonLead) => ['network', 'referral', 'demo'].includes(lead.source) || ['introduced', 'friend_family'].includes(lead.relationship ?? '');
-const isReachable = (lead: PersonLead) => isWarm(lead) || Boolean(lead.platform_user_id || lead.profile_url || lead.latest_permalink);
+export const isWarm = (lead: PersonLead) => ['network', 'referral', 'demo'].includes(lead.source) || ['introduced', 'friend_family'].includes(lead.relationship ?? '');
+const isReachable = (lead: PersonLead) => isWarm(lead) || Boolean(lead.platform_user_id || lead.profile_url || lead.latest_permalink || lead.contact_route);
 
 /** Why this person is on the list, best reason first. */
 export function fitReasons(lead: PersonLead, groups: readonly string[], wanted?: string | null): string[] {
   const reasons: string[] = [];
   if (wanted && same(wanted, lead.customer_group)) reasons.push(`One of the ${wanted} you still need to hear from`);
   else if (matchesGroup(lead, groups)) reasons.push(`Matches ${lead.customer_group}`);
-  if (lead.source === 'demo') reasons.push('Answered your demo');
+  if (lead.source === 'company') {
+    reasons.push(`${lead.company ?? 'Their company'}’s website names them${lead.role ? ` as ${lead.role}` : ''}${lead.place ? `, in ${lead.place}` : ''}`);
+    if (!lead.latest_pain_quote) reasons.push('We do not know if they have this problem: ask');
+  } else if (lead.source === 'demo') reasons.push('Answered your demo');
   else if (showsSigns(lead)) reasons.push('Described this problem in public');
   if (lead.referred_by) reasons.push(`Introduced by ${lead.referred_by}`);
   else if (lead.source === 'referral' || lead.relationship === 'introduced') reasons.push('Someone can introduce you');
   else if (lead.source === 'network' || lead.relationship === 'friend_family') reasons.push('You already know them');
-  if (!isWarm(lead) && isReachable(lead)) reasons.push('You can reach them where you found them');
+  if (lead.source !== 'company' && !isWarm(lead) && isReachable(lead)) reasons.push('You can reach them where you found them');
   if (!reasons.length) reasons.push('Check that they have this problem before you write');
   return reasons;
 }
@@ -91,7 +97,16 @@ export interface InvitationInput {
   /** Only used once the problem itself has been tested. */
   demoUrl?: string | null;
   problemTested?: boolean;
+  /** Where a stranger was found: people have a right to know. */
+  foundAt?: string | null;
 }
+
+/** Said in the invitation to anyone our search found on a public page. */
+export function foundAt(lead: Pick<PersonLead, 'source' | 'company'>): string | null {
+  if (lead.source === 'company') return lead.company ? `the ${lead.company} website` : 'your company website';
+  return lead.source === 'hackernews' ? 'Hacker News' : null;
+}
+export const OPT_OUT_LINE = 'If you would rather not be found this way: https://creatives-takeover.com/research-opt-out';
 
 export const MIN_DETAIL = 12;
 const ends = (value: string) => (/[.!?]$/.test(value) ? value : `${value}.`);
@@ -104,10 +119,11 @@ export function buildInvitation(input: InvitationInput): string | null {
   const opening = input.referredBy ? `${input.referredBy.trim()} suggested I write to you. ` : '';
   return [
     `Hi ${first},`,
-    `${opening}${ends(detail)}`,
+    `${opening}${input.foundAt ? `I found you on ${input.foundAt}. ` : ''}${ends(detail)}`,
     `I am learning how ${input.customer} deal with ${input.topic}. Can I ask you about the last time it happened? It takes 20 minutes and I have nothing to sell.`,
     ...(input.problemTested && input.demoUrl ? [`At the end I can show you what I am working on: ${input.demoUrl}`] : []),
     input.bookingUrl ? `You can pick a time here: ${input.bookingUrl}` : 'Which day this week or next is easiest for you?',
     'Thank you',
+    ...(input.foundAt ? [OPT_OUT_LINE] : []),
   ].join('\n\n');
 }

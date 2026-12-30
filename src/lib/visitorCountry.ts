@@ -23,7 +23,6 @@ export const AI_FUNCTIONS = new Set([
   'icp-analyzer',
   'mvp-builder-generate',
   'pitch-deck-analyzer',
-  'pmf-customer-discovery',
   'pmf-lab',
   'pmf-survey-respond',
   'pmf-transcribe',

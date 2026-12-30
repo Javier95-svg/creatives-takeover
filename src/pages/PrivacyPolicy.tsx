@@ -86,6 +86,11 @@ const PrivacyPolicy = () => {
           </ul>
           <p className="mt-3">To stop sharing with a program, write to <a href="mailto:admin@creatives-takeover.com">admin@creatives-takeover.com</a> and we will remove you from its cohort.</p>
         </div>
+
+        <h3>1.7 Finding people to interview (PMF Lab)</h3>
+        <p>When a founder asks PMF Lab for people to interview about a problem, we search public pages: company websites that name their owner or team, and public comments on Hacker News. We do not collect from LinkedIn, Facebook, Reddit or other social networks, and we do not look for people by name on sensitive subjects (such as health or money trouble) or who appear to be under 18.</p>
+        <p>For each person we keep a name or username, job title, company, place, a link to the public page, short quotes from it, the contact page or general address it publishes, and a score of how well they match. We do not collect personal email addresses or phone numbers. Our legal basis is legitimate interest: helping founders ask a few suitable people for a conversation.</p>
+        <p>Only the founder who searched can see the people found. We never write to them; the founder does, from their own account, and the message we prepare says where the person was found and how to opt out. People who never replied are deleted after 90 days. Anyone can be left out of all future searches, and removed from past ones, with the <Link to="/research-opt-out">research opt-out form</Link> or by writing to <a href="mailto:admin@creatives-takeover.com">admin@creatives-takeover.com</a>.</p>
       </LegalSection>
 
       <LegalSection id="how-we-use" number={2} title="How we use your information">

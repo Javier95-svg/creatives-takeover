@@ -230,6 +230,10 @@ verify_jwt = true
 [functions.pmf-lab]
 verify_jwt = true
 
+# Works the people-search queue. Service role only, checked again inside.
+[functions.pmf-discovery-worker]
+verify_jwt = true
+
 # Signed-in founders only; checked again inside, with a daily limit per founder.
 [functions.pmf-transcribe]
 verify_jwt = true

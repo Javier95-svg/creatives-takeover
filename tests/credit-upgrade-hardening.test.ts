@@ -30,7 +30,7 @@ test('waitlist and PMF people search deductions pass idempotency keys with entit
   assert.match(waitlistSource, /idempotencyKey, entitlementFeature: 'WAITLIST_GENERATION'/);
   assert.match(waitlistSource, /idempotency-key/);
 
-  assert.match(pmfSearchSource, /entitlementFeature: 'PMF_DISCOVERY',\s*idempotencyKey: operationId/);
+  assert.match(pmfSearchSource, /reserve_credits_v1", \{[^}]*p_feature: "PMF_DISCOVERY"[^}]*p_idempotency_key: `pmf-discovery:\$\{id\}`/);
   assert.doesNotMatch(readFileSync(new URL('../supabase/functions/pmf-lab/index.ts', import.meta.url), 'utf8'), /checkAndDeductCredits/, 'findings and verdicts are free');
 });
 

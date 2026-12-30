@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import {
-  firstRealName, followUpMessage, isPlaceholderCaseName, outreachMessage, stageQuestion, VALIDATION_STAGES,
-} from '../src/lib/pmfDiscoveryOutreach.ts';
+import { followUpMessage } from '../src/lib/pmfDiscoveryOutreach.ts';
 import {
   conversationProgress, followUpDate, followUpLabel, followUpState, groupConversations, nextAction, tabFor,
   type ConversationLead,
@@ -12,31 +10,6 @@ import { buildSequenceCopy } from '../supabase/functions/_shared/retention-seque
 import { readFileSync } from 'node:fs';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-
-test('stages are asked as plain questions, keeping the stored values', () => {
-  assert.deepEqual(VALIDATION_STAGES.map((stage) => stage.value), ['problem_discovery', 'solution_validation', 'pricing']);
-  assert.equal(stageQuestion('pricing'), 'Would they pay for it?');
-  assert.equal(stageQuestion(null), 'Is the problem real?');
-});
-
-test('placeholder idea names never pre-fill the product', () => {
-  for (const placeholder of ['Unscoped evidence case', 'Idea started 3 Oct', 'Idea started 3 Oct (3)', 'Untitled idea', 'My project', '', '   ', null]) {
-    assert.equal(isPlaceholderCaseName(placeholder), true, String(placeholder));
-  }
-  assert.equal(isPlaceholderCaseName('Throughline'), false);
-  assert.equal(firstRealName('Unscoped evidence case', 'Throughline'), 'Throughline');
-  assert.equal(firstRealName(null, 'Untitled idea'), '');
-});
-
-test('the discovery page passes its idea to the search, which refuses to run without one', async () => {
-  const { readFileSync } = await import('node:fs');
-  const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
-  const hook = read('src/hooks/useCustomerDiscovery.ts');
-  assert.match(hook, /if \(!user \|\| !validationContextId\) \{/);
-  // Called as useCustomerDiscovery() from 1 Aug 2026, every search stopped there.
-  assert.match(read('src/components/pmf/PMFCustomerDiscovery.tsx'), /useCustomerDiscovery\(validationContextId, originatingHandoffId\)/);
-  assert.match(read('src/pages/PMFLabPage.tsx'), /<PMFCustomerDiscovery\s+key=\{validationContextId\}\s+validationContextId=\{validationContextId\}\s+originatingHandoffId=\{originatingHandoffId\}/);
-});
 
 const now = new Date(2026, 9, 15, 12, 0, 0);
 const lead = (id: string, status: ConversationLead['status'], extra: Partial<ConversationLead> = {}): ConversationLead =>
@@ -150,24 +123,7 @@ test('asking in Rooms keeps the founder on PMF Lab, links the post to the idea a
   assert.match(ask, /const source = \{ origin: PMF_DISCOVERY_ORIGIN, validationContextId \};/);
   assert.match(ask, /filter\(\(comment\) => comment\.user_id !== user\?\.id\)/);
   assert.match(ask, /upsertPlatformLead\(user\.id, \{\s*validationContextId,\s*platformUserId: comment\.user_id/);
-  const discovery = source('src/components/pmf/PMFCustomerDiscovery.tsx');
-  // The free way comes before the paid one.
-  assert.ok(discovery.indexOf('<PMFAskCommunity') < discovery.indexOf('Search the web, Hacker News and Reddit'));
   assert.match(source('src/lib/pmfDiscoveryLeads.ts'), /platform: 'Rooms'/);
-});
-
-test('a returning founder sees their conversations first, with the search folded and new people marked', () => {
-  const discovery = source('src/components/pmf/PMFCustomerDiscovery.tsx');
-  assert.match(discovery, /const returning = leadsApi\.leads\.some\(\(lead\) => lead\.status !== 'dismissed'\);/);
-  const returningLayout = discovery.slice(discovery.indexOf('return returning ? ('));
-  assert.ok(returningLayout.indexOf('{conversations}') < returningLayout.indexOf('{showSearch ? searchSection : searchSummary}'));
-  assert.match(discovery, /Looking for · \{stageQuestion\(stage\)\}/);
-  // One list, shared with the pipeline, so a search or a Rooms reply shows up at once.
-  assert.match(discovery, /<PMFDiscoveryPipeline\s+api=\{leadsApi\}\s+latestDiscoveryId=\{discovery\?\.id \?\? null\}/);
-  assert.match(discovery, /onLeadAdded=\{\(\) => void leadsApi\.reload\(\)\}/);
-  const pipeline = source('src/components/pmf/PMFDiscoveryPipeline.tsx');
-  assert.match(pipeline, /From your latest search/);
-  assert.doesNotMatch(pipeline, /useDiscoveryLeads\(/, 'the pipeline uses the list it is given');
 });
 
 test('a contacted person can be answered either way, and a no is recorded as a reply', () => {
@@ -190,24 +146,23 @@ test('each idea has its own list, so the list matches that idea\'s progress', ()
 
   const leadsLib = source('src/lib/pmfDiscoveryLeads.ts');
   assert.match(leadsLib, /validation_context_id\.eq\.\$\{validationContextId\},validation_context_id\.is\.null/);
-  assert.equal((leadsLib.match(/onConflict: LEAD_CONFLICT/g) ?? []).length, 3, 'Rooms, X/LinkedIn and people added by hand all key on the idea');
+  assert.equal((leadsLib.match(/onConflict: LEAD_CONFLICT/g) ?? []).length, 2, 'Rooms and people added by hand both key on the idea');
   assert.match(leadsLib, /const LEAD_CONFLICT = 'user_id,validation_context_id,source,normalized_username';/);
   assert.match(source('src/pages/PMFLabPage.tsx'), /useDiscoveryLeads\(Boolean\(user && hasAccess && validationContextId\), validationContextId\)/);
   assert.match(source('src/components/pmf/PMFAskCommunity.tsx'), /upsertPlatformLead\(user\.id, \{\s*validationContextId,/);
 });
 
-test('outreach messages fill the name, community and demo link', () => {
-  const problem = outreachMessage({ stage: 'problem_discovery', name: 'u/ana', community: 'r/freelance' });
-  assert.match(problem, /^Hi u\/ana, I saw your post in r\/freelance/);
-  assert.match(problem, /No pitch/);
-
-  const solution = outreachMessage({ stage: 'solution_validation', name: 'ana', community: '', demoUrl: 'https://demo.test' });
-  assert.match(solution, /your community/);
-  assert.match(solution, /Here it is: https:\/\/demo\.test$/);
-  // A demo link only belongs in the solution message.
-  assert.doesNotMatch(outreachMessage({ stage: 'pricing', name: 'ana', demoUrl: 'https://demo.test' }), /demo\.test/);
-
-  const custom = outreachMessage({ stage: 'problem_discovery', name: 'ana', community: 'r/x', template: 'Hey {{ name }} from {{subreddit}}!' });
-  assert.equal(custom, 'Hey ana from r/x!');
+test('the page offers three ways, warm people first, and one shared list', () => {
+  const page = source('src/pages/PMFLabPage.tsx');
+  assert.match(page, /useCustomerDiscovery\(user && hasAccess \? validationContextId : null, originatingHandoffId\)/);
+  assert.match(page, /<ThreeWays[\s\S]*<AddPeople[\s\S]*<BookingTimes[\s\S]*<PMFDiscoveryPipeline/);
+  const ways = source('src/components/pmf/lab/ThreeWays.tsx');
+  assert.match(ways, /People you can reach warmly[\s\S]*Places they meet[\s\S]*you can write to/);
+  const pipeline = source('src/components/pmf/PMFDiscoveryPipeline.tsx');
+  assert.match(pipeline, /From your latest search/);
+  assert.match(pipeline, /fetchLeadActivities/);
+  assert.match(pipeline, /Export CSV/);
+  assert.match(pipeline, /<WhyThisPerson/);
+  assert.doesNotMatch(pipeline, /useDiscoveryLeads\(/, 'the pipeline uses the list it is given');
   assert.match(followUpMessage('ana'), /^Hi ana, just following up/);
 });

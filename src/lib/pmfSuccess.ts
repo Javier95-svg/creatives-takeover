@@ -25,3 +25,22 @@ export function pmfSuccessRows(data: PmfSuccess): SuccessRow[] {
     row('Acted within 14 days', 'Founders who finished the task their verdict gave them', data.acted, 50),
   ];
 }
+
+/** Does finding people work? From admin_pmf_discovery_v1() (20261231140000). */
+export interface PeopleSearchSuccess {
+  founders: number; interviewsPerFounder: number | null; enough: Share; kept: Share; contacted: Share; agreed: Share; held: Share; introductions: Share; spentUsd: number;
+  bySource: Array<{ source: string; kind: string | null; suggested: number; kept: number; contacted: number; agreed: number; held: number }>;
+}
+export function peopleSearchRows(data: PeopleSearchSuccess): SuccessRow[] {
+  const row = (label: string, hint: string, share: Share, target: number): SuccessRow =>
+    ({ label, hint, value: shown(share), target: `${target}%`, met: share.of >= ENOUGH ? percent(share)! >= target : null });
+  const perFounder = data.interviewsPerFounder === null ? null : Number(data.interviewsPerFounder);
+  return [
+    { label: 'Interviews per founder who searched', hint: 'Within 21 days of their first search. The main measure', value: perFounder === null ? 'Nobody yet' : String(perFounder), target: '3', met: data.founders >= ENOUGH && perFounder !== null ? perFounder >= 3 : null },
+    row('Searches with enough people', 'Searches that suggested five or more', data.enough, 70),
+    row('Kept', 'Suggested people the founder did not dismiss', data.kept, 50),
+    row('Contacted', 'People kept who were written to', data.contacted, 40),
+    row('Said yes', 'Strangers contacted who agreed to talk', data.agreed, 10),
+    row('Talked', 'People who agreed and were interviewed', data.held, 75),
+  ];
+}

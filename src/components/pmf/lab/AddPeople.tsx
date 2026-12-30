@@ -20,21 +20,10 @@ const ROUTES: Array<{ value: AddedPerson['source']; label: string }> = [
 /** Paid panels for live interviews (checked 2026-12-30). The founder's own account and money. */
 const PANELS = [['Respondent', 'https://www.respondent.io'], ['User Interviews', 'https://www.userinterviews.com/recruit']] as const;
 
-/** Ready-made searches the founder opens in their own account. Nothing is collected from these sites. */
-const searchLinks = (setup: PmfSetup) => {
-  const who = setup.groups[0] ?? setup.customer;
-  const query = (text: string) => encodeURIComponent(text);
-  return [
-    ['LinkedIn people', `https://www.linkedin.com/search/results/people/?keywords=${query(who)}`],
-    ['Reddit posts', `https://www.reddit.com/search/?q=${query(`${who} ${setup.topic}`)}`],
-    ['Facebook groups', `https://www.facebook.com/search/groups/?q=${query(who)}`],
-    ['Meetup events', `https://www.meetup.com/find/?keywords=${query(who)}`],
-    ['Online communities', `https://www.google.com/search?q=${query(`${who} community OR forum OR association`)}`],
-  ] as const;
-};
-
 /** The free routes first: people the founder knows, introductions, and people who answered a demo. */
-export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, onAdded }: {
+export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, onAdded, introducedBy = null }: {
+  /** A place that just introduced someone: the form is ready for them. */
+  introducedBy?: { name: string; at: number } | null;
   contextId: string; setup: PmfSetup; leads: PMFDiscoveryLead[]; demoProjectId: string | null; lastPerson: string | null; onAdded: () => Promise<void>;
 }) {
   const { user } = useAuth();
@@ -46,6 +35,11 @@ export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, 
   const [close, setClose] = useState(false);
   const [link, setLink] = useState('');
   const [saving, setSaving] = useState(false);
+  useEffect(() => {
+    if (!introducedBy) return;
+    setSource('referral'); setReferredBy(introducedBy.name);
+    document.getElementById('pmf-person-name')?.focus({ preventScroll: true });
+  }, [introducedBy]);
   const [demoEmails, setDemoEmails] = useState<string[]>([]);
   const [reactions, setReactions] = useState<Array<{ response: string; objection: string | null }>>([]);
 
@@ -117,10 +111,6 @@ export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, 
           {objections.length > 0 && <ul className="list-disc space-y-1 pl-5 text-muted-foreground">{objections.map((text) => <li key={text}>{text}</li>)}</ul>}
         </div>
       )}
-      <div className="border-t border-border/70 pt-5">
-        <p className="font-medium">Look for more, in your own account</p>
-        <ul className="mt-2 flex flex-wrap gap-x-6">{searchLinks(setup).map(([label, href]) => <li key={label}><a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">{label}</a></li>)}</ul>
-      </div>
       <div className="space-y-2 border-t border-border/70 pt-5">
         <p className="font-medium">Pay to reach people you cannot find</p>
         <p className="text-muted-foreground">These services find people and pay them for their time. You pay the service directly; we earn nothing. When you add the conversation, tick “I paid or rewarded them”: it counts for half, because paid people are kinder.</p>

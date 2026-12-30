@@ -177,6 +177,10 @@ export function readOpenAICitations(data: any): { text: string; sources: GeminiS
   return { text, sources };
 }
 
+/** Tavily alone: for searches that must never go to Google (people to interview). */
+export const searchTavilyOnly = (query: string, maxResults: number, timeoutMs = 15_000): Promise<WebSearchResult> =>
+  searchTavily({ query, maxResults, recency: "any", timeoutMs }, Date.now() + timeoutMs);
+
 async function searchTavily(input: WebSearchInput, deadline: number): Promise<WebSearchResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), Math.max(1000, deadline - Date.now()));

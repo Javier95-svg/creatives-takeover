@@ -17,15 +17,18 @@ import { ToolProjectContext } from '@/components/tool-shell/ToolProjectContext';
 import { useActiveProjectContext } from '@/hooks/useActiveProjectContext';
 import PMFLabWallpaper, { PMFLabChart } from '@/components/wallpapers/PMFLabWallpaper';
 import { PMFSurveyStep } from '@/components/pmf/PMFSurveyStep';
-import PMFCustomerDiscovery from '@/components/pmf/PMFCustomerDiscovery';
+import PMFDiscoveryPipeline from '@/components/pmf/PMFDiscoveryPipeline';
 import PMFOutcomeCapture from '@/components/pmf/PMFOutcomeCapture';
 import { AddPeople } from '@/components/pmf/lab/AddPeople';
 import { BookingTimes } from '@/components/pmf/lab/BookingTimes';
 import { FindingsReview } from '@/components/pmf/lab/FindingsReview';
 import { Learned, Patterns, VerdictHistory } from '@/components/pmf/lab/Learned';
 import { NextConversation } from '@/components/pmf/lab/NextConversation';
+import { PlaceAsks } from '@/components/pmf/lab/PlaceAsks';
 import { PmfSetupForm } from '@/components/pmf/lab/PmfSetupForm';
 import { Standing } from '@/components/pmf/lab/Standing';
+import { placesFor, ThreeWays } from '@/components/pmf/lab/ThreeWays';
+import { useCustomerDiscovery } from '@/hooks/useCustomerDiscovery';
 import { useLeanStartupStore } from '@/store/leanStartupStore';
 import { usePmfBooking } from '@/hooks/usePmfBooking';
 import { usePmfDecision } from '@/hooks/usePmfDecision';
@@ -68,7 +71,6 @@ export default function PMFLabPage() {
   const { hasAccess, upgradeTarget } = usePlanAccess('pmf_lab');
   const markToolUsed = useLeanStartupStore(s => s.markToolUsed);
   const [icpPersonaName, setIcpPersonaName] = useState<string | null>(null);
-  const [icpIndustry, setIcpIndustry] = useState<string | null>(null);
   const [icpDraftId, setIcpDraftId] = useState<string | null>(null);
   const [waitlistProductName, setWaitlistProductName] = useState<string | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
@@ -235,7 +237,6 @@ export default function PMFLabPage() {
       } | null;
 
       setIcpDraftId(icpRow?.id ?? null);
-      setIcpIndustry(icpRow?.industry ?? null);
       // The stored artifact names the persona properly; target_audience is the fallback.
       const artifact = icpRow ? normalizeStoredArtifact(icpRow as never).artifact : null;
       setIcpPersonaName(artifact?.draftDocument.customer.personaName?.trim() || icpRow?.target_audience || null);
@@ -278,6 +279,9 @@ export default function PMFLabPage() {
   const booking = usePmfBooking(user && hasAccess ? validationContextId : null);
   const { counts: surveyCounts, saveSeanEllis } = usePmfUserSurvey(validationContextId, originatingHandoffId);
   const leadsApi = useDiscoveryLeads(Boolean(user && hasAccess && validationContextId), validationContextId);
+  const search = useCustomerDiscovery(user && hasAccess ? validationContextId : null, originatingHandoffId);
+  const [asking, setAsking] = useState(false);
+  const [introducedBy, setIntroducedBy] = useState<{ name: string; at: number } | null>(null);
   const { setup, conversations, view } = lab;
   const tested = Boolean(setup) && !problemClaimsOpen(Object.fromEntries(CLAIMS.map((key) => [key, view.result.claims[key].state])));
   // Findings nobody has checked yet come first: they are not counted until then.
@@ -291,7 +295,7 @@ export default function PMFLabPage() {
   }, 80);
 
   // Another idea has its own people and conversations.
-  useEffect(() => { setChosenLeadId(null); setReviewing(null); setEditingSetup(false); }, [validationContextId]);
+  useEffect(() => { setChosenLeadId(null); setReviewing(null); setEditingSetup(false); setAsking(false); setIntroducedBy(null); }, [validationContextId]);
 
   // Links from other tools: a person (?lead=), the people list (?mode=discover)
   // or the place to add a conversation (?step=interviews).
@@ -524,24 +528,19 @@ export default function PMFLabPage() {
         <Patterns lab={lab} />
 
         <div id="pmf-people" className="scroll-mt-28 space-y-6">
-          <AddPeople key={`add-${validationContextId}`} contextId={validationContextId} setup={setup} leads={leadsApi.leads} demoProjectId={demoProjectId} lastPerson={lastPerson} onAdded={leadsApi.reload} />
+          <ThreeWays key={`ways-${validationContextId}`} setup={setup} leads={leadsApi.leads} interviews={conversations.length} search={search} onPeopleFound={leadsApi.reload}
+            onWrite={(leadId) => { setChosenLeadId(leadId); scrollTo('pmf-next'); }} onAddPeople={() => scrollTo('pmf-add-people')}
+            onAskPlaces={() => { setAsking(true); scrollTo('pmf-place-asks'); }} onSeeAll={() => scrollTo('pmf-list')}
+            asking={asking && <PlaceAsks contextId={validationContextId} setup={setup} places={placesFor(setup, search.discovery?.engine === 2 ? search.discovery.communities : undefined)}
+              onIntroduced={(name) => { setIntroducedBy({ name, at: Date.now() }); scrollTo('pmf-add-people'); }} onLeadAdded={() => void leadsApi.reload()} />} />
+          <AddPeople key={`add-${validationContextId}`} contextId={validationContextId} setup={setup} leads={leadsApi.leads} demoProjectId={demoProjectId} lastPerson={lastPerson} onAdded={leadsApi.reload} introducedBy={introducedBy} />
           <BookingTimes key={`times-${validationContextId}`} booking={booking} />
-          <PMFCustomerDiscovery
-            key={validationContextId}
-            validationContextId={validationContextId}
-            originatingHandoffId={originatingHandoffId}
-            defaultProductName={waitlistProductName}
-            defaultTargetAudience={setup.customer}
-            defaultIndustry={icpIndustry}
-            defaultProblem={setup.problem}
-            interviewsLogged={conversations.length}
-            focusLeadId={leadParam}
-            leadsApi={leadsApi}
-            groups={setup.groups}
-            invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: booking.openLink ?? setup.bookingUrl, demoUrl, problemTested: tested }}
-            onOpenEvidence={() => scrollTo('pmf-learned')}
-            onLogInterview={(seed) => { setChosenLeadId(seed.sourceLeadId); scrollTo('pmf-add-conversation'); }}
-          />
+          <div id="pmf-list" className="scroll-mt-28">
+            <PMFDiscoveryPipeline key={validationContextId} api={leadsApi} interviewsLogged={conversations.length} focusLeadId={leadParam} groups={setup.groups}
+              latestDiscoveryId={search.discovery?.id ?? null} showToContactSignal={search.discovery?.suggestedCount ?? 0}
+              invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: booking.openLink ?? setup.bookingUrl, demoUrl, problemTested: tested }}
+              onOpenEvidence={() => scrollTo('pmf-learned')} onLogInterview={(seed) => { setChosenLeadId(seed.sourceLeadId); scrollTo('pmf-add-conversation'); }} />
+          </div>
         </div>
 
         <VerdictHistory lab={lab} />
