@@ -177,6 +177,10 @@ test('real sites: story pages are read, long team pages keep the owner, first na
   const long = `${'We love cheese. '.repeat(400)}Kelly Lowick Director & Practice Manager. ${'More words. '.repeat(400)}`;
   const short = aroundJobs(long, ['Practice manager']);
   assert.ok(short.length < 2_400); assert.match(short, /Kelly Lowick Director & Practice Manager/);
+  const menu = 'Home\nOwners\nOwner Portal\nProperty Management\n'.repeat(80);
+  for (const person of ['Amy Clough &raquo; President', 'Sam Allen\nOwner', 'Sven – Property Manager']) {
+    assert.ok(aroundJobs(`${menu}Meet us\n${person}\n${menu}`, ['Property manager', 'Owner'], 1_500).includes(person), `${person} survives a long menu`);
+  }
   const pages = [{ url: 'https://deli.co.uk/', title: '', description: '', text: 'Run by Giorgio and Vicky, we are a small family run business.', links: [] }] as never;
   const row = { firstName: 'Giorgio', lastName: '', title: 'Owner', quote: 'Run by Giorgio and Vicky, we are a small family run business' };
   assert.equal(firstNameOwners([row], pages).length, 1);

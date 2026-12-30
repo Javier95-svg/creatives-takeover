@@ -52,16 +52,37 @@ export function storyLinks(pages: ReadonlyArray<{ url: string; links?: readonly 
   return [...found.values()].slice(0, limit);
 }
 
-const JOB_WORD = /\b(owners?|co-?owners?|owned by|run by|opened by|started by|set up by|founders?|co-?founders?|founded|proprietors?|directors?|managers?|partners?|propietari[oa]s?|fundador(es|a)?|dueñ[oa]s?|inhaber(in)?|gérante?s?|titolar[ei]|eigenaar)\b/gi;
+const JOB_WORD = /\b(owners?|co-?owners?|owned by|run by|opened by|started by|set up by|founders?|co-?founders?|founded|proprietors?|directors?|managers?|presidents?|principals?|partners?|propietari[oa]s?|fundador(es|a)?|dueñ[oa]s?|inhaber(in)?|gérante?s?|titolar[ei]|eigenaar)\b/gi;
+const WORD = "\\p{Lu}[\\p{L}'’.-]*";
+/** "Amy Clough", alone on its line. */
+const NAME_LINE = new RegExp(`^(?:(?:Dr|Mr|Mrs|Ms|Prof)\\.? )?${WORD}(?: ${WORD}){1,3}$`, "u");
+/** "Amy Clough » President", "Sven – Property Manager". */
+const NAME_THEN_JOB = new RegExp(`^${WORD}(?: ${WORD}){0,3}\\s*(?:&raquo;|[»|,:(–—-])`, "u");
+const NAME_INLINE = new RegExp(`${WORD} ${WORD}\\W{1,4}(?:${WORD}\\W{1,4}){0,2}$`, "u");
+const MENU = /\b(home|about|services?|contact|portal|login|log in|resources?|blog|careers?|team|properties|tenants?|testimonials?|policies|menu|faqs?)\b/i;
+/** How likely a job word at this place belongs to a named person: 3 on a team list, 2 in a sentence, 0 in a menu. */
+function namedScore(text: string, at: number, word: string): number {
+  const start = text.lastIndexOf("\n", at - 1) + 1, stop = text.indexOf("\n", at);
+  const line = text.slice(start, stop < 0 ? text.length : stop).trim();
+  const previous = text.slice(text.lastIndexOf("\n", Math.max(0, start - 2)) + 1, Math.max(0, start - 1)).trim();
+  if (line.length <= 120 && NAME_THEN_JOB.test(line) && !MENU.test(line.slice(0, at - start))) return 3;
+  if (line.length <= 90 && NAME_LINE.test(previous) && !MENU.test(previous) && !new RegExp(JOB_WORD.source, "i").test(previous)) return 3;
+  if (/ by$/i.test(word)) return 2;
+  return !/s$/i.test(word) && NAME_INLINE.test(text.slice(Math.max(start, at - 60), at)) ? 2 : 0;
+}
 /** The start of a page plus the lines around job words, so a long team page is not cut before the owner. */
 export function aroundJobs(text: string, roles: readonly string[], max = 2_200): string {
   if (text.length <= max) return text;
   const spans: Array<[number, number]> = [[0, 400]];
   const roleWords = roles.map((role) => role.toLowerCase()).filter((role) => role.length > 3);
   const lower = text.toLowerCase();
-  const hits = [...roleWords.flatMap((role) => { const at = lower.indexOf(role); return at < 0 ? [] : [at]; }), ...[...text.matchAll(JOB_WORD)].map((match) => match.index ?? 0)];
-  for (const at of hits) spans.push([Math.max(0, at - 160), Math.min(text.length, at + 160)]);
-  // Exact role words come first, so they survive the limit; then reading order.
+  const found = new Map<number, number>();
+  const add = (at: number, word: string, role: boolean) => found.set(at, Math.max(found.get(at) ?? 0, namedScore(text, at, word) * 2 + (role ? 1 : 0)));
+  for (const role of roleWords) for (let at = lower.indexOf(role); at >= 0; at = lower.indexOf(role, at + role.length)) add(at, role, true);
+  for (const match of text.matchAll(JOB_WORD)) add(match.index ?? 0, match[0], false);
+  const hits = [...found].sort((x, y) => y[1] - x[1] || x[0] - y[0]).map(([at]) => at);
+  for (const at of hits) spans.push([Math.max(0, at - 100), Math.min(text.length, at + 100)]);
+  // The likeliest lines come first, so they survive the limit; then reading order.
   const kept: Array<[number, number]> = [];
   let size = 0;
   for (const span of spans) { if (size + span[1] - span[0] > max) break; kept.push(span); size += span[1] - span[0]; }
@@ -136,7 +157,9 @@ export const companies: Source = {
       const entry = entries.find((candidate) => normalizeDomain(String(candidate?.id ?? "")) === item.domain);
       return entry ? peopleOf(item.domain, item.pages, entry, brief) : [];
     });
-    return { people, detail: { read: readable.length, named: people.length }, more: step.batch * SITES_PER_STEP < sites.length };
+    // Counts only, to see at which stage people are lost.
+    const pointed = entries.reduce((sum, entry) => sum + (Array.isArray(entry?.people) ? entry.people.length : 0), 0);
+    return { people, detail: { read: readable.length, answered: entries.length, wrongKind: entries.filter((entry) => entry?.matches === false).length, pointed, named: people.length }, more: step.batch * SITES_PER_STEP < sites.length };
   },
 };
 
