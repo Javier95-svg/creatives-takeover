@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { requireMemberOrWorker } from '../_shared/guards.ts';
+import { providerPaused } from '../_shared/paused-providers.ts';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -65,7 +66,7 @@ serve(async (req) => {
     const providers = [
       { name: 'openai', url: 'https://api.openai.com/v1/audio/transcriptions', key: Deno.env.get('OPENAI_API_KEY')?.trim(), model: 'whisper-1' },
       { name: 'groq', url: 'https://api.groq.com/openai/v1/audio/transcriptions', key: Deno.env.get('GROQ_API_KEY')?.trim(), model: 'whisper-large-v3' },
-    ].filter((provider) => provider.key);
+    ].filter((provider) => provider.key && !providerPaused(provider.name));
 
     let text: string | null = null;
     let lastError = 'No transcription provider is configured';

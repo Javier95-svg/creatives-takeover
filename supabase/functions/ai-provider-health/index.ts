@@ -17,6 +17,7 @@ import { escapeHtml } from "../_shared/email-voice.ts";
 import { adminRecipients } from "../_shared/admin-recipients.ts";
 import { callGemini, GEMINI_SEARCH_MODELS, GEMINI_TEXT_MODELS } from "../_shared/gemini.ts";
 import { FAST_JSON_MODELS, isTransientGeminiError } from "../_shared/json-generation.ts";
+import { providerPaused } from "../_shared/paused-providers.ts";
 import { PULSE_GEMINI_MODELS } from "../_shared/pulse-routing.ts";
 
 /** Gemini models mvp-builder-generate calls (FREE_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL there). */
@@ -41,7 +42,12 @@ interface CheckResult {
   configured: boolean;
   message: string;
   latencyMs: number;
+  /** We chose not to pay for it: not called, and never an alert. */
+  paused?: boolean;
 }
+
+/** Each check of these is a paid search, so the daily run asks them on Mondays only. */
+const WEEKLY_CHECKS = new Set(["tavily", "exa"]);
 
 const TIMEOUT_MS = 20_000;
 
@@ -156,7 +162,7 @@ const CHECKS: ProviderCheck[] = [
   },
   {
     provider: "gemini_text",
-    affects: "First choice of ICP Builder, PMF Lab, GTM Strategist, Pulse, Pitch Deck Analyzer and Fundraising Readiness; free MVP Builder runs on it alone",
+    affects: "First choice of ICP Builder, PMF Lab, GTM Strategist, Pulse, Pitch Deck Analyzer and Fundraising Readiness, MVP Builder",
     run: async () => {
       const deadline = Date.now() + GEMINI_CHECK_MS;
       for (let attempt = 0; ; attempt++) {
@@ -351,6 +357,9 @@ const KEY_FOR: Record<string, string> = {
 
 async function runCheck(check: ProviderCheck): Promise<CheckResult> {
   const started = Date.now();
+  if (providerPaused(check.provider)) {
+    return { provider: check.provider, affects: check.affects, ok: false, configured: true, paused: true, message: "Paused: no credit, so not called (AI_PAUSED_PROVIDERS)", latencyMs: 0 };
+  }
   if (!env(KEY_FOR[check.provider])) {
     return { provider: check.provider, affects: check.affects, ok: false, configured: false, message: `${KEY_FOR[check.provider]} is not set`, latencyMs: 0 };
   }
@@ -471,7 +480,7 @@ function geminiNote(changes: Array<CheckResult & { recovered: boolean }>, all: C
   if (!changes.some((change) => change.provider === "gemini_text" && !change.ok)) return "";
   const backups = all.filter((result) => result.ok && (result.provider === "lovable_gateway" || result.provider === "groq")).length;
   return `<p style="margin:0 0 16px;color:#444"><strong>${backups
-    ? "Most tools keep working: the backups are answering. Free MVP Builder has no backup outside Gemini."
+    ? "Most tools keep working: the backups are answering. They can be slower or weaker."
     : "The free backups are failing too, so the AI tools are likely down for founders."}</strong></p>`;
 }
 
@@ -479,7 +488,7 @@ function alertEmail(changes: Array<CheckResult & { recovered: boolean }>, all: C
   const row = (r: CheckResult & { recovered?: boolean }) => `
     <tr>
       <td style="padding:6px 10px;border-bottom:1px solid #eee"><strong>${escapeHtml(r.provider)}</strong></td>
-      <td style="padding:6px 10px;border-bottom:1px solid #eee">${r.ok ? (r.recovered ? "Recovered" : "OK") : "Failing"}</td>
+      <td style="padding:6px 10px;border-bottom:1px solid #eee">${r.ok ? (r.recovered ? "Recovered" : "OK") : r.paused ? "Paused" : "Failing"}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #eee">${escapeHtml(r.ok ? "" : r.message)}</td>
       <td style="padding:6px 10px;border-bottom:1px solid #eee;color:#666">${escapeHtml(r.affects)}</td>
     </tr>`;
@@ -509,7 +518,8 @@ serve(async (req) => {
     // { "only": ["auth_email"] } runs just those checks (the hourly job).
     const body = await req.json().catch(() => ({}));
     const only: string[] | null = Array.isArray(body?.only) ? body.only.filter((name: unknown) => typeof name === "string") : null;
-    const selected = only ? CHECKS.filter((check) => only.includes(check.provider)) : CHECKS;
+    const selected = only ? CHECKS.filter((check) => only.includes(check.provider))
+      : CHECKS.filter((check) => !WEEKLY_CHECKS.has(check.provider) || new Date().getUTCDay() === 1);
     const results = await Promise.all(selected.map(runCheck));
     const now = new Date().toISOString();
 
@@ -529,7 +539,7 @@ serve(async (req) => {
     for (const result of results) {
       const before = previous.get(result.provider);
       // A first run reports every failing provider; later runs only changes.
-      if (!before ? !result.ok : before.ok !== result.ok) {
+      if (!result.paused && (!before ? !result.ok : before.ok !== result.ok)) {
         changes.push({ ...result, recovered: Boolean(before && !before.ok && result.ok) });
       }
       const { error: writeError } = await admin.from("ai_provider_health").upsert({
@@ -549,7 +559,7 @@ serve(async (req) => {
     // forceEmail re-sends the current failures, e.g. after an email that did
     // not go out (the state is already saved, so it would not count as a change).
     if (body?.forceEmail === true && changes.length === 0) {
-      changes.push(...results.filter((result) => !result.ok).map((result) => ({ ...result, recovered: false })));
+      changes.push(...results.filter((result) => !result.ok && !result.paused).map((result) => ({ ...result, recovered: false })));
     }
 
     // Spend is reported by the full daily run only.

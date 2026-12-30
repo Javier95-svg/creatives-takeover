@@ -131,3 +131,16 @@ test('MVP Builder reliability telemetry does not include file contents', () => {
   assert.match(edgeFunctionSource, /function logMVPBuilderFailedAttempt/);
   assert.doesNotMatch(edgeFunctionSource, /emitMVPBuilderTelemetry\([\s\S]{0,400}content/);
 });
+
+test('MVP Builder has a backup outside Google, never offered in the picker', () => {
+  assert.match(edgeFunctionSource, /\.\.\.models\.slice\(0, 2\),\s*LOVABLE_BACKUP_MODEL/);
+  for (const id of ['lovable/gemini-2.5-flash', 'groq/chat']) {
+    assert.ok(edgeFunctionSource.includes(`"${id}"`));
+    assert.equal(isMVPModelAllowedForPlan(id, 'pro'), false);
+    assert.ok(getSelectableMVPModelOptions('pro').every((model) => model.id !== id));
+  }
+});
+
+test('while Claude is paused a build is not charged at the Claude rate', () => {
+  assert.match(edgeFunctionSource, /if \(isClaudeModel\(model\) && providerPaused\("anthropic"\)\) return false;/);
+});

@@ -1,6 +1,7 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { requireMemberOrWorker } from '../_shared/guards.ts';
+import { providerPaused } from '../_shared/paused-providers.ts';
 
 const openAIApiKey = Deno.env.get('OPENAI_API_KEY');
 const EMBEDDING_MODEL = 'text-embedding-3-small';
@@ -39,6 +40,9 @@ serve(async (req) => {
   try {
     const { texts, model = EMBEDDING_MODEL }: EmbedRequest = await req.json();
     
+    if (providerPaused('openai')) {
+      throw new Error('Embeddings are paused: the OpenAI account has no credit');
+    }
     if (!openAIApiKey) {
       throw new Error('OPENAI_API_KEY is not configured');
     }

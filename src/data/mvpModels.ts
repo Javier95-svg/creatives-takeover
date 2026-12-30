@@ -6,7 +6,7 @@ export interface MVPModelOption {
   description: string;
   bestFor: string;
   supportsHtml: boolean;
-  provider: 'anthropic' | 'google';
+  provider: 'anthropic' | 'google' | 'lovable' | 'groq';
   minimumPlan?: MVPModelPlan;
   freeTier?: boolean;
   fallbackOnly?: boolean;
@@ -80,6 +80,25 @@ export const MVP_MODEL_CATALOG: MVPModelOption[] = [
     supportsHtml: true,
     provider: 'anthropic',
     minimumPlan: 'rising',
+  },
+  // Backups the server uses when Google is busy. Never offered, only named on the result.
+  {
+    id: 'lovable/gemini-2.5-flash',
+    label: 'Gemini 2.5 Flash (backup)',
+    description: 'Used when the main models are busy.',
+    bestFor: 'Keeping a build going.',
+    supportsHtml: true,
+    provider: 'lovable',
+    fallbackOnly: true,
+  },
+  {
+    id: 'groq/chat',
+    label: 'Open model (backup)',
+    description: 'Used for chat replies when the main models are busy.',
+    bestFor: 'Keeping a chat going.',
+    supportsHtml: false,
+    provider: 'groq',
+    fallbackOnly: true,
   },
 ];
 

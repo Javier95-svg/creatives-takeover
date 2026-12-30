@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getUserFromAuth } from "../_shared/credit-deduction.ts";
+import { providerPaused } from "../_shared/paused-providers.ts";
 
 // Text-to-speech for Demo Studio narrated exports. Takes the storyboard's
 // speaker notes (one text per step) and returns one MP3 clip per step, base64
@@ -60,7 +61,7 @@ serve(async (req) => {
     }), { status: 503, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
     const openaiApiKey = Deno.env.get("OPENAI_API_KEY");
-    if (!openaiApiKey) return unavailable();
+    if (!openaiApiKey || providerPaused("openai")) return unavailable();
 
     const clips: (string | null)[] = [];
     for (const text of texts) {

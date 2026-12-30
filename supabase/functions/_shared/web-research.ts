@@ -14,6 +14,7 @@
  */
 
 import { callGemini, GEMINI_SEARCH_MODELS, type GeminiSource } from "./gemini.ts";
+import { providerPaused } from "./paused-providers.ts";
 
 const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
 // Tavily works best with short queries; long ones are cut rather than rejected.
@@ -83,7 +84,7 @@ export async function searchWeb(input: WebSearchInput): Promise<WebSearchResult>
     }
   }
 
-  if (Deno.env.get("OPENAI_API_KEY") && deadline - Date.now() > 1500) {
+  if (Deno.env.get("OPENAI_API_KEY") && !providerPaused("openai") && deadline - Date.now() > 1500) {
     return await searchOpenAI(input, deadline);
   }
   throw geminiError ?? new Error("No web search provider is configured");

@@ -2,6 +2,8 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getUserFromAuth } from "../_shared/credit-deduction.ts";
 import { loadProjectContext } from "../_shared/project-context.ts";
+import { chatModel } from "../_shared/json-generation.ts";
+import { providerPaused } from "../_shared/paused-providers.ts";
 import { CREDIT_COSTS, resolveMVPActionDefaultModelForPlan, resolveModelAdjustedCreditCost, type CreditFeature } from "../_shared/credit-constants.ts";
 import { isPlanAtLeast, normalizePlan, type Plan } from "../_shared/plan-enforcement.ts";
 import {
@@ -42,6 +44,11 @@ const GEMINI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
 // provider with working credit (Anthropic ran dry in Oct 2026),
 // and its free tier has busy spells where one model 503s while another works.
 const GEMINI_EXTRA_FALLBACK_MODEL = "gemini-3.6-flash";
+// Backups outside Google (2026-12-29): until then a busy Gemini failed every
+// build, because the Anthropic account has no credit. Never offered in the UI.
+// Groq's free limit is too small for a whole project, so it only answers chat.
+const LOVABLE_BACKUP_MODEL = "lovable/gemini-2.5-flash";
+const GROQ_BACKUP_MODEL = "groq/chat";
 const PREMIUM_DEFAULT_MODEL = "claude-sonnet-4-6";
 const DEFAULT_MODEL = FREE_DEFAULT_MODEL;
 const MAX_COMBO_MODELS = 3;
@@ -80,10 +87,27 @@ function isGeminiModel(model: string): boolean {
 }
 
 function isOpenAICompatibleModel(model: string): boolean {
-  return isGeminiModel(model);
+  return !isClaudeModel(model);
 }
 
-type ModelProvider = "anthropic" | "google";
+/** Where an OpenAI-compatible model lives, and what that provider calls it. */
+async function compatibleTarget(model: string): Promise<{ url: string; key: string; model: string }> {
+  const read = (name: string) => {
+    const key = Deno.env.get(name)?.trim();
+    if (!key) throw new Error(`${name} not configured`);
+    return key;
+  };
+  if (model === LOVABLE_BACKUP_MODEL) {
+    return { url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: read("LOVABLE_API_KEY"), model: "google/gemini-2.5-flash" };
+  }
+  if (model === GROQ_BACKUP_MODEL) {
+    const key = read("GROQ_API_KEY");
+    return { url: "https://api.groq.com/openai/v1/chat/completions", key, model: await chatModel({ name: "groq", key, model: "llama-3.1-8b-instant" }) };
+  }
+  return { url: GEMINI_OPENAI_API_URL, key: read("GEMINI_API_KEY"), model };
+}
+
+type ModelProvider = "anthropic" | "google" | "lovable" | "groq";
 type ModelAttemptFailure = {
   model: string;
   provider: ModelProvider;
@@ -94,6 +118,8 @@ type ModelAttemptFailure = {
 
 function getModelProvider(model: string): ModelProvider {
   if (isGeminiModel(model)) return "google";
+  if (model === LOVABLE_BACKUP_MODEL) return "lovable";
+  if (model === GROQ_BACKUP_MODEL) return "groq";
   return "anthropic";
 }
 
@@ -526,11 +552,13 @@ function errorStream(message: string, errorCode?: string): Response {
 // ─── Model helpers ────────────────────────────────────────────────────────────
 
 function getPlanDefaultModel(plan: Plan): string {
-  return isPlanAtLeast(plan, "rising") ? PREMIUM_DEFAULT_MODEL : FREE_DEFAULT_MODEL;
+  return isPlanAtLeast(plan, "rising") && !providerPaused("anthropic") ? PREMIUM_DEFAULT_MODEL : FREE_DEFAULT_MODEL;
 }
 
 function isModelAllowedForPlan(model: string, plan: Plan): boolean {
   if (!SUPPORTED_MODEL_SET.has(model)) return false;
+  // While Claude is paused, a build that asked for it runs on, and is charged as, Gemini.
+  if (isClaudeModel(model) && providerPaused("anthropic")) return false;
   return !isClaudeModel(model) || isPlanAtLeast(plan, "rising");
 }
 
@@ -543,19 +571,29 @@ function normalizeSelectedModels(raw: unknown, plan: Plan): string[] {
   return unique.length > 0 ? unique : [defaultModel];
 }
 
-function getFallbackCandidates(primaryModel: string, plan: Plan): string[] {
+/** Lovable goes in after two Google models, so a slow Google still leaves it time. */
+function withBackups(models: string[], actionType: MVPBuilderActionType): string[] {
+  return [
+    ...models.slice(0, 2),
+    LOVABLE_BACKUP_MODEL,
+    ...models.slice(2),
+    ...(actionType === "chat" ? [GROQ_BACKUP_MODEL] : []),
+  ];
+}
+
+function getFallbackCandidates(primaryModel: string, plan: Plan, actionType: MVPBuilderActionType): string[] {
   const geminiBackups = [FREE_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL, GEMINI_EXTRA_FALLBACK_MODEL].filter((model) => model !== primaryModel);
   const candidates = isGeminiModel(primaryModel)
     ? [primaryModel, ...geminiBackups, getPlanDefaultModel(plan)]
     : [primaryModel, getPlanDefaultModel(plan), ...geminiBackups];
 
-  return Array.from(
+  return withBackups(Array.from(
     new Set(candidates)
-  ).filter((model) => isModelAllowedForPlan(model, plan));
+  ).filter((model) => isModelAllowedForPlan(model, plan)), actionType);
 }
 
-function getRepairCandidates(selectedModel: string, plan: Plan): string[] {
-  return Array.from(
+function getRepairCandidates(selectedModel: string, plan: Plan, actionType: MVPBuilderActionType): string[] {
+  return withBackups(Array.from(
     new Set([
       selectedModel,
       getPlanDefaultModel(plan),
@@ -563,7 +601,7 @@ function getRepairCandidates(selectedModel: string, plan: Plan): string[] {
       GEMINI_FALLBACK_MODEL,
       GEMINI_EXTRA_FALLBACK_MODEL,
     ])
-  ).filter((model) => isModelAllowedForPlan(model, plan));
+  ).filter((model) => isModelAllowedForPlan(model, plan)), actionType);
 }
 
 function getAdminClient() {
@@ -1401,23 +1439,20 @@ async function requestModelStream(
   const timeoutId = setTimeout(() => controller.abort(), STREAM_FIRST_BYTE_TIMEOUT_MS);
   try {
     if (isOpenAICompatibleModel(model)) {
-      const apiKey = Deno.env.get("GEMINI_API_KEY");
-      if (!apiKey) {
-        throw new Error("GEMINI_API_KEY not configured");
-      }
+      const target = await compatibleTarget(model);
       const body: Record<string, unknown> = {
-        model,
+        model: target.model,
         messages: [{ role: "system", content: systemPrompt }, ...messages],
         temperature: config.temperature,
         max_tokens: config.maxTokens,
         stream: true,
       };
-      body.reasoning_effort = "low";
-      return await fetch(GEMINI_OPENAI_API_URL, {
+      if (model !== GROQ_BACKUP_MODEL) body.reasoning_effort = "low";
+      return await fetch(target.url, {
         method: "POST",
         signal: controller.signal,
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${target.key}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
@@ -1459,23 +1494,20 @@ async function requestModelJson(
   const timeoutId = setTimeout(() => controller.abort(), MODEL_TIMEOUT_MS);
   try {
     if (isOpenAICompatibleModel(model)) {
-      const apiKey = Deno.env.get("GEMINI_API_KEY");
-      if (!apiKey) {
-        throw new Error("GEMINI_API_KEY not configured");
-      }
+      const target = await compatibleTarget(model);
       const body: Record<string, unknown> = {
-        model,
+        model: target.model,
         messages: [{ role: "system", content: systemPrompt }, ...messages],
         temperature: config.temperature,
         max_tokens: config.maxTokens,
         stream: false,
       };
-      body.reasoning_effort = "low";
-      const response = await fetch(GEMINI_OPENAI_API_URL, {
+      if (model !== GROQ_BACKUP_MODEL) body.reasoning_effort = "low";
+      const response = await fetch(target.url, {
         method: "POST",
         signal: controller.signal,
         headers: {
-          Authorization: `Bearer ${apiKey}`,
+          Authorization: `Bearer ${target.key}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify(body),
@@ -1630,7 +1662,7 @@ serve(async (req: Request) => {
   const textCapableModels = selectedModels.filter((m) => HTML_CAPABLE_MODEL_SET.has(m));
   const userExplicitModel = textCapableModels[0];
   const primaryModel = userExplicitModel ?? defaultModel;
-  const modelCandidates = getFallbackCandidates(primaryModel, userPlan);
+  const modelCandidates = getFallbackCandidates(primaryModel, userPlan, classifiedAction);
 
   // Charge the base cost at the action's default model; surcharge proportionally
   // when the user upgrades to a pricier model so cost-per-credit stays bounded
@@ -2089,7 +2121,7 @@ serve(async (req: Request) => {
           });
         }
       } catch (validationError) {
-        const repairModels = getRepairCandidates(selectedModel, userPlan);
+        const repairModels = getRepairCandidates(selectedModel, userPlan, classifiedAction);
         await writeStatus(writer, "model_repair");
         try {
           validated = await repairModelOutputWithFallback(

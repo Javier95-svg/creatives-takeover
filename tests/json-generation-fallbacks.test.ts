@@ -35,7 +35,7 @@ async function withProviders(keys: Record<string, string>, reply: Reply, body: (
   }
 }
 
-const ALL_KEYS = { GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o', LOVABLE_API_KEY: 'l', GROQ_API_KEY: 'q' };
+const ALL_KEYS = { GEMINI_API_KEY: 'g', OPENAI_API_KEY: 'o', LOVABLE_API_KEY: 'l', GROQ_API_KEY: 'q', AI_PAUSED_PROVIDERS: 'none' };
 const request = { label: 'test', system: 'Return JSON', prompt: 'Return JSON only', temperature: 0, maxTokens: 50, timeoutMs: 40_000, openaiModel: 'gpt-4o-mini' };
 const chat = (content: string) => Response.json({ choices: [{ message: { content }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } });
 // A plain 500 is not retried, which keeps these tests fast; the 503 retry is
@@ -237,4 +237,14 @@ test("the backup reads every slide's text, and refuses a deck that is only image
   const text = deckTextForBackup([...Array.from({ length: 30 }, () => 'market '.repeat(400)), 'The ask: 500k for the team']);
   assert.ok(text && text.length < 21_000);
   assert.match(text!, /Slide 31: The/);
+});
+
+test('a paused provider is never called, and OpenAI is paused unless the secret says otherwise', async () => {
+  const down = (url: string) => url.includes('/rest/') ? Response.json([]) : new Response('down', { status: 500 });
+  const { AI_PAUSED_PROVIDERS: _none, ...byDefault } = ALL_KEYS;
+  await withProviders(byDefault, down, async (called) => {
+    const { generateJsonText } = await import('../supabase/functions/_shared/json-generation.ts');
+    await assert.rejects(generateJsonText(request));
+    assert.ok(called.includes('groq') && !called.includes('openai'));
+  });
 });

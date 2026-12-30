@@ -15,6 +15,7 @@
  */
 
 import { callGemini, GeminiError, type GeminiModelSpec } from "./gemini.ts";
+import { providerPaused } from "./paused-providers.ts";
 
 /**
  * Fast models first. callGemini shares one deadline across its models, and
@@ -376,7 +377,7 @@ export function chatFallbacks(openaiModel: string, options: { skipPaid?: boolean
   if (key("LOVABLE_API_KEY")) providers.push({ name: "lovable", url: "https://ai.gateway.lovable.dev/v1/chat/completions", key: key("LOVABLE_API_KEY"), model: "google/gemini-2.5-flash" });
   if (key("GROQ_API_KEY")) providers.push({ name: "groq", url: "https://api.groq.com/openai/v1/chat/completions", key: key("GROQ_API_KEY"), model: GROQ_DEFAULT_MODEL });
   if (key("OPENAI_API_KEY") && !options.skipPaid) providers.push({ name: "openai", url: "https://api.openai.com/v1/chat/completions", key: key("OPENAI_API_KEY"), model: openaiModel });
-  return providers.filter((provider) => !isOpen(provider.name));
+  return providers.filter((provider) => !isOpen(provider.name) && !providerPaused(provider.name));
 }
 
 async function callChatCompletions(provider: ChatProvider, request: TextGenerationRequest, timeoutMs: number, json: boolean, quick = false): Promise<JsonGenerationResult> {
