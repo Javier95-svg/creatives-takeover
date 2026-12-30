@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { explainVerdict } from '../supabase/functions/_shared/pmf-findings.ts';
+import { decideVerdict } from '../supabase/functions/_shared/pmf-verdict.ts';
 
 import { buildInvitation, fitReasons, outreachAdvice, rankPeople, type PersonLead } from '../src/lib/pmfPeople.ts';
 
@@ -37,4 +40,16 @@ test('no invitation without a personal detail, and no demo link before the probl
   assert.doesNotMatch(first, /would you (use|pay|buy)/i);
   assert.match(buildInvitation({ ...input, problemTested: true }) ?? '', /demo\.test/);
   assert.match(buildInvitation({ ...input, bookingUrl: 'https://cal.test/me' }) ?? '', /pick a time here: https:\/\/cal\.test\/me/);
+});
+
+test('a claim most people deny is a warning; a split is not reported as a no', () => {
+  const people = (count: number) => Array.from({ length: count }, (_, index) => ({ id: `p${index}`, group: 'Clinics', target: 'yes' as const, source: 'network', order: index }));
+  const said = (count: number, yes: number) => people(count).map((person, index) => ({ id: `f${index}`, personId: person.id, claim: 'problem' as const, supports: index < yes, strength: 'example' as const, quoted: true }));
+  assert.match(explainVerdict(decideVerdict(people(4), said(4, 0)), 'clinics'), /Most of the 4 people so far say no/);
+  assert.match(explainVerdict(decideVerdict(people(4), said(4, 2)), 'clinics'), /does not mean the idea is bad/);
+});
+
+test('the next conversation starts with a clean form, so "not my customer" never carries over', () => {
+  const form = readFileSync(new URL('../src/components/pmf/lab/ConversationForm.tsx', import.meta.url), 'utf8');
+  assert.match(form, /setText\(''\); setKind\(null\);[\s\S]{0,120}setPerson\(personFromLead\(lead, setup\)\)/);
 });

@@ -240,7 +240,7 @@ export default function PMFDiscoveryPipeline({
       {/* Where the founder stands against the five conversations a first read needs. */}
       <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
         <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-          <span className="font-medium">Conversations: {progress.interviews} of {progress.target}</span>
+          <span className="font-medium">Conversations: {progress.interviews}{progress.interviews < progress.target ? ` of ${progress.target}` : ''}</span>
           <span className="text-xs text-muted-foreground">
             {[
               progress.toContact ? `${progress.toContact} to contact` : null,

@@ -206,6 +206,7 @@ export const verdictWord = (verdict: VerdictResult['verdict']) => VERDICT_WORD[v
 /** One or two plain sentences on why, written by code from the counts. */
 export function explainVerdict(result: VerdictResult, customer: string): string {
   const people = `${result.targetPeople} ${result.targetPeople === 1 ? 'person' : 'people'}`;
+  const saidNo = (key: ClaimKey) => result.claims[key].state === 'rejected';
   const rejected = (keys: ClaimKey[]) => keys.filter((key) => ['rejected', 'mixed'].includes(result.claims[key].state));
   switch (result.verdict) {
     case 'build':
@@ -219,9 +220,10 @@ export function explainVerdict(result: VerdictResult, customer: string): string 
       return `The problem is real and it matters, but ${why || 'something else has to change'}. Based on ${people}.`;
     }
     case 'stop':
-      return `Most ${customer} say ${rejected(['problem']).length ? 'this problem does not happen to them' : 'it does not matter enough to act on'}, and no other group or problem looks promising. Based on ${people}.`;
+      return `Most ${customer} say ${saidNo('problem') ? 'this problem does not happen to them' : 'it does not matter enough to act on'}, and no other group or problem looks promising. Based on ${people}.`;
     default:
       return result.targetPeople === 0 ? 'Nothing to decide on yet. Your first conversation starts the evidence.'
+        : saidNo('problem') || saidNo('priority') ? `Most of the ${people} so far say no. That is a warning, not yet a reason to stop.`
         : `${people[0].toUpperCase()}${people.slice(1)} so far. That is not enough to decide, and it does not mean the idea is bad.`;
   }
 }

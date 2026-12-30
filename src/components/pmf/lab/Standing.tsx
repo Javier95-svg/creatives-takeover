@@ -50,8 +50,9 @@ function Claim({ claimKey, statement, disproof, items, result, names }: {
 
 const whatIfText = (change: WhatIf, several: boolean) => {
   const who = several ? change.group : 'customers';
-  return change.answer === 'yes' ? `The next ${change.people > 1 ? `${change.people} ${who}` : `of your ${who}`} already pay or act on this, and commit`
-    : `The next ${change.people > 1 ? `${change.people} ${who}` : `of your ${who}`} say they do not have this problem`;
+  if (change.people > 1) return change.answer === 'yes' ? `The next ${change.people} ${who} already pay or act on this, and commit` : `The next ${change.people} ${who} say they do not have this problem`;
+  const one = several ? `The next person from ${change.group}` : 'The next customer';
+  return change.answer === 'yes' ? `${one} already pays or acts on this, and commits` : `${one} says they do not have this problem`;
 };
 
 /** The verdict, why, and what would change it. All of it follows from the saved findings. */

@@ -39,16 +39,16 @@ export function Learned({ lab, setup, onReview }: { lab: PmfDecision; setup: Pmf
           const waiting = own.filter((item) => item.status === 'suggested').length;
           const best = own.filter((item) => item.status === 'accepted').sort((a, b) => STRENGTH[b.strength] - STRENGTH[a.strength] || Number(Boolean(b.quote)) - Number(Boolean(a.quote)))[0];
           return (
-            <li key={row.id} className="grid gap-x-4 border-t border-border/70 py-4 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
+            <li key={row.id} className="grid gap-x-4 border-t border-border/70 grid-cols-[minmax(0,1fr)_auto] py-4 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
               <span className="text-sm leading-7 text-muted-foreground">{dayLabel(row.talked_on ?? row.created_at)}</span>
-              <div className="min-w-0 space-y-2">
+              <div className="col-span-2 min-w-0 space-y-2 sm:col-span-1">
                 <p><strong className="font-semibold">{row.interviewee_name}</strong>{row.basic_profile ? `, ${row.basic_profile}` : ''}{row.target_match === 'no' ? <span className="text-muted-foreground"> · Not your customer, so not counted</span> : null}</p>
                 {best ? <Finding item={best} /> : null}
                 <p className="text-sm text-muted-foreground">{waiting ? `${waiting} ${waiting === 1 ? 'finding' : 'findings'} to check` : effects.get(row.id)?.text}</p>
                 {waiting > 0 && <Button type="button" size="sm" onClick={() => onReview(row.id)}>Check them</Button>}
               </div>
               <DropdownMenu>
-                <DropdownMenuTrigger asChild><Button type="button" size="icon" variant="ghost" className="row-start-1 justify-self-end sm:col-start-3" aria-label={`More options for ${row.interviewee_name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
+                <DropdownMenuTrigger asChild><Button type="button" size="icon" variant="ghost" className="col-start-2 row-start-1 justify-self-end sm:col-start-3" aria-label={`More options for ${row.interviewee_name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem onSelect={() => onReview(row.id)}>See or change findings</DropdownMenuItem>
                   <DropdownMenuItem onSelect={() => setEditing({ id: row.id, person: personFromRow(row) })}>Change who they are</DropdownMenuItem>

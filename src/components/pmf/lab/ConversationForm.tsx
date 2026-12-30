@@ -91,6 +91,8 @@ export function ConversationForm({ lab, setup, lead, onRead }: {
       const read = await lab.addConversation({ interviewId: interviewId.current, person, kind: chosen, text });
       interviewId.current = crypto.randomUUID();
       setText(''); setKind(null);
+      // The next person starts clean: "not my customer" must never carry over.
+      setPerson(personFromLead(lead, setup));
       onRead(read.interview.id, read.readParts < read.totalParts ? { from: read.readParts, total: read.totalParts } : null, person.leadId ?? null);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not read this. Your text is still here; try again.');
