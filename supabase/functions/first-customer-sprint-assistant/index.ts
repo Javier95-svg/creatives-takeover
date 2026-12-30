@@ -1,3 +1,4 @@
+import { withVisitorRegion } from "../_shared/visitor-region.ts";
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
 import { generateJsonText } from '../_shared/json-generation.ts';
@@ -32,7 +33,7 @@ function validVariants(value: unknown): value is Array<{ key: string; label: str
   });
 }
 
-serve(async (request) => {
+serve(withVisitorRegion(async (request) => {
   if (request.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
   const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {
     status, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -103,4 +104,4 @@ serve(async (request) => {
     console.error(error);
     return json({ error: error instanceof Error ? error.message : 'Unexpected error' }, 500);
   }
-});
+}));

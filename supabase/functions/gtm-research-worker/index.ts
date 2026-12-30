@@ -8,6 +8,7 @@
  * it delivered (finalize).
  */
 
+import { withUnknownRegion } from "../_shared/visitor-region.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isServiceRoleToken } from "../_shared/service-caller.ts";
@@ -94,7 +95,7 @@ async function processStep(db: SupabaseClient, step: ResearchStep): Promise<void
   }
 }
 
-serve(async (req) => {
+serve(withUnknownRegion(async (req) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!isServiceRoleToken(token, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")) return json({ error: "Forbidden" }, 403);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -111,4 +112,4 @@ serve(async (req) => {
   // More work may be queued: hand over to a fresh invocation instead of waiting a minute.
   if (processed > 0) kickResearchWorker();
   return json({ processed });
-});
+}));

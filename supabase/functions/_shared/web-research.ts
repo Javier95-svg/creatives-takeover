@@ -15,6 +15,7 @@
 
 import { callGemini, GEMINI_SEARCH_MODELS, type GeminiSource } from "./gemini.ts";
 import { providerPaused } from "./paused-providers.ts";
+import { googleAllowed } from "./visitor-region.ts";
 
 const TAVILY_SEARCH_URL = "https://api.tavily.com/search";
 // Tavily works best with short queries; long ones are cut rather than rejected.
@@ -60,7 +61,7 @@ export async function searchWeb(input: WebSearchInput): Promise<WebSearchResult>
   }
 
   let geminiError: unknown = null;
-  if (Deno.env.get("GEMINI_API_KEY")) {
+  if (Deno.env.get("GEMINI_API_KEY") && googleAllowed()) {
     try {
       const result = await callGemini({
         models: GEMINI_SEARCH_MODELS,

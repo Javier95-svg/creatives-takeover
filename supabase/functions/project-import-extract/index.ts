@@ -1,3 +1,4 @@
+import { withVisitorRegion } from "../_shared/visitor-region.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getUserFromAuth } from "../_shared/credit-deduction.ts";
@@ -146,7 +147,7 @@ fields shape:
   "pitchDeck": "a public pitch deck URL, only if stated"
 }`;
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
@@ -240,4 +241,4 @@ serve(async (req) => {
     console.error("project-import-extract failed", error);
     return json({ success: false, error: "We couldn't read your project right now. Please try again." }, 500);
   }
-});
+}));

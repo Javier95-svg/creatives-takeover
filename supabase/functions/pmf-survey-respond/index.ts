@@ -1,3 +1,4 @@
+import { withVisitorRegion } from "../_shared/visitor-region.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { emitBusinessEvent } from "../_shared/analytics.ts";
@@ -96,7 +97,7 @@ async function writeFollowUp(answer: string, productName: string, audience: stri
   }
 }
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -268,4 +269,4 @@ serve(async (req) => {
     console.error("pmf-survey-respond error:", error);
     return json({ success: false, error: error instanceof Error ? error.message : "Unknown error" }, 500);
   }
-});
+}));

@@ -1,3 +1,4 @@
+import { withVisitorRegion, visitorRegionHeaders } from "../_shared/visitor-region.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { handlePulseHome } from '../_shared/pulse-home.ts';
 import { handlePulseInsights } from '../_shared/pulse-insights.ts';
@@ -324,7 +325,7 @@ function inferChatMode(requestedChatMode: string | null | undefined, businessCon
   return requestedChatMode || 'wizard';
 }
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -721,7 +722,7 @@ serve(async (req) => {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
-});
+}));
 
 // 🎯 Route to structured BizMap system
 async function routeToStructuredSystem(
@@ -772,6 +773,7 @@ async function routeToStructuredSystem(
     const structuredResponse = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/bizmap-structured/answer`, {
       method: 'POST',
       headers: {
+        ...visitorRegionHeaders(),
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`
       },
@@ -1174,6 +1176,7 @@ async function fetchRAGData(supabase: any, messages: ChatMessage[], userId: stri
     );
     
     const ragPromise = supabase.functions.invoke('rag-chat', {
+      headers: visitorRegionHeaders(),
       body: {
         messages: messages.filter(m => m.role !== 'system'),
         userId,
@@ -2102,6 +2105,7 @@ async function fetchWebSearch(supabase: any, message: string, businessContext: B
     );
     
     const webSearchPromise = supabase.functions.invoke('web-search', {
+      headers: visitorRegionHeaders(),
       body: {
         query: message,
         model: model,

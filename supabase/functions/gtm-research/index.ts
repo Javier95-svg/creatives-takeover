@@ -23,6 +23,7 @@
  * written by the app directly under row level security.
  */
 
+import { withVisitorRegion } from "../_shared/visitor-region.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getUserFromAuth } from "../_shared/credit-deduction.ts";
@@ -244,7 +245,7 @@ async function refreshDue(db: SupabaseClient): Promise<Response> {
   return json({ started });
 }
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -559,4 +560,4 @@ serve(async (req) => {
     console.error("gtm-research failed", { action, message: error instanceof Error ? error.message : error });
     return json({ error: "Something went wrong. Nothing was charged for this action." }, 500);
   }
-});
+}));

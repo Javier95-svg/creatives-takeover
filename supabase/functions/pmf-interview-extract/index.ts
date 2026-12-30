@@ -1,3 +1,4 @@
+import { withVisitorRegion } from "../_shared/visitor-region.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { getUserFromAuth } from "../_shared/credit-deduction.ts";
@@ -111,7 +112,7 @@ Each entry shape:
   "alternativeEase": "easy" | "some_effort" | "hard" | "none" (omit if not in notes)
 }`;
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   try {
@@ -183,4 +184,4 @@ serve(async (req) => {
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}));

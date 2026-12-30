@@ -18,6 +18,7 @@ import { adminRecipients } from "../_shared/admin-recipients.ts";
 import { callGemini, GEMINI_SEARCH_MODELS, GEMINI_TEXT_MODELS } from "../_shared/gemini.ts";
 import { FAST_JSON_MODELS, isTransientGeminiError } from "../_shared/json-generation.ts";
 import { providerPaused } from "../_shared/paused-providers.ts";
+import { googleAllowed, withVisitorRegion } from "../_shared/visitor-region.ts";
 import { PULSE_GEMINI_MODELS } from "../_shared/pulse-routing.ts";
 
 /** Gemini models mvp-builder-generate calls (FREE_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL there). */
@@ -200,6 +201,29 @@ const CHECKS: ProviderCheck[] = [
     },
   },
   {
+    // No provider is called. Proves that the visitor's country survives awaits,
+    // streams and parallel requests in this runtime; if it did not, visitors in
+    // the EEA, the UK and Switzerland would reach Google's free plan unnoticed.
+    provider: "visitor_region",
+    affects: "Keeping EEA, UK and Swiss visitors off Google's free AI plan",
+    run: async () => {
+      const probe = withVisitorRegion(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        const stream = new ReadableStream<string>({
+          async start(controller) {
+            await new Promise((resolve) => setTimeout(resolve, 5));
+            controller.enqueue(String(googleAllowed()));
+            controller.close();
+          },
+        });
+        return (await stream.getReader().read()).value;
+      });
+      const ask = (country: string) => probe(new Request("https://probe.invalid", { headers: { "cf-ipcountry": country } }));
+      const answers = await Promise.all(["GB", "US", "DE", "BR"].map(ask));
+      if (answers.join() !== "false,true,false,true") throw new Error(`The visitor's country is lost: ${answers.join()}`);
+    },
+  },
+  {
     provider: "gemini_search",
     affects: "Search fallback after Tavily (needs a paid Gemini key)",
     run: async () => {
@@ -360,7 +384,7 @@ async function runCheck(check: ProviderCheck): Promise<CheckResult> {
   if (providerPaused(check.provider)) {
     return { provider: check.provider, affects: check.affects, ok: false, configured: true, paused: true, message: "Paused: no credit, so not called (AI_PAUSED_PROVIDERS)", latencyMs: 0 };
   }
-  if (!env(KEY_FOR[check.provider])) {
+  if (KEY_FOR[check.provider] && !env(KEY_FOR[check.provider])) {
     return { provider: check.provider, affects: check.affects, ok: false, configured: false, message: `${KEY_FOR[check.provider]} is not set`, latencyMs: 0 };
   }
   try {

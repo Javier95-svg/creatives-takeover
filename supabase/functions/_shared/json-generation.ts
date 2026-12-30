@@ -16,6 +16,7 @@
 
 import { callGemini, GeminiError, type GeminiModelSpec } from "./gemini.ts";
 import { providerPaused } from "./paused-providers.ts";
+import { googleAllowed } from "./visitor-region.ts";
 
 /**
  * Fast models first. callGemini shares one deadline across its models, and
@@ -224,13 +225,14 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
   const deadline = Date.now() + request.timeoutMs;
   const paused = await paidProvidersPaused();
   if (paused) console.error(`${request.label}: monthly AI budget reached; using the free providers only`);
+  const useGoogle = !request.fallbacksOnly && googleAllowed();
   const images = request.images ?? [];
   const fallbacks = chatFallbacks(request.openaiModel, { skipPaid: paused })
     .filter((provider) => !images.length || VISION_PROVIDERS.has(provider.name));
   let lastError: unknown = null;
 
   const askGemini = async (models: GeminiModelSpec[], onTrouble: () => void): Promise<JsonGenerationResult> => {
-  if (!request.fallbacksOnly && !paused && !isOpen("gemini") && Deno.env.get("GEMINI_API_KEY")?.trim()) {
+  if (useGoogle && !paused && !isOpen("gemini") && Deno.env.get("GEMINI_API_KEY")?.trim()) {
     const geminiDeadline = deadline - (fallbacks.length && request.timeoutMs > FALLBACK_RESERVE_MS * 2 ? FALLBACK_RESERVE_MS : 0);
     for (let attempt = 0; attempt <= RETRY_PAUSES_MS.length; attempt++) {
       try {
@@ -313,7 +315,7 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
     const provider = fallbacks[index];
     const budget = index === fallbacks.length - 1 ? remaining : Math.max(4_000, Math.floor(remaining / (fallbacks.length - index)));
     try {
-      const answer = await callChatCompletions(provider, request, budget, json, request.fallbacksOnly);
+      const answer = await callChatCompletions(provider, request, budget, json, !useGoogle);
       recordSpend(request, answer);
       return answer;
     } catch (error) {

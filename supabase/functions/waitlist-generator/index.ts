@@ -1,3 +1,4 @@
+import { withVisitorRegion } from "../_shared/visitor-region.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { checkAndDeductCredits, getUserFromAuth, refundCredits } from "../_shared/credit-deduction.ts";
@@ -305,7 +306,7 @@ function buildInputHash(inputs: WaitlistLaunchKitInputs): string {
   return `wlk_${Math.abs(hash).toString(36)}`;
 }
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
@@ -531,4 +532,4 @@ Return only valid JSON using this exact shape:
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
-});
+}));

@@ -15,6 +15,7 @@
  * introducing a second one.
  */
 
+import { visitorRegionHeaders } from "./visitor-region.ts";
 import { createRedditClient, type RedditPost, type RedditSourceState } from "./reddit.ts";
 import { buildDiscoveryQueries, rankDiscoveryPosts } from "./pmf-discovery-search.ts";
 import type { DraftSource } from "./icp-draft.ts";
@@ -132,6 +133,7 @@ async function gatherCompetitorEvidence(
       method: "POST",
       signal: controller.signal,
       headers: {
+        ...visitorRegionHeaders(),
         Authorization: `Bearer ${input.serviceRoleKey}`,
         "Content-Type": "application/json",
       },

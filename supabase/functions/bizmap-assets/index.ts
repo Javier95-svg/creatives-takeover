@@ -1,3 +1,4 @@
+import { withVisitorRegion, visitorRegionHeaders } from "../_shared/visitor-region.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.45.0';
@@ -44,7 +45,7 @@ function getInputQuality(answers: Record<string, string>) {
 }
 
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   // Handle CORS preflight
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
@@ -249,6 +250,7 @@ Format:
     const oaRes = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/ai-model-router`, {
       method: 'POST',
       headers: {
+        ...visitorRegionHeaders(),
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
       },
@@ -300,7 +302,7 @@ Format:
       { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
     );
   }
-});
+}));
 
 async function hashInput(input: string): Promise<string> {
   const encoder = new TextEncoder();

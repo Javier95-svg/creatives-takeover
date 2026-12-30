@@ -1,3 +1,4 @@
+import { withVisitorRegion, visitorRegionHeaders } from "../_shared/visitor-region.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.55.0';
@@ -44,7 +45,7 @@ interface RefinedContext {
   suggestedFollowUps: string[];
 }
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -126,6 +127,7 @@ Return only valid JSON, no additional text.`;
     const response = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/ai-model-router`, {
       method: 'POST',
       headers: {
+        ...visitorRegionHeaders(),
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')}`,
       },
@@ -184,7 +186,7 @@ Return only valid JSON, no additional text.`;
       }
     );
   }
-});
+}));
 
 async function hashInput(input: string): Promise<string> {
   const encoder = new TextEncoder();

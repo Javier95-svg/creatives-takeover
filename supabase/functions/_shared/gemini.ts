@@ -8,6 +8,8 @@
  * or returns nothing usable hands over to the next one.
  */
 
+import { googleAllowed } from "./visitor-region.ts";
+
 const GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const GROUNDING_REDIRECT_HOST = "vertexaisearch.cloud.google.com";
 
@@ -107,6 +109,8 @@ const hasThinkingSetting = (spec: GeminiModelSpec) =>
   Boolean(spec.thinkingLevel) || typeof spec.thinkingBudget === "number";
 
 export async function callGemini(request: GeminiRequest): Promise<GeminiResponse> {
+  // The last guard: callers check first, so that their backups start at once.
+  if (!googleAllowed()) throw new GeminiError("Google AI is not used for this visitor's country", 451);
   const apiKey = Deno.env.get("GEMINI_API_KEY");
   if (!apiKey) throw new GeminiError("GEMINI_API_KEY not configured", 500);
 

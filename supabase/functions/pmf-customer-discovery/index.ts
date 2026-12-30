@@ -1,3 +1,4 @@
+import { withVisitorRegion, visitorRegionHeaders } from "../_shared/visitor-region.ts";
 import 'https://deno.land/x/xhr@0.1.0/mod.ts';
 import { serve } from 'https://deno.land/std@0.168.0/http/server.ts';
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -111,7 +112,7 @@ async function mapWithConcurrency<T, R>(items: T[], concurrency: number, task: (
   return results;
 }
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: corsHeaders });
 
   const startedAt = Date.now();
@@ -273,7 +274,7 @@ serve(async (req) => {
         const response = await fetch(`${supabaseUrl}/functions/v1/web-search`, {
           method: 'POST',
           signal: controller.signal,
-          headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseServiceKey}`, 'apikey': supabaseServiceKey },
+          headers: { ...visitorRegionHeaders(), 'Content-Type': 'application/json', 'Authorization': `Bearer ${supabaseServiceKey}`, 'apikey': supabaseServiceKey },
           body: JSON.stringify({ query, maxResults: 8, searchRecency: 'year', businessContext: industry ? { industry } : undefined }),
         });
         if (!response.ok) return { sources: [] };
@@ -650,4 +651,4 @@ serve(async (req) => {
       },
     }, compensationFailed ? 500 : failure.status);
   }
-});
+}));

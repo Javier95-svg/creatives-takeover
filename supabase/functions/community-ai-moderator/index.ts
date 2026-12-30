@@ -1,3 +1,4 @@
+import { withVisitorRegion } from "../_shared/visitor-region.ts";
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { requireMemberOrWorker } from '../_shared/guards.ts';
@@ -14,7 +15,7 @@ interface RequestBody {
   tags?: string[];
 }
 
-serve(async (req) => {
+serve(withVisitorRegion(async (req) => {
   if (req.method === 'OPTIONS') {
     return new Response(null, { headers: corsHeaders });
   }
@@ -92,4 +93,4 @@ Rules:
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
     });
   }
-});
+}));

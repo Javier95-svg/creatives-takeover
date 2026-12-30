@@ -1,3 +1,4 @@
+import { withVisitorRegion, googleAllowed } from "../_shared/visitor-region.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.55.0";
 
 const corsHeaders = {
@@ -59,7 +60,7 @@ function afterResponse(work: Promise<unknown>) {
 
 async function rankWithAi(items: PlanItem[], context: Record<string, unknown>) {
   const key = Deno.env.get("GEMINI_API_KEY");
-  if (!key || items.length < 2) return null;
+  if (!key || !googleAllowed() || items.length < 2) return null;
   const model = Deno.env.get("TASK_PLAN_RANKING_MODEL") || "gemini-3.1-flash-lite";
   const controller = new AbortController();
   // Ranking runs after the response, so it can wait for a slow model reply.
@@ -111,7 +112,7 @@ async function rankWithAi(items: PlanItem[], context: Record<string, unknown>) {
   }
 }
 
-Deno.serve(async (req) => {
+Deno.serve(withVisitorRegion(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
 
@@ -212,4 +213,4 @@ Deno.serve(async (req) => {
   })());
 
   return json(payload);
-});
+}));

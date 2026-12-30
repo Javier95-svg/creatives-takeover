@@ -2,6 +2,7 @@
 // Uses ai-model-router with quality strategy for best model selection
 // Enforces strict JSON schema - NO hallucination
 
+import { visitorRegionHeaders } from "../_shared/visitor-region.ts";
 import type {
   ComponentType,
   ProblemComponent,
@@ -46,6 +47,7 @@ async function callModelRouter(
     const response = await fetch(`${SUPABASE_URL}/functions/v1/ai-model-router`, {
       method: 'POST',
       headers: {
+        ...visitorRegionHeaders(),
         'Content-Type': 'application/json',
         'Authorization': `Bearer ${SERVICE_ROLE_KEY}`
       },

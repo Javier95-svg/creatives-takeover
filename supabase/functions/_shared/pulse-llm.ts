@@ -14,6 +14,7 @@
  * the founder: after that a failure is reported, never silently replaced.
  */
 
+import { googleAllowed } from "./visitor-region.ts";
 import {
   chatFallbacks, chatModel, isDeadKeyError, isOpen, paidProvidersPaused, ProviderError, recordLlmSpend, trip, type ProviderName,
 } from './json-generation.ts';
@@ -66,7 +67,7 @@ const SLOW_REFUSAL_MS = 5000;
 export async function pulseCandidates(models: PulseModelSpec[]): Promise<PulseCandidate[]> {
   const candidates: PulseCandidate[] = [];
   const gemini = env('GEMINI_API_KEY');
-  if (gemini && !isOpen('gemini') && !(await paidProvidersPaused())) {
+  if (gemini && googleAllowed() && !isOpen('gemini') && !(await paidProvidersPaused())) {
     for (const spec of models) {
       if (!cooling(spec.model)) candidates.push({ provider: 'gemini', url: GEMINI_OPENAI_URL, key: gemini, model: spec.model, reasoning: spec.reasoning });
     }

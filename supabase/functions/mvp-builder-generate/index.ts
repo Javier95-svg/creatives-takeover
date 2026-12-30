@@ -1,3 +1,4 @@
+import { withVisitorRegion, googleAllowed } from "../_shared/visitor-region.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { getUserFromAuth } from "../_shared/credit-deduction.ts";
@@ -572,7 +573,8 @@ function normalizeSelectedModels(raw: unknown, plan: Plan): string[] {
 }
 
 /** Lovable goes in after two Google models, so a slow Google still leaves it time. */
-function withBackups(models: string[], actionType: MVPBuilderActionType): string[] {
+function withBackups(allModels: string[], actionType: MVPBuilderActionType): string[] {
+  const models = googleAllowed() ? allModels : allModels.filter((model) => !isGeminiModel(model));
   return [
     ...models.slice(0, 2),
     LOVABLE_BACKUP_MODEL,
@@ -1598,7 +1600,7 @@ async function readModelStreamChunk(reader: ReadableStreamDefaultReader<Uint8Arr
 
 // ─── Main handler ─────────────────────────────────────────────────────────────
 
-serve(async (req: Request) => {
+serve(withVisitorRegion(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   let body: Record<string, unknown>;
@@ -2305,4 +2307,4 @@ ${fullText}`,
       Connection: "keep-alive",
     },
   });
-});
+}));
