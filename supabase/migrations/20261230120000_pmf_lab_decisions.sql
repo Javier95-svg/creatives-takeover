@@ -261,7 +261,7 @@ BEGIN
   -- "No verdict yet" is saved too, but it does not finish the validation stage.
   SELECT pg_get_functiondef(p.oid) INTO v_def FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname = 'get_dashboard_snapshot_v1';
-  IF v_def IS NOT NULL AND position('FROM public.pmf_analysis_results WHERE user_id = v_user)' IN v_def) > 0 THEN
-    EXECUTE replace(v_def, 'FROM public.pmf_analysis_results WHERE user_id = v_user)', 'FROM public.pmf_analysis_results WHERE user_id = v_user AND verdict IS DISTINCT FROM ''none'')');
+  IF v_def ~ 'FROM public\.pmf_analysis_results\s+WHERE user_id = v_user\s*\)' THEN
+    EXECUTE regexp_replace(v_def, '(FROM public\.pmf_analysis_results\s+WHERE user_id = v_user)(\s*\))', '\1 AND verdict IS DISTINCT FROM ''none''\2');
   END IF;
 END $$;
