@@ -171,7 +171,8 @@ serve(withVisitorRegion(async (req) => {
       return jsonResponse({
         success: true,
         checkedAt: new Date().toISOString(),
-        status: configuration.reddit ? 'healthy' : 'unhealthy',
+        // Reddit is optional; a search needs an AI provider and one source, and Hacker News needs no key.
+        status: configuration.openai || Deno.env.get('GEMINI_API_KEY')?.trim() ? 'healthy' : 'unhealthy',
         reddit: { status: sourceState.status, httpStatus: sourceState.httpStatus, reason: sourceState.reason, latencyMs: reddit.diagnostics.durationMs },
         configuration,
       });
@@ -296,10 +297,13 @@ serve(withVisitorRegion(async (req) => {
 
     const reddit = await createRedditClient({ deadlineAt });
     sourceState = reddit.sourceState;
-    if (sourceState.status !== 'available') throw sourceFailureFor(sourceState);
+    // Reddit is one source among several: without it the search continues with
+    // Hacker News and the web.
+    const redditOpen = sourceState.status === 'available';
+    if (!redditOpen) console.warn('pmf-customer-discovery: continuing without Reddit', { status: sourceState.status });
 
     const subredditQuery = ([targetAudience, industry].filter(Boolean).join(' ') || topic).slice(0, 200);
-    const discovered = await reddit.discoverSubreddits(subredditQuery, 12);
+    const discovered = redditOpen ? await reddit.discoverSubreddits(subredditQuery, 12) : [];
     const excluded = new Set(filters.excludeSubreddits);
     const included: RedditSubreddit[] = filters.includeSubreddits.map((name) => ({
       name,
@@ -308,7 +312,7 @@ serve(withVisitorRegion(async (req) => {
       url: `https://www.reddit.com/r/${name}`,
       description: 'Included by the founder for this discovery scan.',
     }));
-    const topSubs = Array.from(new Map([...included, ...discovered]
+    const topSubs = !redditOpen ? [] : Array.from(new Map([...included, ...discovered]
       .filter((subreddit) => !excluded.has(subreddit.name.toLowerCase()))
       .filter((subreddit) => filters.includeSubreddits.includes(subreddit.name) || subreddit.subscribers >= 1000)
       .map((subreddit) => [subreddit.name.toLowerCase(), subreddit])).values()).slice(0, 6);
@@ -324,8 +328,8 @@ serve(withVisitorRegion(async (req) => {
       const query = queryVariants[index % queryVariants.length];
       searchJobs.push(() => reddit.searchReddit(query, { subreddit: subreddit.name, limit: 10, sort: 'top', time: redditTime }));
     });
-    const postArrays = await mapWithConcurrency(searchJobs.slice(0, searchVersion === 2 ? 10 : 4), 3, (job) => job());
-    sourceState = reddit.sourceState;
+    const postArrays = redditOpen ? await mapWithConcurrency(searchJobs.slice(0, searchVersion === 2 ? 10 : 4), 3, (job) => job()) : [];
+    if (redditOpen) sourceState = reddit.sourceState;
     const diagnostics = reddit.diagnostics;
     const searchDiagnostics = diagnostics.requests.filter((item) => item.kind === 'search');
     const successfulSearches = searchDiagnostics.filter((item) => item.status === 'available').length;
@@ -343,8 +347,11 @@ serve(withVisitorRegion(async (req) => {
     const hackerNewsPosts = (await hackerNewsPromise).flat();
     const rawPosts = [...postArrays.flat(), ...hackerNewsPosts].filter((post) => !post.subreddit || !excluded.has(post.subreddit.toLowerCase()));
     if (rawPosts.length === 0) {
-      if (successfulSearches === 0) throw sourceFailureFor(sourceState.status === 'available' ? { status: 'api_unavailable', reason: 'all_search_requests_failed' } : sourceState);
-      throw new DiscoveryFailure('No matching Reddit discussions were found. Try a broader description; no credits were used.', 'NO_LEADS_FOUND', 'source', 404, false, { status: 'available' });
+      if (redditOpen && successfulSearches === 0) throw sourceFailureFor(sourceState.status === 'available' ? { status: 'api_unavailable', reason: 'all_search_requests_failed' } : sourceState);
+      throw new DiscoveryFailure(redditOpen
+        ? 'No one was found who described this in public. Try a broader description, or start with people you know. No credits were used.'
+        : 'Reddit is not available right now, and no one on Hacker News described this. Try a broader description, or start with people you know. No credits were used.',
+      'NO_LEADS_FOUND', 'source', 404, false, sourceState);
     }
 
     const { data: previousRows } = await serviceClient
@@ -363,12 +370,12 @@ serve(withVisitorRegion(async (req) => {
     if (searchVersion === 1) {
       posts = posts.sort((a, b) => (b.upvotes + b.comments) - (a.upvotes + a.comments)).slice(0, 30);
     }
-    sourceState = { status: 'available' };
+    if (redditOpen) sourceState = { status: 'available' };
 
     const emptySearch = { sources: [] as WebSource[] };
     const [webCommunitiesRes, xMentionsRes, linkedinMentionsRes] = Date.now() < deadlineAt - 5000
       ? await Promise.all([
-        runWebSearch(`Where do ${audience} gather online outside Reddit to discuss ${topic}? Give specific public community names and URLs.`),
+        runWebSearch(`Where do ${audience} gather online${redditOpen ? ' outside Reddit' : ''} to discuss ${topic}? Give specific public community names and URLs.`),
         searchVersion === 2
           ? runWebSearch(`Recent public posts on X (formerly Twitter) where ${audience} discuss ${topic}. Link directly to the specific x.com posts.`)
           : Promise.resolve(emptySearch),
@@ -458,9 +465,6 @@ serve(withVisitorRegion(async (req) => {
       const post = posts.find((candidate) => candidate.permalink === person.permalink);
       return { ...person, rankScore: post?.rankScore || 0, intentScore: post?.intentScore || 0, isNew: post?.isNew ?? true };
     });
-    if (!hasUsableDiscoveryOutput(threads, people)) {
-      throw new DiscoveryFailure('No usable people-to-contact leads were found. Try a broader description; no credits were used.', 'NO_USABLE_LEADS', 'generation', 422, false, sourceState);
-    }
 
     const redditCommunities = topSubs.map((subreddit) => ({
       name: `r/${subreddit.name}`,
@@ -480,6 +484,11 @@ serve(withVisitorRegion(async (req) => {
       howToEngage: String(community.howToEngage || '').slice(0, 300),
     })).filter((community: any) => community.name);
     const communities = [...redditCommunities, ...webCommunities];
+    // Only real links count as a result: a place the AI names without a page we found is not worth paying for.
+    const places = [...communities, ...externalMentions].filter((place: any) => Boolean(place.url));
+    if (!hasUsableDiscoveryOutput(threads, people, places)) {
+      throw new DiscoveryFailure('Nobody was found for this search. Try a broader description or start with people you know. No credits were used.', 'NO_USABLE_LEADS', 'generation', 422, false, sourceState);
+    }
     const dmTemplate = typeof parsed?.dmTemplate === 'string' ? parsed.dmTemplate.slice(0, 1000) : '';
     const queryMeta = {
       searchVersion,
@@ -495,7 +504,7 @@ serve(withVisitorRegion(async (req) => {
       durationMs: Date.now() - startedAt,
     };
     const sourceMeta = {
-      redditAvailable: true,
+      redditAvailable: redditOpen,
       redditStatus: sourceState.status,
       redditThreads: threads.filter((thread) => thread.source !== 'hackernews').length,
       hackernewsThreads: threads.filter((thread) => thread.source === 'hackernews').length,
@@ -559,16 +568,18 @@ serve(withVisitorRegion(async (req) => {
     }
     chargedCredits = (creditResult.usedFromQuota ?? 0) + (creditResult.usedFromBalance ?? 0);
 
-    const { data: finalizedPeople, error: leadError } = await serviceClient.rpc('finalize_pmf_discovery_leads', {
-      p_user_id: user.id,
-      p_discovery_id: stored.id,
-      p_people: people,
-    });
-    if (leadError || !Array.isArray(finalizedPeople)) {
-      console.error('pmf-customer-discovery: lead finalization failed', { operationId, code: leadError?.code });
-      throw new DiscoveryFailure('Could not finalize the discovery lead pipeline.', 'LEAD_FINALIZATION_FAILED', 'persistence', 500, true, sourceState);
+    if (people.length > 0) {
+      const { data: finalizedPeople, error: leadError } = await serviceClient.rpc('finalize_pmf_discovery_leads', {
+        p_user_id: user.id,
+        p_discovery_id: stored.id,
+        p_people: people,
+      });
+      if (leadError || !Array.isArray(finalizedPeople)) {
+        console.error('pmf-customer-discovery: lead finalization failed', { operationId, code: leadError?.code });
+        throw new DiscoveryFailure('Could not finalize the discovery lead pipeline.', 'LEAD_FINALIZATION_FAILED', 'persistence', 500, true, sourceState);
+      }
+      people = finalizedPeople;
     }
-    people = finalizedPeople;
 
     const balanceAfter = totalAvailableCredits(creditResult.newBalance, creditResult.newQuota);
     await emitDiscovery('pmf_customer_discovery_completed', {

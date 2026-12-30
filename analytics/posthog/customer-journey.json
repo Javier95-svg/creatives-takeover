@@ -748,7 +748,7 @@
       "stage": "value",
       "owner": "product",
       "source": "client",
-      "sourceFile": "src/hooks/usePMFLab.ts",
+      "sourceFile": "src/lib/pmfDecisionActionSync.ts",
       "requiredProperties": ["decision", "evidence_grade", "destination", "task_created"]
     },
     "cycle_loop_assigned": {

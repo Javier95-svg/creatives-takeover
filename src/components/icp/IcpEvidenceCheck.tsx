@@ -9,7 +9,7 @@ import { supabase } from '@/integrations/supabase/client';
 // static generated document. Read-only aggregation; no LLM call.
 
 interface EvidenceState {
-  pmf: { score: number | null; verdictLabel: string | null; interviews: number; contradictions: string[] } | null;
+  pmf: { verdict: string | null; firm: boolean; people: number; verdictLabel: string | null; contradictions: string[] } | null;
   demo: { uniqueViewers: number; completions: number; signups: number } | null;
   waitlistSignups: number;
   traction: { channel: string; signal: string; recommendation: string } | null;
@@ -21,7 +21,7 @@ interface IcpEvidenceCheckProps {
   icpAnalysisId: string;
 }
 
-const PMF_SELECT = 'pmf_score, analysis_data';
+const PMF_SELECT = 'verdict, is_firm, analysis_data';
 
 /**
  * Evidence for this draft, never another startup's: the PMF result scored
@@ -114,11 +114,11 @@ export default function IcpEvidenceCheck({ userId, icpAnalysisId }: IcpEvidenceC
         const { pmfRes, demoRes, waitlistRes, tractionRes } = await loadScopedEvidence(userId, icpAnalysisId);
         if (!active) return;
 
-        const pmfRow = pmfRes.data as { pmf_score: number | null; analysis_data: Record<string, unknown> } | null;
+        const pmfRow = pmfRes.data as { verdict: string | null; is_firm: boolean | null; analysis_data: Record<string, unknown> } | null;
         const pmfData = (pmfRow?.analysis_data ?? {}) as {
           verdictLabel?: string;
-          contradictions?: string[];
-          evidenceAnswers?: { interviews?: unknown[] };
+          commonObjections?: string[];
+          evidenceSignalCount?: number;
           demoEvidence?: { uniqueViewers?: number; completions?: number; signups?: number };
         };
         const demoRow = (Array.isArray(demoRes.data) ? demoRes.data[0] : demoRes.data) as
@@ -128,12 +128,11 @@ export default function IcpEvidenceCheck({ userId, icpAnalysisId }: IcpEvidenceC
         setEvidence({
           pmf: pmfRow
             ? {
-                score: pmfRow.pmf_score,
+                verdict: pmfRow.verdict && pmfRow.verdict !== 'none' ? pmfRow.verdict : null,
+                firm: pmfRow.is_firm === true,
                 verdictLabel: pmfData.verdictLabel ?? null,
-                interviews: Array.isArray(pmfData.evidenceAnswers?.interviews)
-                  ? pmfData.evidenceAnswers!.interviews!.length
-                  : 0,
-                contradictions: Array.isArray(pmfData.contradictions) ? pmfData.contradictions.slice(0, 2) : [],
+                people: Number(pmfData.evidenceSignalCount ?? 0),
+                contradictions: Array.isArray(pmfData.commonObjections) ? pmfData.commonObjections.slice(0, 2) : [],
               }
             : null,
           demo: pmfData.demoEvidence
@@ -169,10 +168,10 @@ export default function IcpEvidenceCheck({ userId, icpAnalysisId }: IcpEvidenceC
   const rows: Array<{ tone: Tone; text: string }> = [];
 
   if (evidence.pmf) {
-    const score = evidence.pmf.score ?? 0;
+    const { verdict, firm, people } = evidence.pmf;
     rows.push({
-      tone: score >= 75 ? 'confirm' : score >= 50 ? 'pending' : 'contradict',
-      text: `PMF evidence score ${score}/100${evidence.pmf.verdictLabel ? ` (${evidence.pmf.verdictLabel})` : ''} from ${evidence.pmf.interviews} logged interview${evidence.pmf.interviews === 1 ? '' : 's'}.`,
+      tone: verdict === 'build' ? 'confirm' : verdict === 'pivot' || verdict === 'stop' ? 'contradict' : 'pending',
+      text: `PMF Lab verdict: ${evidence.pmf.verdictLabel ?? 'No verdict yet'}${verdict ? `, ${firm ? 'firm' : 'provisional'}` : ''}, from ${people} target customer${people === 1 ? '' : 's'}.`,
     });
     evidence.pmf.contradictions.forEach((contradiction) => {
       rows.push({ tone: 'contradict', text: contradiction });
@@ -180,7 +179,7 @@ export default function IcpEvidenceCheck({ userId, icpAnalysisId }: IcpEvidenceC
   } else {
     rows.push({
       tone: 'pending',
-      text: 'No PMF evidence scored yet — this profile is still an untested hypothesis.',
+      text: 'No customer conversations in PMF Lab yet, so this profile is still a guess.',
     });
   }
 

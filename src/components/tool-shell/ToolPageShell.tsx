@@ -27,6 +27,8 @@ interface ToolPageShellProps {
   wallpaper?: ReactNode;
   /** A small illustration on the right of the header, from tablet width up. */
   headerArt?: ReactNode;
+  /** For tools that work in two columns. */
+  wide?: boolean;
   children: ReactNode;
   className?: string;
   /** Shows "made before your latest ICP…" when this tool's current result is out of date. */
@@ -35,17 +37,17 @@ interface ToolPageShellProps {
   outcomeUpdateLabel?: string;
 }
 
-export function ToolPageShell({ title, purpose, context, actions, theme, wallpaper, headerArt, children, className, outcomeTool, outcomeUpdateHref, outcomeUpdateLabel }: ToolPageShellProps) {
+export function ToolPageShell({ title, purpose, context, actions, theme, wallpaper, headerArt, wide, children, className, outcomeTool, outcomeUpdateHref, outcomeUpdateLabel }: ToolPageShellProps) {
   return (
     // pt-28 clears the public navigation bar; inside the signed-in workspace,
     // nav-offset-roomy replaces it with a small gap under the workspace header.
     <section className={cn('nav-offset-roomy relative isolate overflow-hidden bg-background px-4 pb-20 pt-28 md:pt-32', theme && `tool-theme-${theme}`, className)}>
       {wallpaper}
-      <div className="container relative mx-auto max-w-4xl">
+      <div className={cn('container relative mx-auto', wide ? 'max-w-7xl' : 'max-w-4xl')}>
         <header className="flex items-end justify-between gap-6 border-b border-border/60 pb-6">
           <div className="min-w-0 space-y-2">
             <h1 className="font-space-grotesk text-3xl font-semibold text-foreground sm:text-4xl">{title}</h1>
-            <p className="max-w-xl text-base text-muted-foreground">{purpose}</p>
+            <p className={cn('text-base text-muted-foreground', !wide && 'max-w-xl')}>{purpose}</p>
             {context ? <div className="text-sm text-muted-foreground">{context}</div> : null}
             {actions ? <div className="flex flex-wrap items-center gap-2 pt-1">{actions}</div> : null}
           </div>

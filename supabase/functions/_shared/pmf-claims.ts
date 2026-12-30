@@ -14,6 +14,8 @@ export interface PmfSetup {
   topic: string;
   /** Up to four customer groups to compare. */
   groups: string[];
+  /** The founder's own booking page, added to invitations. */
+  bookingUrl?: string;
   confirmedAt?: string;
 }
 export interface Claim { key: ClaimKey; statement: string; disproof: string }
@@ -39,8 +41,10 @@ export function cleanSetup(value: unknown): PmfSetup | null {
   const groups = Array.isArray(raw.groups)
     ? [...new Set(raw.groups.map((item) => text(item, 60)).filter((item) => item.length > 1))].slice(0, 4)
     : [];
+  const bookingUrl = text(raw.bookingUrl, 300);
   return {
     customer, problem, topic: topic.length >= 3 ? topic : 'this problem', groups: groups.length ? groups : [customer],
+    ...(/^https:\/\/[^\s/]+\.[^\s]+$/i.test(bookingUrl) ? { bookingUrl } : {}),
     ...(typeof raw.confirmedAt === 'string' ? { confirmedAt: raw.confirmedAt } : {}),
   };
 }

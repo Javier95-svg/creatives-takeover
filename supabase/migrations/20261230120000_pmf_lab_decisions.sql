@@ -256,6 +256,12 @@ BEGIN
   SELECT pg_get_functiondef(p.oid) INTO v_def FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND p.proname = 'admin_founder_path_v1';
   IF v_def IS NOT NULL AND position('x.pmf_score IS NOT NULL)' IN v_def) > 0 THEN
-    EXECUTE replace(v_def, 'x.pmf_score IS NOT NULL)', '(x.pmf_score IS NOT NULL OR x.rules_version IS NOT NULL))');
+    EXECUTE replace(v_def, 'x.pmf_score IS NOT NULL)', '(x.pmf_score IS NOT NULL OR (x.rules_version IS NOT NULL AND x.verdict <> ''none'')))');
+  END IF;
+  -- "No verdict yet" is saved too, but it does not finish the validation stage.
+  SELECT pg_get_functiondef(p.oid) INTO v_def FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+  WHERE n.nspname = 'public' AND p.proname = 'get_dashboard_snapshot_v1';
+  IF v_def IS NOT NULL AND position('FROM public.pmf_analysis_results WHERE user_id = v_user)' IN v_def) > 0 THEN
+    EXECUTE replace(v_def, 'FROM public.pmf_analysis_results WHERE user_id = v_user)', 'FROM public.pmf_analysis_results WHERE user_id = v_user AND verdict IS DISTINCT FROM ''none'')');
   END IF;
 END $$;

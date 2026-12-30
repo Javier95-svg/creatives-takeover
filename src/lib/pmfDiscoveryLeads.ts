@@ -11,7 +11,8 @@ export type PMFDiscoveryLeadActivityType =
   | 'interview_scheduled'
   | 'interview_logged';
 
-export type PMFDiscoveryLeadSource = 'reddit' | 'platform' | 'hackernews' | 'x' | 'linkedin' | 'web';
+export type PMFDiscoveryLeadSource = 'reddit' | 'platform' | 'hackernews' | 'x' | 'linkedin' | 'web'
+  | 'network' | 'referral' | 'demo' | 'gtm' | 'event';
 
 export const LEAD_SOURCE_LABEL: Record<PMFDiscoveryLeadSource, string> = {
   reddit: 'Reddit',
@@ -21,6 +22,11 @@ export const LEAD_SOURCE_LABEL: Record<PMFDiscoveryLeadSource, string> = {
   x: 'X',
   linkedin: 'LinkedIn',
   web: 'Web',
+  network: 'Someone you know',
+  referral: 'Introduction',
+  demo: 'Your demo',
+  gtm: 'GTM Strategist',
+  event: 'Event',
 };
 
 export const leadDisplayHandle = (lead: Pick<PMFDiscoveryLead, 'source' | 'username' | 'display_name'>): string =>
@@ -53,6 +59,13 @@ export interface PMFDiscoveryLead {
   /** When the founder planned to follow up, and the return cue that reminds them. */
   follow_up_at?: string | null;
   follow_up_cue_id?: string | null;
+  /** What makes them right for this conversation, since 30 Dec 2026. */
+  customer_group?: string | null;
+  role?: string | null;
+  personal_detail?: string | null;
+  referred_by?: string | null;
+  relationship?: 'stranger' | 'introduced' | 'friend_family' | null;
+  replied_at?: string | null;
 }
 
 const client = supabase as any;
@@ -100,6 +113,8 @@ export async function updateDiscoveryLeadStatus(
   const now = new Date().toISOString();
   const payload: Record<string, string | null> = { status };
   if (status === 'contacted') payload.contacted_at = now;
+  // Agreeing to talk and saying no are both replies.
+  if (status === 'replied' || status === 'interview_scheduled' || reason === 'said_no') payload.replied_at = now;
   if (status === 'interview_scheduled') payload.interview_scheduled_at = now;
   if (status === 'interviewed') payload.interviewed_at = now;
   payload.dismissed_at = status === 'dismissed' ? now : null;
@@ -179,6 +194,52 @@ export async function upsertExternalLead(userId: string, validationContextId: st
 
 /** One row per person per idea. */
 const LEAD_CONFLICT = 'user_id,validation_context_id,source,normalized_username';
+
+export interface AddedPerson {
+  name: string;
+  source: Extract<PMFDiscoveryLeadSource, 'network' | 'referral' | 'demo' | 'gtm' | 'event' | 'linkedin' | 'web'>;
+  role?: string;
+  group?: string;
+  relationship?: 'stranger' | 'introduced' | 'friend_family';
+  referredBy?: string;
+  /** Something only this person would recognise, for the invitation. */
+  detail?: string;
+  /** A public page or profile, or the address they gave the founder. */
+  link?: string;
+}
+
+const publicLink = (value?: string) => {
+  const link = value?.trim() ?? '';
+  if (!link) return null;
+  if (/^mailto:[^\s@]+@[^\s@]+$/i.test(link)) return link;
+  try {
+    const url = new URL(/^https?:\/\//i.test(link) ? link : `https://${link}`);
+    return url.hostname.includes('.') ? url.href.slice(0, 500) : null;
+  } catch { return null; }
+};
+
+/** People the founder adds: those they know, introductions, demo answers and prospects. */
+export async function addPeople(userId: string, validationContextId: string, people: AddedPerson[]): Promise<PMFDiscoveryLead[]> {
+  const rows = people.map((person) => ({ ...person, name: person.name.replace(/\s+/g, ' ').trim().slice(0, 80) })).filter((person) => person.name)
+    .map((person) => ({
+      user_id: userId, validation_context_id: validationContextId, source: person.source,
+      normalized_username: person.name.toLowerCase(), username: person.name, display_name: person.name,
+      role: person.role?.trim().slice(0, 200) || null, customer_group: person.group?.trim().slice(0, 60) || null,
+      relationship: person.relationship ?? null, referred_by: person.referredBy?.trim().slice(0, 80) || null,
+      personal_detail: person.detail?.trim().slice(0, 400) || null, profile_url: publicLink(person.link),
+      last_seen_at: new Date().toISOString(),
+    }));
+  if (!rows.length) return [];
+  const { data, error } = await client.from('pmf_discovery_leads').upsert(rows, { onConflict: LEAD_CONFLICT }).select('*');
+  if (error) throw error;
+  captureEvent('pmf_people_added', { source: rows[0].source, count: rows.length });
+  return (data ?? []) as PMFDiscoveryLead[];
+}
+
+export async function saveInvitationDetail(userId: string, leadId: string, detail: string) {
+  const { error } = await client.from('pmf_discovery_leads').update({ personal_detail: detail.trim().slice(0, 400) || null }).eq('id', leadId).eq('user_id', userId);
+  if (error) throw error;
+}
 
 export interface PlatformLeadSeed {
   validationContextId: string;

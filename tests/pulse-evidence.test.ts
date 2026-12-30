@@ -16,12 +16,13 @@ const fixture = () => {
 test('current ICP and PMF adapters preserve provenance, provisional decisions, zero and false despite long narrative', async () => {
   const db = fixture();
   db.tables.icp_analysis_results = [{ id: project, user_id: 'owner', project_id: project, analysis_data: { version: 5, draftDocument: { customer: { roleLine: 'Farmers', summary: 'Long '.repeat(3000), evidence: { provenance: 'model_inference', confidence: 'low' } }, pain: { quote: 'Spoilage' }, pricing: { hypothesis: 'Monthly subscription' } } } }];
-  db.tables.pmf_analysis_results = [{ id: project, user_id: 'owner', project_id: project, pmf_score: 0, analysis_data: { diagnosis: 'Long '.repeat(3000), decision: 'collect_evidence', evidenceGrade: 'directional', decisionProvisional: true, readyToScope: false, directEvidenceSignalCount: 0 } }];
+  db.tables.pmf_analysis_results = [{ id: project, user_id: 'owner', project_id: project, pmf_score: null, analysis_data: { diagnosis: 'Long '.repeat(3000), decision: 'narrow', firm: false, confidence: 'low', focus: 'Small orchards', claims: [{ claim: 'problem', state: 'supported' }] } }];
   const context = await resolvePulseContext(db as never, 'owner', project);
   assert.match(JSON.stringify(context.outcomes.icp.data), /model_inference|Monthly subscription/);
   const pmf = context.outcomes.pmf.data as Record<string, unknown>;
-  assert.equal(pmf.decisionProvisional, true); assert.equal(pmf.readyToScope, false); assert.equal(pmf.score, 0);
-  assert.equal(pmf.decision, 'collect_evidence');
+  assert.equal(pmf.firm, false); assert.equal(pmf.confidence, 'low'); assert.equal(pmf.focus, 'Small orchards'); assert.equal('score' in pmf, false);
+  assert.equal(pmf.decision, 'narrow');
+  assert.match(JSON.stringify(context.outcomes.pmf), /never change it/);
   assert.ok(JSON.stringify(context).length < 15000);
 });
 test('GTM targets and MVP feature intentions never become measured results', () => {

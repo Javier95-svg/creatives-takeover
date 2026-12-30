@@ -231,7 +231,8 @@ test('the discovery page asks two questions, puts people first and no longer mat
   assert.match(discovery, /More detail <span[^>]*>\(optional\)/);
   assert.match(discovery, /disabled=\{isGenerating \|\| !ready\}/);
   assert.match(discovery, /externalMentions/);
-  assert.match(discovery, /Attach a demo to your outreach/);
+  // Seeing the idea first skews what people say, so no demo goes out with the first message.
+  assert.doesNotMatch(discovery, /Attach a demo to your outreach/);
   assert.match(discovery, /aria-label="Scan history"/);
   // People found go straight into the list; the search only points there.
   assert.doesNotMatch(discovery, /People to talk to \(/);
@@ -249,14 +250,14 @@ test('the discovery page asks two questions, puts people first and no longer mat
 test('client surfaces flags, filters, pipeline, export, and interview linkage', () => {
   const discovery = read('src/components/pmf/PMFCustomerDiscovery.tsx');
   const pipeline = read('src/components/pmf/PMFDiscoveryPipeline.tsx');
-  const interview = read('src/components/pmf/pmfInterviewModel.ts');
+  const interview = read('src/components/pmf/lab/ConversationForm.tsx');
   const workflow = read('.github/workflows/supabase-production-deploy.yml');
   assert.match(discovery, /pmf-discovery-search-v2/);
   assert.match(discovery, /pmf-discovery-pipeline-v1/);
   assert.match(discovery, /includeSubreddits/);
   assert.match(pipeline, /Export CSV/);
   assert.match(pipeline, /Your conversations/);
-  assert.match(interview, /sourceLeadId/);
+  assert.match(interview, /lead/);
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /schema_backup_reference:/);
   assert.match(workflow, /ledger_reconciliation_record:/);

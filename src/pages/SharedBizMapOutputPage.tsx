@@ -24,7 +24,7 @@ import {
 /** The next step opens the tool that made this result. */
 const NEXT_STEP: Record<BizMapSharedOutputRecord['source_type'], { heading: string; body: string; button: string }> = {
   icp: { heading: 'Who is your first customer?', body: 'Describe your idea and get a score, a customer profile and the biggest risk to check first.', button: 'Score your idea' },
-  pmf: { heading: 'Do people want what you are building?', body: 'PMF Lab turns what customers tell you into a score, the proof you are missing and the next test to run.', button: 'Try PMF Lab' },
+  pmf: { heading: 'Do people want what you are building?', body: 'PMF Lab turns what customers tell you into a clear verdict, the proof you are missing and who to talk to next.', button: 'Try PMF Lab' },
   gtm: { heading: 'How will your first customers find you?', body: 'GTM Strategist turns your audience and offer into channels, messages and a week-by-week plan.', button: 'Try GTM Strategist' },
 };
 

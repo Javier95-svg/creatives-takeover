@@ -21,18 +21,17 @@ test('subscription checkout RPC preserves bonus balance and grants only quota de
   assert.match(source, /metadata ->> 'stripe_event_id' = p_stripe_event_id/);
 });
 
-test('waitlist and PMF scoring deductions pass idempotency keys with entitlement features', () => {
+test('waitlist and PMF people search deductions pass idempotency keys with entitlement features', () => {
   const waitlistSource = readFileSync(new URL('../supabase/functions/waitlist-generator/index.ts', import.meta.url), 'utf8');
-  const pmfScoringSource = readFileSync(new URL('../supabase/functions/pmf-evidence-scorer/index.ts', import.meta.url), 'utf8');
+  const pmfSearchSource = readFileSync(new URL('../supabase/functions/pmf-customer-discovery/index.ts', import.meta.url), 'utf8');
 
   assert.match(waitlistSource, /resolveCreditIdempotencyKey/);
   assert.match(waitlistSource, /feature: "WAITLIST_GENERATION"/);
   assert.match(waitlistSource, /idempotencyKey, entitlementFeature: 'WAITLIST_GENERATION'/);
   assert.match(waitlistSource, /idempotency-key/);
 
-  assert.match(pmfScoringSource, /resolveCreditIdempotencyKey/);
-  assert.match(pmfScoringSource, /feature: 'PMF_SCORING'/);
-  assert.match(pmfScoringSource, /idempotencyKey, entitlementFeature: 'PMF_SCORING'/);
+  assert.match(pmfSearchSource, /entitlementFeature: 'PMF_DISCOVERY',\s*idempotencyKey: operationId/);
+  assert.doesNotMatch(readFileSync(new URL('../supabase/functions/pmf-lab/index.ts', import.meta.url), 'utf8'), /checkAndDeductCredits/, 'findings and verdicts are free');
 });
 
 test('MVP Builder reservations and GTM refunds use actual charged credits', () => {

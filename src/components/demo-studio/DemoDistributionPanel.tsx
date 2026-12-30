@@ -21,7 +21,6 @@ const MAX_COMMUNITIES = 4;
 const MAX_PEOPLE = 5;
 
 interface DemoDistributionPanelProps {
-  shareUrl: string;
   demoTitle: string | null;
   validationContextId?: string | null;
   originatingHandoffId?: string | null;
@@ -30,7 +29,7 @@ interface DemoDistributionPanelProps {
   demoId?: string | null;
 }
 
-export default function DemoDistributionPanel({ shareUrl, demoTitle, validationContextId, originatingHandoffId, sourceIcpAnalysisId, projectId, demoId }: DemoDistributionPanelProps) {
+export default function DemoDistributionPanel({ demoTitle, validationContextId, originatingHandoffId, sourceIcpAnalysisId, projectId, demoId }: DemoDistributionPanelProps) {
   const { discovery } = useCustomerDiscovery(validationContextId, originatingHandoffId);
   const [interviewQuestions, setInterviewQuestions] = useState<string[]>([]);
   const [copied, setCopied] = useState(false);
@@ -57,20 +56,18 @@ export default function DemoDistributionPanel({ shareUrl, demoTitle, validationC
       });
   }, [sourceIcpAnalysisId]);
 
-  // Seeded from Discovery's own DM template so the outreach language matches the
-  // pain it actually found, with the live demo link appended.
+  // Seeded from Discovery's own DM template so the wording matches the pain it
+  // found. No demo link: seeing the idea first skews what people say.
   const defaultMessage = useMemo(() => {
     const base = discovery?.dmTemplate?.trim();
     const product = demoTitle?.trim() || discovery?.productName?.trim() || 'something';
-    if (base) return `${base}\n\nHere is a 60-second walkthrough: ${shareUrl}`;
+    if (base) return base;
     return [
-      `I am working on ${product} and I am trying to find out whether the problem is worth solving before I build it.`,
+      `I am working on ${product} and I want to understand the problem properly before I build more.`,
       '',
-      `I put together a short interactive walkthrough. No signup needed: ${shareUrl}`,
-      '',
-      'If you have two minutes, I would genuinely value knowing whether this looks useful or irrelevant to you.',
+      'Could I ask you about the last time you dealt with it? 15 minutes is enough, and there is nothing to buy.',
     ].join('\n');
-  }, [discovery?.dmTemplate, discovery?.productName, demoTitle, shareUrl]);
+  }, [discovery?.dmTemplate, discovery?.productName, demoTitle]);
 
   const outreachMessage = message ?? defaultMessage;
 
@@ -94,12 +91,11 @@ export default function DemoDistributionPanel({ shareUrl, demoTitle, validationC
     return (
       <div className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h4 className="flex items-center gap-1.5 text-sm font-semibold">
-          <Radar className="h-4 w-4 text-primary" /> Now find people to show it to
+          <Radar className="h-4 w-4 text-primary" /> Now find people to talk to
         </h4>
         <p className="text-xs leading-5 text-muted-foreground">
-          A published demo only becomes evidence once real prospects react to it. Customer Discovery
-          finds the communities and people already discussing your problem, and every reaction you log
-          counts toward your PMF decision.
+          Ask people about the problem first, then show them this demo at the end of the conversation. PMF Lab
+          helps you find people who have the problem, prepares the questions and keeps what they told you.
         </p>
         <Button asChild size="sm" className="gap-1.5">
           <Link to={`/pmf-lab?${pmfParams.toString()}&mode=discover`}>
@@ -115,10 +111,10 @@ export default function DemoDistributionPanel({ shareUrl, demoTitle, validationC
     <div className="space-y-4 rounded-xl border border-border bg-card p-4">
       <div>
         <h4 className="flex items-center gap-1.5 text-sm font-semibold">
-          <Radar className="h-4 w-4 text-primary" /> Share it where your customers already are
+          <Radar className="h-4 w-4 text-primary" /> Start conversations where your customers already are
         </h4>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          From your Customer Discovery run. Reactions here become verified demand evidence in PMF Lab.
+          From your last people search. Ask about the problem first and show the demo at the end, so it does not steer the answers.
         </p>
       </div>
 

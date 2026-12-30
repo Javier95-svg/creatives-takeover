@@ -4,18 +4,17 @@ import { readFileSync } from 'node:fs';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('pmf lab opens on one next step, then three steps in order', () => {
+test('pmf lab opens on the next conversation beside where the founder stands', () => {
   const page = read('src/pages/PMFLabPage.tsx');
 
-  assert.match(page, /<NextStepCard[\s\S]*<ToolStepper[\s\S]*<PMFConversationsStep[\s\S]*<PMFSurveyStep[\s\S]*<PMFVerdictStep/);
-  assert.match(page, /getPmfNextStep\(progress\)/);
-  assert.match(page, /Three steps to a clear answer/);
-  assert.match(page, /onSubmit=\{\(answers\) => runAnalysis\(answers/);
+  assert.match(page, /<FindingsReview[\s\S]*<NextConversation[\s\S]*<Standing[\s\S]*<Learned[\s\S]*<Patterns[\s\S]*<AddPeople[\s\S]*<PMFCustomerDiscovery[\s\S]*<VerdictHistory/);
+  // The survey is for products that already have users, so it is folded away.
+  assert.match(page, /title="I already have users"[\s\S]*<PMFSurveyStep/);
 });
 
 test('pmf funnel analytics events are wired on client actions', () => {
   const page = read('src/pages/PMFLabPage.tsx');
-  const labHook = read('src/hooks/usePMFLab.ts');
+  const labHook = read('src/hooks/usePmfDecision.ts');
   const surveyHook = read('src/hooks/usePMFSurvey.ts');
   const surveyResponseEdge = read('supabase/functions/pmf-survey-respond/index.ts');
   const discoveryEdge = read('supabase/functions/pmf-customer-discovery/index.ts');
@@ -28,11 +27,10 @@ test('pmf funnel analytics events are wired on client actions', () => {
   }
 
   for (const event of [
-    'pmf_analysis_started',
-    'pmf_analysis_completed',
-    'pmf_checklist_saved',
-    'pmf_report_saved',
-    'pmf_rescore_clicked',
+    'pmf_claims_confirmed',
+    'pmf_conversation_added',
+    'pmf_findings_reviewed',
+    'pmf_verdict_changed',
   ]) {
     assert.match(labHook, new RegExp(event));
   }
@@ -47,16 +45,16 @@ test('pmf funnel analytics events are wired on client actions', () => {
 });
 
 test('pmf evidence persistence is context-scoped and server authoritative', () => {
-  const scorer = read('supabase/functions/pmf-evidence-scorer/index.ts');
+  const lab = read('supabase/functions/pmf-lab/index.ts');
   const surveyRespond = read('supabase/functions/pmf-survey-respond/index.ts');
   const surveyHook = read('src/hooks/usePMFSurvey.ts');
 
-  assert.match(scorer, /from\('pmf_context_evidence' as any\)/);
-  assert.match(scorer, /fetchStoredInterviews/);
-  assert.match(scorer, /fetchSurveyEvidence/);
-  assert.match(scorer, /validation_context_id:\s*validationContext\.id/);
-  assert.doesNotMatch(scorer, /body\.surveyEvidence/);
-  assert.match(surveyRespond, /PMF_REQUIRED_SIGNALS\s*=\s*25/);
+  // The server loads the findings itself: the browser can never send a verdict.
+  assert.match(lab, /decideVerdict\(/);
+  assert.match(lab, /validation_context_id: context\.id/);
+  assert.doesNotMatch(lab, /body\.(verdict|result|findings|items)\b/);
+  assert.match(lab, /fallbacksOnly: true/, 'transcripts never go to the free Google key');
+  assert.match(surveyRespond, /PMF_REQUIRED_SIGNALS\s*=\s*8/);
   assert.match(surveyRespond, /from\("pmf_context_evidence"\)/);
   assert.match(surveyRespond, /verified:\s*true/);
   assert.match(surveyRespond, /survey_results_count:\s*total/);

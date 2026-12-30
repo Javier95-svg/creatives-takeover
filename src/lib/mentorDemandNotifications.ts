@@ -9,18 +9,18 @@ const NOTIFICATION_IMAGE = '/lovable-uploads/new-favicon.png';
 function buildPayload(
   track: MentorRecommendationTrack,
   context?: {
-    pmfScore?: number;
+    pmfVerdict?: string;
     summaryInsight?: string | null;
   },
 ) {
   if (track === 'validation') {
-    const belowThreshold = typeof context?.pmfScore === 'number' && context.pmfScore < 75;
+    const belowThreshold = Boolean(context?.pmfVerdict && context.pmfVerdict !== 'build');
 
     return {
       slug: 'mentor-demand-validation',
       title: belowThreshold ? 'Need help interpreting your PMF signals?' : 'Pressure-test your validation with a mentor',
       message: belowThreshold
-        ? `Your PMF score suggests there is still uncertainty before building. Talk to a validation mentor before you commit more time to the product.`
+        ? `Your PMF Lab verdict is not Build yet. Talk to a validation mentor before you commit more time to the product.`
         : `You have validation evidence in place. A mentor can help you decide what to preserve, what to change, and what to test next.`,
       route: buildMentorMarketplaceRoute({ track: 'validation', source: 'notification' }),
     };
@@ -59,7 +59,7 @@ export async function ensureMentorDemandNotification(
   userId: string,
   track: MentorRecommendationTrack,
   context?: {
-    pmfScore?: number;
+    pmfVerdict?: string;
     summaryInsight?: string | null;
   },
 ) {

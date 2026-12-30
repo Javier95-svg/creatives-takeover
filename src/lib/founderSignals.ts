@@ -107,11 +107,11 @@ export async function fetchFounderJourneyExtras(userId: string): Promise<Founder
       .select('id', { count: 'exact', head: true })
       .eq('owner_id', userId)
       .eq('status', 'published'),
-    supabase
-      .from('pmf_analysis_results' as any)
-      .select('pmf_score, created_at')
+    (supabase as any)
+      .from('pmf_analysis_results')
+      .select('verdict, is_firm, created_at')
       .eq('user_id', userId)
-      .not('pmf_score', 'is', null)
+      .in('verdict', ['build', 'narrow', 'pivot', 'stop'])
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
@@ -268,7 +268,8 @@ export async function fetchFounderJourneyExtras(userId: string): Promise<Founder
       : null,
     pmf: pmfScoreRow
       ? {
-          latestScore: pmfScoreRow.pmf_score != null ? Number(pmfScoreRow.pmf_score) : null,
+          verdict: pmfScoreRow.verdict as string,
+          firm: pmfScoreRow.is_firm === true,
           scoredAt: pmfScoreRow.created_at ?? null,
         }
       : null,

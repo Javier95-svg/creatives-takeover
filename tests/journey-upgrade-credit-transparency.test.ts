@@ -6,7 +6,7 @@ test('journey upgrade prompts cover the founder journey triggers', () => {
   const source = readFileSync(new URL('../src/hooks/useJourneyUpgradePrompt.ts', import.meta.url), 'utf8');
   const icpSource = readFileSync(new URL('../src/components/icp/ICPBuilder.tsx', import.meta.url), 'utf8');
   const waitlistSource = readFileSync(new URL('../src/components/waitlist/WaitlistEditor.tsx', import.meta.url), 'utf8');
-  const pmfSource = readFileSync(new URL('../src/hooks/usePMFLab.ts', import.meta.url), 'utf8');
+  const pmfSource = readFileSync(new URL('../src/hooks/usePmfDecision.ts', import.meta.url), 'utf8');
 
   assert.match(source, /rookie_icp_complete/);
   assert.match(source, /rookie_waitlist_published/);
@@ -59,8 +59,7 @@ test('metered tools disclose credit costs before action', () => {
 
 // The rookie-preview assertions lived on ProductMarketFitLab.tsx, the unmounted 4-factor
 // PMF tree that /pmf-lab never rendered. It was deleted along with its ~3,200-line
-// subtree; the live rookie path is covered by the PMF_SCORING first-score gift in
-// pmf-evidence-scorer, asserted in tests/pmf-production-readiness.test.ts.
+// subtree. PMF Lab verdicts are free on every plan since 30 Dec 2026.
 
 test('account exposes credit activity from the existing credit history path', () => {
   const accountSource = readFileSync(new URL('../src/pages/Account.tsx', import.meta.url), 'utf8');

@@ -1128,7 +1128,6 @@ function formatPulseProjectContext(projectContext: Record<string, any> | null | 
   push('Competitive landscape', icp.competitiveLandscape);
 
   const pmf = projectContext.pmf || {};
-  push('PMF score', pmf.score);
   push('PMF verdict', pmf.verdict);
   push('PMF insight', pmf.summaryInsight);
   pushList('PMF gaps', pmf.gaps);

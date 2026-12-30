@@ -20,11 +20,11 @@ export const PUBLIC_TAB_VISIBILITY: Record<string, PublicTabConfig> = {
   '/pmf-lab': {
     state: 'locked',
     featureName: 'PMF Lab',
-    description: 'Analyze your interview and demand signals before you commit to building the wrong thing.',
+    description: 'Talk to the right people and see whether to build, narrow, pivot or stop.',
     previewItems: [
-      'Preview the evidence intake flow founders use to pressure-test demand.',
-      'See how PMF Lab scores real traction signals and flags missing proof.',
-      'Unlock the full analysis workflow after sign-up.',
+      'Find people to interview and get the questions to ask.',
+      'See the evidence for and against each claim, with quotes.',
+      'Sign up to add your first conversation.',
     ],
   },
   '/mvp-builder': {

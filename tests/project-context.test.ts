@@ -43,15 +43,17 @@ const artifact = {
 } as unknown as StoredIcpArtifact;
 
 test('GTM intake is pre-filled from the ICP and the PMF verdict', () => {
-  const prefill = icpArtifactToGtmIntake({ artifact, projectTitle: 'FleetReceipts', pmf: { verdict: 'Narrow', score: 54.4 } });
+  const prefill = icpArtifactToGtmIntake({ artifact, projectTitle: 'FleetReceipts', pmf: { verdict: 'narrow', firm: false, summary: 'Small fleets already pay for this.', customer: 'Owners of 5 to 10 truck fleets', signals: ['2 people pre-ordered'] } });
   assert.equal(prefill.productName, 'FleetReceipts');
-  assert.equal(prefill.targetSegment, 'Owners of 5 to 30 truck fleets in Texas');
+  // Interviews beat the draft: the winning group replaces the ICP's segment.
+  assert.equal(prefill.targetSegment, 'Owners of 5 to 10 truck fleets');
+  assert.equal(icpArtifactToGtmIntake({ artifact, pmf: null }).targetSegment, 'Owners of 5 to 30 truck fleets in Texas');
   // The top-ranked pain leads, with the current workaround.
   assert.match(prefill.problem ?? '', /^Month-end fuel reconciliation takes a full day\. Today they work around it with a shoebox/);
   assert.match(prefill.solution ?? '', /sorts fuel receipts by truck\. Month-end closes/);
   assert.equal(prefill.buyingTrigger, 'An audit or a tax deadline');
   assert.deepEqual(prefill.knownCompetitors, ['Expensify', 'Fleetio', 'a shoebox and a spreadsheet']);
-  assert.equal(prefill.currentTraction, 'PMF Lab verdict: Narrow, score 54.');
+  assert.equal(prefill.currentTraction, 'PMF Lab verdict: Narrow (provisional). Small fleets already pay for this. 2 people pre-ordered');
   // What the ICP does not know stays with the founder.
   for (const key of ['geography', 'businessModel', 'weeklyTimeHours', 'monthlyBudget', 'sixWeekOutcome']) {
     assert.equal(key in prefill, false, key);

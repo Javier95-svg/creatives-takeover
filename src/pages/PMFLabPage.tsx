@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, Loader2, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Loader2, Pencil, Plus } from 'lucide-react';
 
 import SEO, { createBreadcrumbSchema } from '@/components/SEO';
 import Navigation from '@/components/Navigation';
@@ -16,69 +16,59 @@ import { ToolPageShell } from '@/components/tool-shell/ToolPageShell';
 import { ToolProjectContext } from '@/components/tool-shell/ToolProjectContext';
 import { useActiveProjectContext } from '@/hooks/useActiveProjectContext';
 import PMFLabWallpaper, { PMFLabChart } from '@/components/wallpapers/PMFLabWallpaper';
-import { NextStepCard } from '@/components/tool-shell/NextStepCard';
-import { ToolStepper, type ToolStep } from '@/components/tool-shell/ToolStepper';
-import { PMFConversationsStep, type PMFIcpInterviewPlanItem } from '@/components/pmf/PMFConversationsStep';
-import { PMFSurveyStep, copySurveyLink } from '@/components/pmf/PMFSurveyStep';
-import { PMFVerdictStep } from '@/components/pmf/PMFVerdictStep';
-import { PMFVerdictSummary } from '@/components/pmf/PMFVerdictSummary';
-import PMFReadinessReport from '@/components/pmf/PMFReadinessReport';
+import { PMFSurveyStep } from '@/components/pmf/PMFSurveyStep';
 import PMFCustomerDiscovery from '@/components/pmf/PMFCustomerDiscovery';
-import ConceptRecruitment from '@/components/pmf/ConceptRecruitment';
 import PMFOutcomeCapture from '@/components/pmf/PMFOutcomeCapture';
-import type { PMFInterviewLeadSeed } from '@/components/pmf/PMFDiscoveryPipeline';
+import { AddPeople } from '@/components/pmf/lab/AddPeople';
+import { FindingsReview } from '@/components/pmf/lab/FindingsReview';
+import { Learned, Patterns, VerdictHistory } from '@/components/pmf/lab/Learned';
+import { NextConversation } from '@/components/pmf/lab/NextConversation';
+import { PmfSetupForm } from '@/components/pmf/lab/PmfSetupForm';
+import { Standing } from '@/components/pmf/lab/Standing';
 import { useLeanStartupStore } from '@/store/leanStartupStore';
-import { usePMFLab } from '@/hooks/usePMFLab';
+import { usePmfDecision } from '@/hooks/usePmfDecision';
+import { usePmfUserSurvey } from '@/hooks/usePmfUserSurvey';
 import { usePMFSurvey } from '@/hooks/usePMFSurvey';
-import { usePMFInterviews } from '@/hooks/usePMFInterviews';
-import { useCustomerDiscovery } from '@/hooks/useCustomerDiscovery';
+import { useDiscoveryLeads } from '@/hooks/useDiscoveryLeads';
+import { useMessaging } from '@/hooks/useMessaging';
 import { useAuth } from '@/contexts/AuthContext';
 import { usePlanAccess } from '@/hooks/usePlanAccess';
-import { useFeatureFlagEnabled } from '@/hooks/usePosthogFeatureFlag';
-import { isCompletionChainEnabled } from '@/lib/completionChain';
 import { normalizeStoredArtifact } from '@/lib/icpDraftArtifacts';
 import { getPublicTabConfig } from '@/config/publicTabVisibility';
 import { captureEvent, trackToolOpened } from '@/lib/analytics';
 import { supabase } from '@/integrations/supabase/client';
 import { ensurePrebuildContext, getPrebuildContext, listPrebuildContexts, type PrebuildValidationContext } from '@/lib/prebuildContext';
 import { evidenceCaseLabels } from '@/lib/evidenceCaseLabels';
-import { findJourneyHandoff, trackPrebuildLineageEvent } from '@/lib/journeyOutcomes';
-import { isPMFPathwayEnvironmentEnabled, PMF_PATHWAY_FEATURE_FLAG } from '@/lib/pmfPathwayRollout';
-import { countPmfSignals, formatPmfDecision, getPmfDecision, PMF_SIGNAL_THRESHOLDS } from '@/lib/pmfConfidence';
-import { FIRST_READ_INTERVIEWS, getPmfNextStep, getPmfStepStatuses, type PmfStepId } from '@/lib/pmfNextStep';
+import { consumeJourneyHandoff, findJourneyHandoff, trackPrebuildLineageEvent } from '@/lib/journeyOutcomes';
+import { markDiscoveryLeadsInterviewed, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
 import { publishPulseToolState } from '@/lib/pulseToolState';
 import { pmfLabPulseState } from '@/lib/pulseToolStates';
+import { CLAIM_TITLE, problemClaimsOpen } from '../../supabase/functions/_shared/pmf-claims';
+import { verdictWord } from '../../supabase/functions/_shared/pmf-findings';
+import { CLAIMS } from '../../supabase/functions/_shared/pmf-verdict';
+import { STATE_LABEL } from '@/components/pmf/lab/shared';
 
 const structuredData = [
   {
     '@context': 'https://schema.org',
     '@type': 'WebPage',
     name: 'PMF Lab',
-    description: 'Log customer conversations, ask product users one question, and get a clear verdict on whether to build.',
+    description: 'Find people to interview, keep what they told you, and see whether the evidence says build, narrow, pivot or stop.',
     url: 'https://creatives-takeover.com/pmf-lab',
   },
 ];
 
-const PURPOSE = 'Find out whether people want what you are building before you build more of it.';
+const PURPOSE = 'Talk to the right people, keep what they said, and see whether to build, narrow, pivot or stop.';
 
 export default function PMFLabPage() {
   const { user } = useAuth();
   const publicTab = getPublicTabConfig('/pmf-lab');
   const { hasAccess, upgradeTarget } = usePlanAccess('pmf_lab');
   const markToolUsed = useLeanStartupStore(s => s.markToolUsed);
-  const pathwayFlag = useFeatureFlagEnabled(PMF_PATHWAY_FEATURE_FLAG);
-  const pathwayEnabled = isPMFPathwayEnvironmentEnabled() && pathwayFlag === true;
-
   const [icpPersonaName, setIcpPersonaName] = useState<string | null>(null);
   const [icpIndustry, setIcpIndustry] = useState<string | null>(null);
-  const [icpProblem, setIcpProblem] = useState<string | null>(null);
   const [icpDraftId, setIcpDraftId] = useState<string | null>(null);
-  const [icpInterviewPlan, setIcpInterviewPlan] = useState<PMFIcpInterviewPlanItem[] | null>(null);
   const [waitlistProductName, setWaitlistProductName] = useState<string | null>(null);
-  const [mode, setMode] = useState<'score' | 'discover'>(
-    () => (new URLSearchParams(window.location.search).get('mode') === 'discover' ? 'discover' : 'score'),
-  );
-  const [interviewLeadSeed, setInterviewLeadSeed] = useState<PMFInterviewLeadSeed | null>(null);
   const [searchParams, setSearchParams] = useSearchParams();
   const outcomeAnalysisId = searchParams.get('outcome');
   const icpParam = searchParams.get('icp');
@@ -91,17 +81,18 @@ export default function PMFLabPage() {
   // Opening the idea's evidence case failed; without this the page spun forever.
   const [contextOpenFailed, setContextOpenFailed] = useState(false);
   const [contextOpenAttempt, setContextOpenAttempt] = useState(0);
-  // ?step=interviews is the conversation entry point ICP Builder links to.
-  const [activeStep, setActiveStep] = useState<PmfStepId | null>(
-    () => (new URLSearchParams(window.location.search).get('step') === 'interviews' ? 'talk' : null),
-  );
-  const [addRequest, setAddRequest] = useState(0);
+  const navigate = useNavigate();
+  const { startConversation } = useMessaging({ autoLoad: false });
+  const [chosenLeadId, setChosenLeadId] = useState<string | null>(null);
+  const [reviewing, setReviewing] = useState<{ id: string; left: { from: number; total: number } | null } | null>(null);
+  const [editingSetup, setEditingSetup] = useState(false);
+  const [demoUrl, setDemoUrl] = useState<string | null>(null);
   // Which workspace project the evidence case was last chosen for.
   const autoContextForRef = useRef<string | null>(null);
   const projectContext = useActiveProjectContext();
   const projectIcpId = projectContext.outcomes?.icpDraftId ?? null;
   const hubViewedRef = useRef(false);
-  const stepPanelRef = useRef<HTMLDivElement | null>(null);
+  const linkedRef = useRef<string | null>(null);
 
   const selectContext = (context: PrebuildValidationContext) => {
     setValidationContextId(context.id);
@@ -153,7 +144,7 @@ export default function PMFLabPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [icpParam, user, validationContextId, contextOpenAttempt]);
 
-  // Evidence never mixes across ideas: every interview, survey and score belongs to
+  // Evidence never mixes across ideas: every interview, survey and verdict belongs to
   // one case. Open the case for the workspace project's customer profile
   // (creating it if needed), and follow the project when the founder switches.
   // An explicit ?context= link is kept on first open.
@@ -223,7 +214,7 @@ export default function PMFLabPage() {
 
       let demoQuery = (supabase as any)
         .from('demo_studio_projects')
-        .select('id, name, updated_at')
+        .select('id, name, updated_at, slug, launch_published')
         .eq('owner_id', user.id)
         .eq('validation_context_id', validationContextId);
       if (demoProjectId) demoQuery = demoQuery.eq('id', demoProjectId);
@@ -243,15 +234,12 @@ export default function PMFLabPage() {
 
       setIcpDraftId(icpRow?.id ?? null);
       setIcpIndustry(icpRow?.industry ?? null);
-      setIcpProblem(icpRow?.business_description ?? null);
       // The stored artifact names the persona properly; target_audience is the fallback.
       const artifact = icpRow ? normalizeStoredArtifact(icpRow as never).artifact : null;
       setIcpPersonaName(artifact?.draftDocument.customer.personaName?.trim() || icpRow?.target_audience || null);
-      const plan = artifact?.draftDocument.decisionBrief?.interviewValidationPlan ?? null;
-      setIcpInterviewPlan(plan && plan.length > 0 ? plan : null);
-
-      const demoRow = demoRes.data as { id: string; name: string | null; updated_at: string | null } | null;
+      const demoRow = demoRes.data as { id: string; name: string | null; slug: string | null; launch_published: boolean | null } | null;
       setDemoProjectId(demoRow?.id ?? demoProjectId);
+      setDemoUrl(demoRow?.launch_published && demoRow.slug ? `${window.location.origin}/p/${encodeURIComponent(demoRow.slug)}` : null);
       setWaitlistProductName(demoRow?.name ?? context.label ?? null);
     };
     void loadContext();
@@ -274,7 +262,6 @@ export default function PMFLabPage() {
 
   const scope = validationContextId ? {
     validationContextId,
-    pathwayEnabled,
     contextStartedAt: contextStartedAt
       ?? contexts?.find((context) => context.id === validationContextId)?.created_at
       ?? null,
@@ -285,126 +272,87 @@ export default function PMFLabPage() {
     surveyId: survey?.id ?? null,
   } : null;
 
-  const interviewStore = usePMFInterviews(user?.id, validationContextId, originatingHandoffId);
+  const lab = usePmfDecision(user && hasAccess ? scope : null);
+  const { counts: surveyCounts, saveSeanEllis } = usePmfUserSurvey(validationContextId, originatingHandoffId);
+  const leadsApi = useDiscoveryLeads(Boolean(user && hasAccess && validationContextId), validationContextId);
+  const { setup, conversations, view } = lab;
+  const tested = Boolean(setup) && !problemClaimsOpen(Object.fromEntries(CLAIMS.map((key) => [key, view.result.claims[key].state])));
+  // Findings nobody has checked yet come first: they are not counted until then.
+  const waiting = conversations.find((row) => lab.items.some((item) => item.interview_id === row.id && item.status === 'suggested'));
+  const reviewId = reviewing?.id ?? null;
+  const reviewed = conversations.find((row) => row.id === reviewId) ?? null;
 
-  // Production PMF Lab path: score evidence via pmf-evidence-scorer.
-  const {
-    phase,
-    analysis,
-    analysisId,
-    isSaving,
-    isExporting,
-    evidence,
-    trend,
-    runAnalysis,
-    reScore,
-    saveReport,
-    saveSeanEllis,
-    exportReport,
-    resetToIntake,
-  } = usePMFLab(scope);
+  const scrollTo = (id: string) => window.setTimeout(() => {
+    const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  }, 80);
 
-  const { discovery, loadDiscovery } = useCustomerDiscovery(validationContextId, originatingHandoffId);
-  const customerDiscoverySignals =
-    (discovery?.painPoints.length ?? 0) +
-    (discovery?.people.length ?? 0) +
-    (discovery?.communities.length ?? 0) +
-    (discovery?.threads.length ?? 0);
+  // Another idea has its own people and conversations.
+  useEffect(() => { setChosenLeadId(null); setReviewing(null); setEditingSetup(false); }, [validationContextId]);
 
-  const interviewCount = interviewStore.interviews.length;
-  const surveyResponses = surveyAggregate.total || evidence?.survey_results_count || 0;
-  const signalCount = countPmfSignals({ interviews: interviewCount, surveyResponses, demoBehaviors: analysis?.demoEvidence?.answers, demoEmails: analysis?.demoEvidence?.signups });
-  const hasResult = Boolean(analysis) || trend.length > 0;
-  const progress = { interviewCount, hasSurvey: Boolean(survey), surveyResponses, hasResult };
-  const nextStep = getPmfNextStep(progress);
-  const statuses = getPmfStepStatuses(progress);
-  const shownStep = activeStep ?? nextStep.step;
-
-  const lastScore = trend.length > 0 ? trend[trend.length - 1].score : null;
-  const steps: ToolStep<PmfStepId>[] = useMemo(() => [
-    {
-      id: 'talk',
-      label: 'Talk to customers',
-      detail: interviewCount >= FIRST_READ_INTERVIEWS ? `${interviewCount} conversations` : `${interviewCount} of ${FIRST_READ_INTERVIEWS} logged`,
-      status: statuses.talk,
-    },
-    {
-      id: 'ask',
-      label: 'Ask product users',
-      detail: survey ? `${surveyResponses} answer${surveyResponses === 1 ? '' : 's'}` : 'Not started',
-      status: statuses.ask,
-    },
-    {
-      id: 'verdict',
-      label: 'Get your verdict',
-      detail: lastScore !== null
-        ? `${formatPmfDecision(getPmfDecision(lastScore))}, ${Math.round(lastScore)}/100`
-        : `${signalCount} of ${PMF_SIGNAL_THRESHOLDS.decisionGrade} signals`,
-      status: statuses.verdict,
-    },
-  ], [interviewCount, lastScore, signalCount, statuses.ask, statuses.talk, statuses.verdict, survey, surveyResponses]);
+  // Links from other tools: a person (?lead=), the people list (?mode=discover)
+  // or the place to add a conversation (?step=interviews).
+  const leadParam = searchParams.get('lead');
+  useEffect(() => {
+    if (lab.status !== 'ready' || !setup || !leadsApi.loaded || linkedRef.current === validationContextId) return;
+    linkedRef.current = validationContextId;
+    if (leadParam && leadsApi.leads.some((lead) => lead.id === leadParam)) setChosenLeadId(leadParam);
+    else if (searchParams.get('mode') === 'discover') scrollTo('pmf-people');
+    else if (searchParams.get('step') === 'interviews') scrollTo('pmf-add-conversation');
+  }, [lab.status, leadParam, leadsApi.leads, leadsApi.loaded, searchParams, setup, validationContextId]);
 
   useEffect(() => {
-    if (!user || !hasAccess || phase !== 'intake' || mode !== 'score' || hubViewedRef.current) return;
-    captureEvent('pmf_evidence_hub_viewed', {
-      saved_interviews: interviewCount,
-      survey_responses: surveyAggregate.total,
-      has_survey: Boolean(survey),
-      customer_discovery_signals: customerDiscoverySignals,
-      next_step: nextStep.step,
-    });
+    if (lab.status !== 'ready' || hubViewedRef.current) return;
     hubViewedRef.current = true;
-  }, [customerDiscoverySignals, hasAccess, interviewCount, mode, nextStep.step, phase, survey, surveyAggregate.total, user]);
+    captureEvent('pmf_evidence_hub_viewed', { saved_interviews: conversations.length, confirmed: Boolean(setup), verdict: view.result.verdict, survey_responses: surveyAggregate.total });
+  }, [conversations.length, lab.status, setup, surveyAggregate.total, view.result.verdict]);
 
-  // Pulse's view of the lab: the open step and the evidence counts the stepper shows.
+  // What Pulse may know about this screen: states and counts, never names or quotes.
   useEffect(() => {
-    publishPulseToolState(pmfLabPulseState({ openStep: shownStep, nextStepTitle: nextStep.title, interviewsLogged: interviewCount,
-      interviewsForFirstRead: FIRST_READ_INTERVIEWS, surveyCreated: Boolean(survey), surveyResponses, hasVerdict: hasResult, lastScore }));
-  }, [shownStep, nextStep.title, interviewCount, survey, surveyResponses, hasResult, lastScore]);
+    if (lab.status !== 'ready') return;
+    publishPulseToolState(pmfLabPulseState({
+      confirmed: Boolean(setup), customer: setup?.customer ?? null, conversations: conversations.length,
+      toCheck: lab.items.filter((item) => item.status === 'suggested').length, peopleToContact: leadsApi.leads.filter((lead) => lead.status === 'new' || lead.status === 'saved').length,
+      verdict: verdictWord(view.result.verdict), firm: view.result.firm, confidence: view.result.confidence, missing: view.result.missing[0] ?? null,
+      claims: CLAIMS.map((key) => `${CLAIM_TITLE[key]}: ${STATE_LABEL[view.result.claims[key].state].toLowerCase()}`),
+    }));
+  }, [conversations.length, lab.items, lab.status, leadsApi.leads, setup, view.result]);
   useEffect(() => () => publishPulseToolState(null), []);
 
-  // Keep the per-case Sean Ellis evidence in sync with real survey responses, so the
-  // 40% metric, the signal count and the score all reflect verified data.
+  // Keep the saved survey counts in step with real answers.
   useEffect(() => {
-    if (surveyAggregate.total > 0) {
-      void saveSeanEllis(
-        { very: surveyAggregate.very, somewhat: surveyAggregate.somewhat, not: surveyAggregate.not },
-        { silent: true },
-      );
-    }
+    if (surveyAggregate.total > 0) void saveSeanEllis({ very: surveyAggregate.very, somewhat: surveyAggregate.somewhat, not: surveyAggregate.not }, { silent: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [surveyAggregate.total, surveyAggregate.very, surveyAggregate.somewhat, surveyAggregate.not]);
 
-  const showStep = (step: PmfStepId) => {
-    setActiveStep(step);
-    requestAnimationFrame(() => stepPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  const openReview = (id: string, left: { from: number; total: number } | null = null) => {
+    setReviewing({ id, left });
+    scrollTo('pmf-review');
   };
-
-  const handleCreateSurvey = () => {
-    void createAndPublishSurvey({
-      productName: waitlistProductName ?? undefined,
-      audience: icpPersonaName ?? undefined,
-    });
-  };
-
-  const runNextStep = () => {
-    if (nextStep.step === 'talk') {
-      setActiveStep('talk');
-      setAddRequest((count) => count + 1);
-      return;
+  const onRead = (interviewId: string, left: { from: number; total: number } | null, leadId: string | null) => {
+    openReview(interviewId, left);
+    setChosenLeadId(null);
+    if (leadId && user) void markDiscoveryLeadsInterviewed(user.id, [leadId]).then(() => leadsApi.reload()).catch((error) => console.warn('The person was not moved to Interviewed:', error));
+    if (validationContextId && originatingHandoffId && conversations.length === 0) {
+      void consumeJourneyHandoff(originatingHandoffId, interviewId).then(() => trackPrebuildLineageEvent('prebuild_handoff_consumed', {
+        validationContextId, handoffId: originatingHandoffId, sourceTool: 'demo_studio', destinationTool: 'pmf_lab', artifactId: interviewId,
+      })).catch(() => undefined);
     }
-    if (nextStep.step === 'ask') {
-      showStep('ask');
-      if (!survey) handleCreateSurvey();
-      else void copySurveyLink(surveyShareUrl);
-      return;
-    }
-    showStep('verdict');
   };
-
-  const handleModeChange = (nextMode: 'score' | 'discover') => {
-    if (nextMode === 'score') void loadDiscovery();
-    setMode(nextMode);
+  const readRest = async () => {
+    if (!reviewing?.left) return;
+    const read = await lab.readAgain(reviewing.id, reviewing.left.from);
+    setReviewing({ id: reviewing.id, left: read.readParts < read.totalParts ? { from: read.readParts, total: read.totalParts } : null });
+  };
+  const openChat = async (lead: PMFDiscoveryLead) => {
+    const conversationId = lead.platform_user_id ? await startConversation(lead.platform_user_id) : null;
+    if (conversationId) navigate(`/messages?conversationId=${conversationId}`);
+  };
+  const recordOutcome = (analysisId: string) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('outcome', analysisId);
+    setSearchParams(next, { replace: true });
+    scrollTo('pmf-outcome');
   };
 
   const pageStructuredData = [
@@ -472,9 +420,9 @@ export default function PMFLabPage() {
           <DialogHeader>
             <DialogTitle>Start a new idea</DialogTitle>
             <DialogDescription>
-              Only for testing a different idea. Each idea keeps its own conversations, survey and verdict,
+              Only for testing a different idea. Each idea keeps its own people, conversations and verdict,
               {currentCaseName ? <> so everything you logged stays with <span className="font-medium text-foreground">{currentCaseName}</span>.</> : ' so nothing you logged is moved.'}
-              {' '}To add a conversation to the current idea, close this and use Talk to customers.
+              {' '}To add a conversation to the current idea, close this and paste it on the page.
             </DialogDescription>
           </DialogHeader>
           <div className="mt-4 space-y-2">
@@ -522,154 +470,82 @@ export default function PMFLabPage() {
       );
     }
 
-    if (mode === 'discover') {
+    if (lab.status === 'failed') {
       return (
-        <div className="space-y-4">
-          <Button type="button" variant="ghost" onClick={() => handleModeChange('score')} className="-ml-3">
-            <ArrowLeft className="mr-1.5 h-4 w-4" aria-hidden="true" />
-            Back to your evidence
-          </Button>
-          {isCompletionChainEnabled() && (
-            <ConceptRecruitment key={validationContextId} contextId={validationContextId} projectId={demoProjectId} audience={icpPersonaName} problem={icpProblem} />
-          )}
+        <div role="alert" className="flex flex-wrap items-center gap-3 text-muted-foreground">
+          We could not load your conversations.
+          <Button type="button" size="sm" variant="outline" onClick={() => void lab.reload()}>Try again</Button>
+        </div>
+      );
+    }
+    if (lab.status === 'loading' || !leadsApi.loaded) {
+      return <div className="flex items-center gap-2 text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Opening your conversations…</div>;
+    }
+
+    const outcome = outcomeAnalysisId && (
+      <section id="pmf-outcome" className="scroll-mt-28 space-y-3">
+        <h2 className="font-space-grotesk text-xl font-semibold text-foreground">Tell us what happened with your idea</h2>
+        <PMFOutcomeCapture analysisId={outcomeAnalysisId} />
+      </section>
+    );
+    if (!setup || editingSetup) {
+      return <>{outcome}<PmfSetupForm key={validationContextId} lab={lab} contextId={validationContextId!} onDone={() => setEditingSetup(false)} onCancel={setup ? () => setEditingSetup(false) : undefined} /></>;
+    }
+
+    const lastPerson = conversations.length ? conversations[conversations.length - 1].interviewee_name : null;
+    return (
+      <>
+        {outcome}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-foreground">Testing <strong className="font-semibold">{setup.topic}</strong> with <strong className="font-semibold">{setup.customer}</strong></p>
+          <Button type="button" variant="ghost" size="sm" onClick={() => setEditingSetup(true)}><Pencil className="mr-1.5 h-4 w-4" aria-hidden="true" />Change what you are testing</Button>
+        </div>
+
+        {waiting && !reviewed && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
+            <p>What {waiting.interviewee_name} told you is not counted yet.</p>
+            <Button type="button" onClick={() => openReview(waiting.id)}>Check it now</Button>
+          </div>
+        )}
+        {reviewed && <FindingsReview lab={lab} conversation={reviewed} left={reviewing?.left ?? null} onReadRest={readRest} onClose={() => { setReviewing(null); scrollTo('pmf-standing'); }} />}
+
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+          <NextConversation key={validationContextId} lab={lab} setup={setup} leadsApi={leadsApi} chosenId={chosenLeadId} onChoose={setChosenLeadId}
+            onFindPeople={() => scrollTo('pmf-people')} onRead={onRead} demoUrl={demoUrl} onOpenChat={(lead) => void openChat(lead)} />
+          <div className="min-w-0 space-y-6">
+            <Standing lab={lab} setup={setup} contextId={validationContextId} icpAnalysisId={icpDraftId} onRecordOutcome={recordOutcome} />
+            <Learned lab={lab} setup={setup} onReview={openReview} />
+          </div>
+        </div>
+
+        <Patterns lab={lab} />
+
+        <div id="pmf-people" className="scroll-mt-28 space-y-6">
+          <AddPeople key={`add-${validationContextId}`} contextId={validationContextId} setup={setup} leads={leadsApi.leads} demoProjectId={demoProjectId} lastPerson={lastPerson} onAdded={leadsApi.reload} />
           <PMFCustomerDiscovery
             key={validationContextId}
             validationContextId={validationContextId}
             originatingHandoffId={originatingHandoffId}
             defaultProductName={waitlistProductName}
-            defaultTargetAudience={icpPersonaName}
+            defaultTargetAudience={setup.customer}
             defaultIndustry={icpIndustry}
-            defaultProblem={icpProblem}
-            onCompleted={() => void loadDiscovery()}
-            interviewsLogged={interviewCount}
-            focusLeadId={searchParams.get('lead')}
-            onOpenEvidence={() => handleModeChange('score')}
-            onLogInterview={(seed) => {
-              setInterviewLeadSeed(seed);
-              setMode('score');
-              setActiveStep('talk');
-            }}
+            defaultProblem={setup.problem}
+            interviewsLogged={conversations.length}
+            focusLeadId={leadParam}
+            leadsApi={leadsApi}
+            groups={setup.groups}
+            invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: setup.bookingUrl, demoUrl, problemTested: tested }}
+            onOpenEvidence={() => scrollTo('pmf-learned')}
+            onLogInterview={(seed) => { setChosenLeadId(seed.sourceLeadId); scrollTo('pmf-add-conversation'); }}
           />
         </div>
-      );
-    }
 
-    if (phase === 'analyzing') {
-      return (
-        <div className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-6 text-sm text-muted-foreground">
-          <Loader2 className="h-5 w-5 animate-spin text-primary" aria-hidden="true" />
-          Reading your conversations and survey answers. This usually takes under a minute.
-        </div>
-      );
-    }
+        <VerdictHistory lab={lab} />
 
-    if (phase === 'results' && analysis) {
-      return (
-        <div className="space-y-6">
-          <PMFVerdictSummary
-            analysis={analysis}
-            analysisId={analysisId}
-            validationContextId={validationContextId}
-            icpAnalysisId={icpDraftId}
-            pathwayEnabled={pathwayEnabled}
-            isSaving={isSaving}
-            isExporting={isExporting}
-            onBackToEvidence={resetToIntake}
-            onSave={saveReport}
-            onExport={exportReport}
-          />
-          <DashboardDisclosure title="Full report" summary="Scores by area, every objection and signal, and recommended experiments.">
-            <PMFReadinessReport
-              analysis={analysis}
-              analysisId={analysisId}
-              isSaving={isSaving}
-              isExporting={isExporting}
-              evidence={evidence}
-              trend={trend}
-              onSave={saveReport}
-              onExport={exportReport}
-              onReanalyze={resetToIntake}
-              onReScore={reScore}
-              onFindCustomers={() => setMode('discover')}
-              surveyAggregate={surveyAggregate}
-              customerDiscoverySignalCount={customerDiscoverySignals}
-              validationContextId={validationContextId}
-              icpAnalysisId={icpDraftId}
-              pathwayEnabled={pathwayEnabled}
-            />
-          </DashboardDisclosure>
-        </div>
-      );
-    }
-
-    // On the verdict step the form's own button is the action, so the card is not repeated.
-    const showNextStepCard = !(shownStep === 'verdict' && nextStep.step === 'verdict');
-
-    return (
-      <>
-        {outcomeAnalysisId && (
-          <div className="space-y-3">
-            <h2 className="text-lg font-semibold text-foreground">Tell us what happened with your idea</h2>
-            <PMFOutcomeCapture analysisId={outcomeAnalysisId} />
-          </div>
-        )}
-
-        {showNextStepCard && (
-          <NextStepCard
-            title={nextStep.title}
-            reason={nextStep.reason}
-            cta={nextStep.step === 'ask' && isCreatingSurvey ? 'Creating survey…' : nextStep.cta}
-            disabled={nextStep.step === 'ask' && isCreatingSurvey}
-            onAction={runNextStep}
-            secondary={nextStep.step === 'talk' ? (
-              <Button type="button" variant="link" className="px-0" onClick={() => handleModeChange('discover')}>
-                Find people to talk to
-              </Button>
-            ) : null}
-          />
-        )}
-
-        <ToolStepper steps={steps} activeId={shownStep} onSelect={showStep} />
-
-        <div ref={stepPanelRef} className="scroll-mt-28">
-          {shownStep === 'talk' && (
-            <PMFConversationsStep
-              interviews={interviewStore.interviews}
-              icpDraftId={icpDraftId}
-              icpInterviewPlan={icpInterviewPlan}
-              addRequest={addRequest}
-              leadSeed={interviewLeadSeed}
-              showAddButton={nextStep.step !== 'talk'}
-              onSaveInterview={interviewStore.saveInterview}
-              onDeleteInterview={interviewStore.deleteInterview}
-              onImportInterviews={interviewStore.saveMany}
-              onFindPeople={() => handleModeChange('discover')}
-              onUseSurvey={() => showStep('ask')}
-            />
-          )}
-          {shownStep === 'ask' && (
-            <PMFSurveyStep
-              survey={survey}
-              aggregate={surveyAggregate}
-              shareUrl={surveyShareUrl}
-              evidence={evidence}
-              onSaveManualCounts={saveSeanEllis}
-            />
-          )}
-          {shownStep === 'verdict' && (
-            <PMFVerdictStep
-              interviews={interviewStore.interviews}
-              surveyResponses={surveyResponses}
-              signalCount={signalCount}
-              onSubmit={(answers) => runAnalysis(answers, {
-                businessContext: {
-                  productName: waitlistProductName ?? undefined,
-                  targetAudience: icpPersonaName ?? undefined,
-                },
-              })}
-            />
-          )}
-        </div>
+        <DashboardDisclosure title="I already have users" summary="Ask them one question: how would they feel if they could no longer use it?">
+          <PMFSurveyStep survey={survey} aggregate={surveyAggregate} shareUrl={surveyShareUrl} evidence={surveyCounts} onSaveManualCounts={saveSeanEllis}
+            isCreating={isCreatingSurvey} onCreate={() => void createAndPublishSurvey({ productName: waitlistProductName ?? undefined, audience: setup.customer })} />
+        </DashboardDisclosure>
       </>
     );
   };
@@ -678,8 +554,8 @@ export default function PMFLabPage() {
     <div className="min-h-screen bg-background">
       <SEO
         title="PMF Lab | Creatives Takeover"
-        description="Log customer conversations, ask product users one question, and get a clear verdict on whether to build, narrow, pivot or stop."
-        keywords="product market fit, PMF score, startup validation, customer evidence, lean startup"
+        description="Find people to interview, keep what they told you, and see whether the evidence says build, narrow, pivot or stop."
+        keywords="product market fit, customer discovery, customer interviews, startup validation, customer evidence, lean startup"
         url="/pmf-lab"
         structuredData={pageStructuredData}
       />
@@ -690,6 +566,7 @@ export default function PMFLabPage() {
           title="PMF Lab"
           purpose={PURPOSE}
           theme="pmf"
+          wide
           outcomeTool="pmf"
           wallpaper={<PMFLabWallpaper />}
           headerArt={<PMFLabChart />}
@@ -704,12 +581,12 @@ export default function PMFLabPage() {
                 showPricingCta={publicTab.showPricingCta}
               >
                 <div className="rounded-xl border border-border/60 bg-card p-6">
-                  <h2 className="text-xl font-semibold text-foreground">Three steps to a clear answer</h2>
+                  <h2 className="text-xl font-semibold text-foreground">Three steps to a decision</h2>
                   <ol className="mt-4 grid gap-3 sm:grid-cols-3">
                     {[
-                      ['Talk to customers', 'Log what real people told you.'],
-                      ['Ask product users', 'Share one question about your product.'],
-                      ['Get your verdict', 'Build, narrow, pivot or stop, with the reasons.'],
+                      ['Find people', 'Start with who you know, then search for people who describe the problem.'],
+                      ['Talk to them', 'Get five questions to ask, then paste the transcript or your notes.'],
+                      ['See where you stand', 'Build, narrow, pivot or stop, with the evidence for and against.'],
                     ].map(([title, body], index) => (
                       <li key={title} className="rounded-lg border border-border/60 p-4">
                         <p className="text-sm font-medium text-foreground">{index + 1}. {title}</p>

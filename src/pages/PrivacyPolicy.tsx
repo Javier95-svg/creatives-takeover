@@ -126,6 +126,7 @@ const PrivacyPolicy = () => {
         <p>Creatives Takeover helps founders and builders start and test projects. To do that, we process the information you enter so the tools can work.</p>
         <ul>
           <li>When you use an AI feature, we send the text needed for that request to the AI provider that generates the result (listed in section 6). We do not use your workspace content to train AI models of our own.</li>
+          <li><strong>Customer interviews in PMF Lab:</strong> transcripts and notes you paste are read by AI models at Lovable and Groq to find quotes, and are not sent to Google. Only you can open them, and you can delete a transcript or a whole conversation at any time. Program staff see counts, never what was said. Tell the person you interview that you keep notes and how you use them.</li>
           <li>Your private workspace content is not made public unless you choose to share it through a public or community feature.</li>
           <li>Community posts, public profile fields, mentor listings, and similar public-facing materials are visible to other users as part of the service.</li>
           <li><strong>Founder ID:</strong> once you fill it in, your Founder ID is a public page at /@username and can appear in search engines such as Google. You can turn this off with &ldquo;Show my Founder ID in search engines&rdquo; when you edit your profile.</li>
@@ -278,6 +279,7 @@ const PrivacyPolicy = () => {
           <li><strong>Reports and account safety:</strong> a report includes a copy of the reported content and, for a message, up to two messages before and two after it. Closed reports are deleted after 12 months, and counts used for daily limits after 30 days. We keep a record of moderation decisions and their reasons, including after an account is deleted, to handle appeals and repeat abuse.</li>
           <li><strong>Discovery Call attendance evidence:</strong> derived timing and count metadata is kept with the booking record only as long as reasonably necessary for support, disputes, financial administration, and legal obligations.</li>
           <li><strong>Public content:</strong> may remain visible until removed by you, by us, or as part of ordinary platform moderation.</li>
+          <li><strong>People on your PMF Lab interview list:</strong> people you never heard back from are deleted 90 days after the last change; transcripts and findings stay until you delete them or your account.</li>
           <li><strong>Customer research results:</strong> research runs and the companies found are deleted 12 months after they were last used; cached copies of company web pages after 90 days; all of it when the founder&apos;s account is deleted.</li>
         </ul>
       </LegalSection>

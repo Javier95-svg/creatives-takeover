@@ -13,7 +13,7 @@ export const PEDIA_TOPICS: PediaTopic[] = [
       "Validation is the work of finding out whether a specific group of people has a problem painful enough to act on, before you spend months building. It is not asking friends whether they like the idea. It is watching what people already do: the workarounds they rely on, the money and time they spend, and whether they take a small step when you offer a better way. The entries below cover the methods founders use most, from customer interviews and waitlists to product-market fit surveys, and the signals that tell you when to keep going, narrow the idea or stop. Read them in order if you are starting out, or jump to the one that matches the decision in front of you.",
     tools: [
       { href: "/validate", label: "Validate", description: "A structured validation plan for testing demand and gathering evidence." },
-      { href: "/pmf-lab", label: "PMF Lab", description: "Score the demand evidence you have collected." },
+      { href: "/pmf-lab", label: "PMF Lab", description: "Turn customer conversations into a build, narrow, pivot or stop verdict." },
       { href: "/decision-sprint", label: "Decision Sprint", description: "Compare ideas side by side against the same criteria." },
     ],
   },

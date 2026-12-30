@@ -842,27 +842,27 @@ export const INDEXABLE_ROUTES = [
   },
   {
     path: "/pmf-lab",
-    title: "Product-Market Fit Score Tool | PMF Lab | Creatives Takeover",
+    title: "Customer Discovery & Product-Market Fit Tool | PMF Lab",
     description:
-      "Score product-market fit readiness with customer evidence, validation signals, and practical recommendations before building your startup.",
+      "Find people to interview, turn what they say into evidence with quotes, and see whether to build, narrow, pivot or stop. Conversations and verdicts are free.",
     changefreq: "weekly",
     priority: 0.8,
-    heroHeading: "Product-Market Fit Score Tool",
+    heroHeading: "Customer discovery that ends in a decision",
     heroCopy:
-      "Review your waitlist, interviews, and demand signals, then get a clearer product-market fit score before you commit to building.",
-    updatedLabel: "March 2026",
+      "Find people to interview, keep what they told you, and see whether the evidence says build, narrow, pivot or stop.",
+    updatedLabel: "December 2026",
     sections: [
       {
-        heading: "What PMF Lab measures",
-        copy: "PMF Lab scores the strength of your demand evidence, not just your confidence. It looks at customer signals, urgency, traction, and how clearly the pain shows up in the market.",
+        heading: "What PMF Lab weighs",
+        copy: "PMF Lab tests five claims: the problem is real, people act on it, today's options fall short, they would give something up for a solution, and your answer fits. What people did counts far more than what they say they would do.",
       },
       {
         heading: "When to use it",
-        copy: "Use it before building a new MVP, before raising money on a weak story, or when you need to know whether current traction is strong enough to justify product development.",
+        copy: "Use it before you build, or when you are unsure which customers to focus on. You do not need a product: start with people you know and ask for introductions.",
       },
       {
         heading: "What the output gives you",
-        copy: "You get a readiness score, practical recommendations, and a clearer decision on whether to build now or keep iterating on validation.",
+        copy: "You get a Build, Narrow, Pivot or Stop verdict, marked provisional or firm, with the evidence for and against, what is missing and what could change it. When there is too little evidence, it says so.",
       },
     ],
   },

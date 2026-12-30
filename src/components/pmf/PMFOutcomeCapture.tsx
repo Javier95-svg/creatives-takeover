@@ -24,14 +24,12 @@ const OUTCOME_OPTIONS = [
 
 interface PMFOutcomeCaptureProps {
   analysisId: string;
-  predictedScore?: number;
   predictedVerdict?: string;
   onSubmitted?: () => void;
 }
 
 const PMFOutcomeCapture: React.FC<PMFOutcomeCaptureProps> = ({
   analysisId,
-  predictedScore,
   predictedVerdict,
   onSubmitted,
 }) => {
@@ -54,7 +52,6 @@ const PMFOutcomeCapture: React.FC<PMFOutcomeCaptureProps> = ({
     try {
       const outcome_details: Record<string, unknown> = {};
       if (notes) outcome_details.notes = notes;
-      if (predictedScore !== undefined) outcome_details.predictedScore = predictedScore;
       if (predictedVerdict) outcome_details.predictedVerdict = predictedVerdict;
 
       const { error } = await supabase
@@ -93,7 +90,7 @@ const PMFOutcomeCapture: React.FC<PMFOutcomeCaptureProps> = ({
       <div className="rounded-2xl border border-success/25 bg-success/5 p-5 flex items-center gap-3">
         <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
         <p className="text-sm text-foreground">
-          Thanks — your outcome was recorded. It helps calibrate how accurate PMF Lab's scores are.
+          Thanks — your outcome was recorded. It helps us check how often PMF Lab's verdicts were right.
         </p>
       </div>
     );
@@ -106,7 +103,7 @@ const PMFOutcomeCapture: React.FC<PMFOutcomeCaptureProps> = ({
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/70">What happened with this idea?</p>
       </div>
       <p className="text-sm text-muted-foreground">
-        Come back whenever you have an update. Telling us the real outcome is how PMF Lab learns whether its scores were right.
+        Come back whenever you have an update. Telling us the real outcome helps us check whether PMF Lab's verdicts were right.
       </p>
 
       <div className="space-y-1.5">
@@ -120,7 +117,7 @@ const PMFOutcomeCapture: React.FC<PMFOutcomeCaptureProps> = ({
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs">How accurate was your PMF score? (optional)</Label>
+        <Label className="text-xs">How right was your verdict? (optional)</Label>
         <div className="flex items-center gap-1">
           {[1, 2, 3, 4, 5].map((n) => (
             <button key={n} type="button" onClick={() => setAccuracy(n)} aria-label={`${n} out of 5`}>

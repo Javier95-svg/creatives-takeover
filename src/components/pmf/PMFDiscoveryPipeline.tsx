@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  BellRing, Check, Copy, Download, ExternalLink, History, Loader2, MessageSquareText, MoreHorizontal, NotebookPen, Send, X,
+  BellRing, Check, Copy, Download, ExternalLink, History, Loader2, MessageSquareText, MoreHorizontal, NotebookPen, X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/components/ui/badge';
@@ -12,17 +12,17 @@ import {
 import { Input } from '@/components/ui/input';
 import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDiscoveryLeads } from '@/hooks/useDiscoveryLeads';
 import { useMessaging } from '@/hooks/useMessaging';
-import type { PMFValidationStage } from '@/hooks/useCustomerDiscovery';
 import { captureEvent } from '@/lib/analytics';
 import {
-  CONVERSATION_TABS, conversationProgress, DEFAULT_FOLLOW_UP_DAYS, FOLLOW_UP_OPTIONS, followUpDate, followUpLabel,
+  CONVERSATION_TABS, conversationProgress, DEFAULT_FOLLOW_UP_DAYS, followUpDate, followUpLabel,
   followUpState, groupConversations, nextAction, STATUS_LABEL, tabFor, type ConversationTab,
 } from '@/lib/pmfConversations';
-import { followUpMessage, outreachMessage } from '@/lib/pmfDiscoveryOutreach';
+import { followUpMessage } from '@/lib/pmfDiscoveryOutreach';
+import { fitReasons, outreachAdvice, PEOPLE_AT_A_TIME, rankPeople } from '@/lib/pmfPeople';
+import { InvitationComposer, type InvitationContext } from '@/components/pmf/lab/InvitationComposer';
 import {
   discoveryLeadsCsv, fetchLeadActivities, leadDisplayHandle, LEAD_SOURCE_LABEL, logDiscoveryLeadActivity,
   type PMFDiscoveryLead, type PMFDiscoveryLeadActivityType, type PMFDiscoveryLeadSource,
@@ -53,6 +53,8 @@ export interface PMFInterviewLeadSeed {
   source?: string;
 }
 
+const DEFAULT_INVITATION: InvitationContext = { topic: 'this problem', customer: 'people like you', problemTested: false };
+
 /** Filters only help once the list is long; below this they are noise. */
 const FILTER_THRESHOLD = 10;
 
@@ -65,8 +67,8 @@ const communityLabel = (lead: PMFDiscoveryLead) =>
  * are; everything else sits in the "⋯" menu.
  */
 export default function PMFDiscoveryPipeline({
-  api, onLogInterview, onOpenEvidence, interviewsLogged = 0, focusLeadId = null, stage = 'problem_discovery',
-  messageTemplate, demoUrl, latestDiscoveryId = null, showToContactSignal = 0,
+  api, onLogInterview, onOpenEvidence, interviewsLogged = 0, focusLeadId = null,
+  invitation = DEFAULT_INVITATION, groups: customerGroups = [], latestDiscoveryId = null, showToContactSignal = 0,
 }: {
   /** The list and its actions, owned by the page so the layout can follow it. */
   api: ReturnType<typeof useDiscoveryLeads>;
@@ -74,9 +76,10 @@ export default function PMFDiscoveryPipeline({
   onOpenEvidence?: () => void;
   interviewsLogged?: number;
   focusLeadId?: string | null;
-  stage?: PMFValidationStage;
-  messageTemplate?: string | null;
-  demoUrl?: string | null;
+  /** What every invitation is about, from the idea's setup. */
+  invitation?: InvitationContext;
+  /** The customer groups being tested, best match first. */
+  groups?: string[];
   /** People from this search are marked "From your latest search". */
   latestDiscoveryId?: string | null;
   /** Bumped after a search so the list opens on To contact. */
@@ -95,8 +98,7 @@ export default function PMFDiscoveryPipeline({
   const [query, setQuery] = useState('');
   const [sourceFilter, setSourceFilter] = useState<'all' | PMFDiscoveryLeadSource>('all');
   const [composing, setComposing] = useState<string | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [followUpDays, setFollowUpDays] = useState<Record<string, number>>({});
+  const [showAll, setShowAll] = useState(false);
   const [noteOpen, setNoteOpen] = useState<string | null>(null);
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
   const [timelineOpen, setTimelineOpen] = useState<string | null>(null);
@@ -113,7 +115,10 @@ export default function PMFDiscoveryPipeline({
   }), [leads, query, sourceFilter]);
   const { groups, dismissed } = useMemo(() => groupConversations(filtered), [filtered]);
   const progress = useMemo(() => conversationProgress(leads, interviewsLogged), [interviewsLogged, leads]);
-  const visible = showDismissed ? dismissed : groups[tab];
+  const advice = outreachAdvice(leads);
+  const inTab = showDismissed ? dismissed : tab === 'to_contact' ? rankPeople(groups.to_contact, customerGroups) : groups[tab];
+  // Ten at a time, so writing to them stays personal.
+  const visible = showAll || showDismissed ? inTab : inTab.slice(0, PEOPLE_AT_A_TIME);
 
   // A reminder link (?lead=) opens the person's tab and brings them into view.
   useEffect(() => {
@@ -141,10 +146,6 @@ export default function PMFDiscoveryPipeline({
     }
   };
 
-  const draftFor = (lead: PMFDiscoveryLead) => drafts[lead.id] ?? outreachMessage({
-    stage, name: leadDisplayHandle(lead), community: communityLabel(lead), template: messageTemplate, demoUrl,
-  });
-
   const copyText = async (lead: PMFDiscoveryLead, text: string, activity?: PMFDiscoveryLeadActivityType) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -161,14 +162,10 @@ export default function PMFDiscoveryPipeline({
     if (conversationId) navigate(`/messages?conversationId=${conversationId}`);
   };
 
-  const sent = (lead: PMFDiscoveryLead) => {
-    const days = followUpDays[lead.id] ?? DEFAULT_FOLLOW_UP_DAYS;
-    const when = days > 0 ? followUpDate(days) : null;
-    void run(lead.id, async () => {
-      await markContacted(lead.id, when);
-      setComposing(null);
-      captureEvent('pmf_discovery_marked_contacted', { follow_up_days: days });
-    }, when ? `Moved to Contacted. We'll remind you ${FOLLOW_UP_OPTIONS.find((option) => option.days === days)?.label ?? 'later'}.` : 'Moved to Contacted.');
+  const sent = async (lead: PMFDiscoveryLead, when: Date | null) => {
+    await markContacted(lead.id, when);
+    setComposing(null);
+    captureEvent('pmf_discovery_marked_contacted', { follow_up_days: when ? Math.round((when.getTime() - Date.now()) / 86_400_000) : 0 });
   };
 
   const primary = (lead: PMFDiscoveryLead) => {
@@ -227,8 +224,8 @@ export default function PMFDiscoveryPipeline({
     <section aria-labelledby="conversations-title" className="space-y-4 rounded-2xl border border-border/60 bg-background/70 p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h3 id="conversations-title" className="font-semibold">Your conversations</h3>
-          <p className="text-xs text-muted-foreground">Everyone you find lands here. Work through them one step at a time.</p>
+          <h3 id="conversations-title" className="font-space-grotesk text-xl font-semibold">Your people</h3>
+          <p className="text-xs text-muted-foreground">Everyone you add or find is here, best fit first, with the reason.</p>
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
@@ -286,6 +283,7 @@ export default function PMFDiscoveryPipeline({
 
       {loading && !leads.length && <Loader2 className="mx-auto h-5 w-5 animate-spin text-primary" aria-label="Loading your conversations" />}
       {error && <p className="text-sm text-warning">{error}</p>}
+      {advice && <p role="status" className="rounded-xl border border-warning/40 bg-warning-subtle p-4 text-sm text-foreground">{advice}</p>}
       {!loading && !error && visible.length === 0 && (
         <p className="rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
           {showDismissed ? 'No one marked as not a fit.' : CONVERSATION_TABS.find((item) => item.key === tab)?.empty}
@@ -309,6 +307,7 @@ export default function PMFDiscoveryPipeline({
                   <p className="truncate font-medium">{leadDisplayHandle(lead)}</p>
                   <p className="text-xs text-muted-foreground">
                     {communityLabel(lead)}
+                    {lead.role ? ` · ${lead.role}` : ''}{lead.status === 'replied' ? ' · Replied' : ''}
                     {scanned && lead.occurrence_count > 1 ? ` · seen ${lead.occurrence_count} times` : ''}
                     {showDismissed ? ` · ${STATUS_LABEL[lead.status]}` : ''}
                   </p>
@@ -349,11 +348,16 @@ export default function PMFDiscoveryPipeline({
                 </div>
               </div>
 
+              {!showDismissed && tabFor(lead.status) === 'to_contact' && <p className="text-sm">{fitReasons(lead, customerGroups).join('. ')}.</p>}
+
               {lead.latest_pain_quote && <p className="line-clamp-2 text-xs italic text-muted-foreground">“{lead.latest_pain_quote}”</p>}
 
               <div className="flex flex-wrap items-center gap-2">
                 {primary(lead)}
                 {lead.status === 'contacted' && (
+                  <Button size="sm" variant="outline" disabled={pending === lead.id} onClick={() => void run(lead.id, () => setStatus(lead.id, 'replied'), 'Saved as replied.')}>They replied</Button>
+                )}
+                {(lead.status === 'contacted' || lead.status === 'replied') && (
                   <Button size="sm" variant="outline" disabled={pending === lead.id}
                     onClick={() => void run(lead.id, () => setStatus(lead.id, 'dismissed', 'said_no'), 'Moved to Not a fit. A no still tells you something.')}>
                     <X className="mr-1.5 h-4 w-4" aria-hidden="true" />They said no
@@ -367,40 +371,9 @@ export default function PMFDiscoveryPipeline({
               </div>
 
               {composing === lead.id && (
-                <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-                  {(lead.latest_permalink || (lead.source !== 'platform' && lead.profile_url)) && (
-                    <a href={lead.latest_permalink || lead.profile_url || '#'} target="_blank" rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
-                      Read their post first <ExternalLink className="h-3 w-3" aria-hidden="true" />
-                    </a>
-                  )}
-                  <label htmlFor={`message-${lead.id}`} className="block text-xs font-medium">Your message (edit it to sound like you)</label>
-                  <Textarea id={`message-${lead.id}`} rows={4} value={draftFor(lead)}
-                    onChange={(event) => setDrafts((current) => ({ ...current, [lead.id]: event.target.value }))} />
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Button size="sm" variant="outline" onClick={() => void copyText(lead, draftFor(lead), 'outreach_copied')}>
-                      <Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />Copy message
-                    </Button>
-                    {lead.source === 'platform' && lead.platform_user_id && (
-                      <Button size="sm" variant="outline" onClick={() => void openChat(lead)}>
-                        <Send className="mr-1.5 h-4 w-4" aria-hidden="true" />Open the chat
-                      </Button>
-                    )}
-                    <span className="mx-1 hidden h-5 w-px bg-border sm:block" aria-hidden="true" />
-                    <Button size="sm" disabled={pending === lead.id} onClick={() => sent(lead)}>
-                      {pending === lead.id ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" /> : <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />}
-                      I sent it
-                    </Button>
-                    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      and remind me
-                      <select className="h-8 rounded-md border bg-background px-2 text-xs text-foreground" aria-label="When to remind you to follow up"
-                        value={followUpDays[lead.id] ?? DEFAULT_FOLLOW_UP_DAYS}
-                        onChange={(event) => setFollowUpDays((current) => ({ ...current, [lead.id]: Number(event.target.value) }))}>
-                        {FOLLOW_UP_OPTIONS.map((option) => <option key={option.days} value={option.days}>{option.label}</option>)}
-                        <option value={0}>no reminder</option>
-                      </select>
-                    </label>
-                  </div>
+                <div className="rounded-lg border border-border/60 bg-muted/20 p-3">
+                  <InvitationComposer lead={lead} invitation={invitation} onSent={(when) => sent(lead, when)}
+                    onOpenChat={lead.source === 'platform' && lead.platform_user_id ? () => void openChat(lead) : undefined} />
                 </div>
               )}
 
@@ -437,6 +410,8 @@ export default function PMFDiscoveryPipeline({
           );
         })}
       </div>
+
+      {inTab.length > visible.length && <Button size="sm" variant="outline" onClick={() => setShowAll(true)}>Show {inTab.length - visible.length} more</Button>}
 
       {!showDismissed && dismissed.length > 0 && (
         <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" onClick={() => setShowDismissed(true)}>

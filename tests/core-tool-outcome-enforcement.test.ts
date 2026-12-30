@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { evaluateOutcomeContract } from '../supabase/functions/_shared/outcome-contracts.ts';
-import { assessPmfEvidence } from '../supabase/functions/_shared/pmf-evidence.ts';
 import { calculateConsecutiveLoggedWeeks, recommendTractionDecision } from '../src/lib/tractionEngine.ts';
 import { evaluateGTMKillRule } from '../src/lib/gtmV2.ts';
 
@@ -40,23 +39,12 @@ test('ready and verified have consistent meanings across the contracts', () => {
   assert.equal(verified.verificationMode, 'platform_verified');
 });
 
-test('PMF deduplicates participants and discounts thin interview records', () => {
-  const rich = {
-    sourceLeadId: 'lead-1', intervieweeName: 'A', segment: 'Founder',
-    mainFeedback: 'A sufficiently detailed explanation of the recurring customer problem.',
-    objections: 'A sufficiently detailed objection about switching from the current workflow.',
-    missingFeatures: 'A sufficiently detailed feature request grounded in their workflow.',
-  };
-  const assessment = assessPmfEvidence({
-    interviews: [rich, { ...rich, id: 'duplicate' }, { intervieweeName: 'B', segment: 'Founder', mainFeedback: 'Short' }],
-    surveyResponses: 0,
-    verifiedDemoBehaviors: 0,
-    researchSources: 5,
-  });
-  assert.equal(assessment.independentInterviewCount, 2);
-  assert.equal(assessment.duplicateEvidenceCount, 1);
-  assert.deepEqual(assessment.interviewWeights, [1, 0.25]);
-  assert.equal(assessment.grade, 'insufficient');
+test('a PMF verdict is ready with a real decision from four target customers', () => {
+  const checks = { report_generated: true, decision_present: true, four_target_customers: true };
+  assert.equal(evaluateOutcomeContract({ tool: 'pmf_lab', qualityChecks: checks }).status, 'ready');
+  const early = evaluateOutcomeContract({ tool: 'pmf_lab', qualityChecks: { ...checks, four_target_customers: false } });
+  assert.equal(early.status, 'draft');
+  assert.equal(early.nextAction, 'Talk to at least four target customers.');
 });
 
 test('traction readiness requires consecutive weeks and generates evidence-based decisions', () => {
@@ -95,10 +83,12 @@ test('the outcome service reloads owned artifacts and versions attributed assump
   assert.match(service, /source_version_id/);
   assert.match(service, /provenance: `journey_handoff:/);
   assert.match(service, /consumed_artifact_id: artifactId/);
-  assert.match(service, /MVP handoff requires a Build decision backed by three independent buyer signals and one documented objection/);
+  assert.match(service, /MVP handoff requires a Build verdict from PMF Lab based on at least four target customers/);
   assert.match(service, /checks\.decision !== 'build'/);
-  assert.match(service, /checks\.three_independent_signals !== true/);
-  assert.match(service, /checks\.documented_objection !== true/);
+  assert.match(service, /checks\.four_target_customers !== true/);
+  // The verdict is read from the saved row; what the browser sends is overwritten.
+  assert.match(service, /decision: String\(analysis\.decision \?\? 'none'\)/);
+  assert.match(service, /\{ \.\.\.clientQualityChecks, concept_page: false, \.\.\.authoritativeChecks \}/);
 });
 
 test('MVP Builder starts empty and imports only a scoped handoff under the completion flag', () => {
@@ -123,11 +113,9 @@ test('Demo and MVP publication paths enforce structural checks before publishing
   assert.match(mvpPublish, /lastPublishValidation/);
 });
 
-test('PMF interviews and Traction weeks can append attributed ICP confidence signals', () => {
-  const pmfForm = readFileSync(new URL('../src/components/pmf/PMFInterviewSheet.tsx', import.meta.url), 'utf8');
+test('Traction weeks can append attributed ICP confidence signals', () => {
   const traction = readFileSync(new URL('../src/pages/TractionEnginePage.tsx', import.meta.url), 'utf8');
   const tractionCard = readFileSync(new URL('../src/components/traction/TractionExperimentCard.tsx', import.meta.url), 'utf8');
-  assert.match(pmfForm, /Which ICP assumption did this interview test/);
   assert.match(tractionCard, /ICP assumption tested/);
   assert.match(traction, /recordJourneyAssumptionSignal/);
   assert.match(tractionCard, /It never rewrites the original customer decision/);
@@ -171,7 +159,7 @@ test('create_handoff admits a draft ICP, and only for the demo_studio destinatio
   assert.match(body, /!isProvisionalPair/, 'every other pair must still be gated on ready/verified');
   // The evidence-backed Build gate on the MVP handoff is a separate rule and
   // must not have been loosened alongside this one.
-  assert.match(body, /MVP handoff requires a Build decision backed by three independent buyer signals/);
+  assert.match(body, /MVP handoff requires a Build verdict from PMF Lab/);
 });
 
 test('a handoff records the source status it was actually created at', () => {

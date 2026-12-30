@@ -129,7 +129,7 @@ test('tools get the imported details in their project block, without the journey
   const context = await resolvePulseContext(db as never, 'owner', project, false, { journey: false });
   assert.equal(context.journey, undefined);
   assert.ok(!db.reads.includes('journey_outcomes') && !db.reads.includes('profile_posts'));
-  const block = formatProjectContext(context, 'pmf_scoring')!;
+  const block = formatProjectContext(context, 'gtm_plan')!;
   assert.match(block.text, /Imported project details \(basis: Reviewed and saved by the founder in Project Setup on 2026-12-10/);
   assert.match(block.text, /Front desks lose hours/);
   assert.equal(block.sources[0], 'import');

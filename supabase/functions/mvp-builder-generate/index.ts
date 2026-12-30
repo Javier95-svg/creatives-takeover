@@ -1320,10 +1320,7 @@ function formatFounderContext(context: Record<string, unknown> | null): string {
   // PMF signals
   const generated = dashboard?.generated as Record<string, unknown> | null | undefined;
   const pmf = generated?.pmf as Record<string, unknown> | null | undefined;
-  // The dashboard summary names it "score"; "pmf_score" is the table column.
-  const pmfScore = pmf?.score ?? pmf?.pmf_score;
-  if (typeof pmfScore === "number") lines.push(`PMF Score: ${pmfScore}`);
-  if (pmf?.verdict) lines.push(`PMF Verdict: ${pmf.verdict}`);
+  if (pmf?.verdict && pmf.verdict !== "none") lines.push(`PMF Verdict: ${pmf.verdict}`);
 
   return lines.filter(Boolean).join("\n");
 }

@@ -213,7 +213,7 @@ export default function LaunchComposerPage() {
         // journey outcome and opening the PMF handoff is a side effect, so a
         // journey-service outage must not turn a successful publish into
         // "Launch page is not ready yet." Matches how the other five tools
-        // treat this call (see useGTMStrategist / usePMFLab / useMVPBuilder).
+        // treat this call (see useGTMStrategist / useMVPBuilder).
         try {
           const { qualityChecks, evaluation } = evaluateDemoArtifact({
             steps: previewSteps,

@@ -17,12 +17,12 @@ export function stageEvidence(stage: string, row: Data): { basis: string; fields
     pricing: draft.pricing, risks: draft.risks, experiment: draft.experiment, confidence: draft.confidence,
     legacyFindings: Object.keys(draft).length ? undefined : pick(analysis, ['nicheProfile', 'positioningStrategy', 'customerPersona', 'corePainPoint', 'valueProposition', 'recommendations', 'confidence']),
   } };
-  if (stage === 'pmf') return { basis: 'Saved analysis and reported evidence; score or verdict alone does not prove observed demand.', fields: {
-    decision: first(analysis.decision, row.verdict, analysis.verdictLabel, analysis.verdict, get(analysis, 'pmfScore.verdict')), score: first(row.pmf_score, analysis.overallScore, get(analysis, 'pmfScore.overall')), targetMarket: row.target_market,
-    evidenceGrade: analysis.evidenceGrade, decisionProvisional: analysis.decisionProvisional, readyToScope: analysis.readyToScope,
-    signalCounts: pick(analysis, ['evidenceSignalCount', 'directEvidenceSignalCount', 'independentInterviewCount']),
+  if (stage === 'pmf') return { basis: 'The verdict comes from fixed rules over the findings the founder kept from customer conversations. Explain it; never change it, and never call a provisional verdict proven.', fields: {
+    decision: first(analysis.decision, row.verdict, analysis.verdictLabel, analysis.verdict, get(analysis, 'pmfScore.verdict')), firm: analysis.firm, confidence: analysis.confidence, confidenceChecks: analysis.checks, claims: analysis.claims, focus: analysis.focus, missing: analysis.gaps, targetMarket: row.target_market,
+    buyingSignals: analysis.buyingSignals,
+    signalCounts: pick(analysis, ['evidenceSignalCount', 'commitments']),
     diagnosis: first(analysis.summaryInsight, analysis.diagnosis), evidence: first(analysis.evidenceAssessment, analysis.evidenceSummary, analysis.evidence),
-    strengths: analysis.strengths, objections: first(analysis.objections, analysis.gaps), unresolved: first(analysis.improvementsBeforeRetest, analysis.assumptions), recommendations: first(analysis.recommendedAction, analysis.recommendations),
+    strengths: analysis.strengths, objections: first(analysis.commonObjections, analysis.objections), unresolved: first(analysis.improvementsBeforeRetest, analysis.assumptions), recommendations: first(analysis.nextExperiment, analysis.recommendedAction, analysis.recommendations),
   } };
   if (stage === 'gtm') {
     const plan = object(row.plan_content);

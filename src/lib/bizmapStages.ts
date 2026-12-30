@@ -35,7 +35,8 @@ export interface StageTaskTemplate {
 
 export const DEFAULT_CURRENT_STAGE: BizMapStage = 'IDENTITY';
 export const DEFAULT_HIGHEST_UNLOCKED_STAGE: BizMapStage = 'IDENTITY';
-export const PMF_REQUIRED_SIGNALS = 25;
+/** Target customers a firm PMF Lab verdict needs at least (FIRM rule in _shared/pmf-verdict.ts). */
+export const PMF_REQUIRED_SIGNALS = 8;
 
 const CORE_TOOL_ICONS: Record<string, LucideIcon> = {
   icp_builder: Target,
@@ -139,9 +140,9 @@ export const STAGE_TASKS: Record<BizMapStage, StageTaskTemplate[]> = {
     { id: 'prototype-publish', stage: 'PROTOTYPE', title: 'Publish your waitlist and get one signup (or mark it ready)', priority: 'high', route: '/demo-studio' },
   ],
   VALIDATING: [
-    { id: 'validating-checklist', stage: 'VALIDATING', title: 'Save PMF validation checklist', priority: 'high', route: '/pmf-lab' },
-    { id: 'validating-interviews', stage: 'VALIDATING', title: `Capture at least ${PMF_REQUIRED_SIGNALS} interviews or surveys`, priority: 'high', route: '/pmf-lab' },
-    { id: 'validating-hypothesis', stage: 'VALIDATING', title: 'Define your top PMF hypotheses and risks', priority: 'medium', route: '/pmf-lab' },
+    { id: 'validating-checklist', stage: 'VALIDATING', title: 'Get a verdict in PMF Lab', priority: 'high', route: '/pmf-lab' },
+    { id: 'validating-interviews', stage: 'VALIDATING', title: `Talk to at least ${PMF_REQUIRED_SIGNALS} target customers`, priority: 'high', route: '/pmf-lab' },
+    { id: 'validating-hypothesis', stage: 'VALIDATING', title: 'Confirm the five claims you are testing', priority: 'medium', route: '/pmf-lab' },
   ],
   BUILDING: [
     { id: 'building-scope', stage: 'BUILDING', title: 'Save MVP scope and product spec', priority: 'high', route: '/mvp-builder' },

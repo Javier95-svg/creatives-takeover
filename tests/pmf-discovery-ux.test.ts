@@ -152,7 +152,7 @@ test('asking in Rooms keeps the founder on PMF Lab, links the post to the idea a
   assert.match(ask, /upsertPlatformLead\(user\.id, \{\s*validationContextId,\s*platformUserId: comment\.user_id/);
   const discovery = source('src/components/pmf/PMFCustomerDiscovery.tsx');
   // The free way comes before the paid one.
-  assert.ok(discovery.indexOf('<PMFAskCommunity') < discovery.indexOf('Search Reddit, Hacker News and the web'));
+  assert.ok(discovery.indexOf('<PMFAskCommunity') < discovery.indexOf('Search the web, Hacker News and Reddit'));
   assert.match(source('src/lib/pmfDiscoveryLeads.ts'), /platform: 'Rooms'/);
 });
 
@@ -190,9 +190,9 @@ test('each idea has its own list, so the list matches that idea\'s progress', ()
 
   const leadsLib = source('src/lib/pmfDiscoveryLeads.ts');
   assert.match(leadsLib, /validation_context_id\.eq\.\$\{validationContextId\},validation_context_id\.is\.null/);
-  assert.equal((leadsLib.match(/onConflict: LEAD_CONFLICT/g) ?? []).length, 2, 'Rooms and X/LinkedIn saves both key on the idea');
+  assert.equal((leadsLib.match(/onConflict: LEAD_CONFLICT/g) ?? []).length, 3, 'Rooms, X/LinkedIn and people added by hand all key on the idea');
   assert.match(leadsLib, /const LEAD_CONFLICT = 'user_id,validation_context_id,source,normalized_username';/);
-  assert.match(source('src/components/pmf/PMFCustomerDiscovery.tsx'), /useDiscoveryLeads\(pipelineEnabled, validationContextId\)/);
+  assert.match(source('src/pages/PMFLabPage.tsx'), /useDiscoveryLeads\(Boolean\(user && hasAccess && validationContextId\), validationContextId\)/);
   assert.match(source('src/components/pmf/PMFAskCommunity.tsx'), /upsertPlatformLead\(user\.id, \{\s*validationContextId,/);
 });
 

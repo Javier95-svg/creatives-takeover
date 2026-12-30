@@ -227,9 +227,6 @@ verify_jwt = false
 verify_jwt = true
 
 # Authenticated founders only; the function re-checks the user via getUserFromAuth.
-[functions.pmf-interview-extract]
-verify_jwt = true
-
 [functions.pmf-lab]
 verify_jwt = true
 

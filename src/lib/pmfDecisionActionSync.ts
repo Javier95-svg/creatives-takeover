@@ -1,3 +1,4 @@
+import { captureEvent } from '@/lib/analytics';
 import { supabase } from '@/integrations/supabase/client';
 import {
   getPmfDecisionAction,
@@ -13,6 +14,9 @@ export async function syncPmfDecisionAction(input: PmfDecisionActionInput): Prom
     p_source_route: action.route,
   });
 
+  captureEvent('pmf_decision_action_created', {
+    decision: input.decision, evidence_grade: input.firm ? 'decision_grade' : 'emerging', destination: action.destination, task_created: !error && Boolean(data),
+  });
   if (error) throw error;
   return typeof data === 'string' ? data : null;
 }

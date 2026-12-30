@@ -42,12 +42,6 @@ const FEATURE_RULES: Partial<Record<EnforcedFeature, Record<Plan, FeatureRule>>>
     rising: { mode: 'charge' },
     pro: { mode: 'charge' },
   },
-  PMF_SCORING: {
-    rookie: { mode: 'charge' },
-    starter: { mode: 'charge' },
-    rising: { mode: 'charge' },
-    pro: { mode: 'charge' },
-  },
   APP_BUILDER_GENERATE: {
     rookie: { mode: 'charge' },
     starter: { mode: 'charge' },

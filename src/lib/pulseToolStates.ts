@@ -34,19 +34,18 @@ export function icpBuilderPulseState(session: {
 }
 
 export function pmfLabPulseState(input: {
-  openStep: 'talk' | 'ask' | 'verdict'; nextStepTitle: string; interviewsLogged: number; interviewsForFirstRead: number;
-  surveyCreated: boolean; surveyResponses: number; hasVerdict: boolean; lastScore: number | null;
+  confirmed: boolean; customer: string | null; conversations: number; toCheck: number; peopleToContact: number;
+  verdict: string; firm: boolean; confidence: string | null; missing: string | null; claims: string[];
 }): PulseToolState {
-  const steps = { talk: 'Talk to customers (interviews)', ask: 'Ask at scale (survey)', verdict: 'Verdict' } as const;
   return { tool: 'pmf_lab', asOf: now(), summary: {
-    openStep: steps[input.openStep],
-    nextStep: input.nextStepTitle,
-    interviewsLogged: input.interviewsLogged,
-    interviewsForFirstRead: input.interviewsForFirstRead,
-    surveyCreated: input.surveyCreated,
-    surveyResponses: input.surveyResponses,
-    hasVerdict: input.hasVerdict,
-    ...(input.lastScore === null ? {} : { lastScore: input.lastScore }),
+    screen: input.confirmed ? 'Conversations and verdict' : 'Confirming what to test',
+    ...(input.customer ? { customer: input.customer } : {}),
+    conversations: input.conversations,
+    findingsToCheck: input.toCheck,
+    peopleToContact: input.peopleToContact,
+    verdict: input.confidence ? `${input.verdict} (${input.firm ? 'firm' : 'provisional'}, ${input.confidence} confidence)` : input.verdict,
+    ...(input.confirmed ? { claims: input.claims } : {}),
+    ...(input.missing ? { missing: input.missing } : {}),
   } };
 }
 

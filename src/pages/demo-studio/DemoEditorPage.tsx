@@ -1187,16 +1187,14 @@ export default function DemoEditorPage() {
                   Paste this into any site: Webflow, Framer, WordPress, or plain HTML.
                 </p>
               </div>
-              {/* The PMF scorer already reads published-demo behavior as verified evidence,
-                  but nothing in Demo Studio ever said so — founders had no reason to think
-                  sharing this link fed their build decision. */}
+              {/* Views and clicks are interest, not proof: PMF Lab decides on what people say and do in conversations. */}
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-3">
                 <p className="text-xs leading-5 text-muted-foreground">
-                  Views, button clicks and signups on this demo count as evidence in PMF Lab.
+                  People who leave an email here can be added to your interview list in PMF Lab.
                 </p>
                 <Button asChild size="sm" variant="outline" className="shrink-0 gap-1.5">
                   <Link to="/pmf-lab">
-                    Score this evidence
+                    Open PMF Lab
                     <ArrowRight className="h-3.5 w-3.5" />
                   </Link>
                 </Button>
@@ -1207,7 +1205,6 @@ export default function DemoEditorPage() {
               is followed immediately by where to send it. */}
           {demo?.public_id && (
             <DemoDistributionPanel
-              shareUrl={shareUrl}
               demoTitle={demo.title}
               validationContextId={project?.validation_context_id}
               originatingHandoffId={pmfHandoffId}

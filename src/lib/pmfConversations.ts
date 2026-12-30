@@ -1,4 +1,5 @@
-import { FIRST_READ_INTERVIEWS } from './pmfNextStep.ts';
+/** Five conversations are enough to see which claims are worth testing further. */
+export const FIRST_READ_INTERVIEWS = 5;
 
 /**
  * "Your conversations": how the discovery list is grouped, what the one next
@@ -6,7 +7,7 @@ import { FIRST_READ_INTERVIEWS } from './pmfNextStep.ts';
  * conversations for a first read. Pure, so node tests load it.
  */
 
-export type ConversationStatus = 'new' | 'saved' | 'contacted' | 'interview_scheduled' | 'interviewed' | 'dismissed';
+export type ConversationStatus = 'new' | 'saved' | 'contacted' | 'replied' | 'interview_scheduled' | 'interviewed' | 'dismissed';
 export type ConversationTab = 'to_contact' | 'contacted' | 'booked' | 'interviewed';
 
 export interface ConversationLead {
@@ -18,16 +19,17 @@ export interface ConversationLead {
 }
 
 export const CONVERSATION_TABS: ReadonlyArray<{ key: ConversationTab; label: string; empty: string }> = [
-  { key: 'to_contact', label: 'To contact', empty: 'No one waiting. Search above or ask in Rooms to find people to talk to.' },
+  { key: 'to_contact', label: 'To contact', empty: 'No one waiting. Add someone you know, or search for people.' },
   { key: 'contacted', label: 'Contacted', empty: 'People you message move here, with a reminder to follow up.' },
   { key: 'booked', label: 'Interview booked', empty: 'When someone agrees to talk, book the interview and it moves here.' },
-  { key: 'interviewed', label: 'Interviewed', empty: 'Interviews you log appear here and count towards your evidence.' },
+  { key: 'interviewed', label: 'Interviewed', empty: 'People you have talked to appear here.' },
 ];
 
 export const STATUS_LABEL: Record<ConversationStatus, string> = {
   new: 'To contact',
   saved: 'To contact',
   contacted: 'Contacted',
+  replied: 'Replied',
   interview_scheduled: 'Interview booked',
   interviewed: 'Interviewed',
   dismissed: 'Not a fit',
@@ -35,7 +37,7 @@ export const STATUS_LABEL: Record<ConversationStatus, string> = {
 
 export function tabFor(status: ConversationStatus): ConversationTab | null {
   if (status === 'new' || status === 'saved') return 'to_contact';
-  if (status === 'contacted') return 'contacted';
+  if (status === 'contacted' || status === 'replied') return 'contacted';
   if (status === 'interview_scheduled') return 'booked';
   if (status === 'interviewed') return 'interviewed';
   return null;
@@ -62,7 +64,8 @@ export function groupConversations<T extends ConversationLead>(leads: readonly T
     const tab = tabFor(lead.status);
     if (tab) groups[tab].push(lead); else dismissed.push(lead);
   }
-  const dueRank = (lead: T) => ({ overdue: 0, today: 1, upcoming: 2 } as const)[followUpState(lead, now) ?? 'upcoming'];
+  // Someone who answered is waiting for the founder, so they come first.
+  const dueRank = (lead: T) => lead.status === 'replied' ? -1 : ({ overdue: 0, today: 1, upcoming: 2 } as const)[followUpState(lead, now) ?? 'upcoming'];
   groups.contacted.sort((a, b) => dueRank(a) - dueRank(b)
     || (a.follow_up_at ?? '').localeCompare(b.follow_up_at ?? ''));
   groups.to_contact.sort((a, b) => b.rank_score - a.rank_score || b.last_seen_at.localeCompare(a.last_seen_at));
@@ -79,10 +82,12 @@ export function nextAction(status: ConversationStatus): { action: NextAction; la
       return { action: 'write_message', label: 'Write a message' };
     case 'contacted':
       return { action: 'book_interview', label: 'They said yes: book an interview' };
+    case 'replied':
+      return { action: 'book_interview', label: 'We agreed a time' };
     case 'interview_scheduled':
-      return { action: 'log_interview', label: 'Log the interview' };
+      return { action: 'log_interview', label: 'Add the conversation' };
     case 'interviewed':
-      return { action: 'see_evidence', label: 'See it in your evidence' };
+      return { action: 'see_evidence', label: 'See what they taught you' };
     default:
       return { action: 'restore', label: 'Move back to To contact' };
   }

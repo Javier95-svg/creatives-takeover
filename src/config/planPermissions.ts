@@ -367,13 +367,13 @@ export const FEATURE_ENTITLEMENTS: Record<FeatureKey, Record<Plan, FeatureEntitl
     rising: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'WAITLIST_GENERATION' },
     pro: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'WAITLIST_GENERATION' },
   },
-  // creditFeature is PMF_SCORING — the key the live PMF Lab actually charges
+  // Conversations and verdicts are free; only the web search for people charges.
   // Social actions are free; plan access and fair-use limits remain enforceable.
   pmf_lab: {
-    rookie: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_SCORING' },
-    starter: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_SCORING' },
-    rising: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_SCORING' },
-    pro: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_SCORING' },
+    rookie: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_DISCOVERY' },
+    starter: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_DISCOVERY' },
+    rising: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_DISCOVERY' },
+    pro: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'PMF_DISCOVERY' },
   },
   mvp_builder: {
     rookie: { state: 'full', monetizationModel: 'credit_metered', creditFeature: 'APP_BUILDER_GENERATE', freeModelsOnly: true },

@@ -318,7 +318,9 @@ async function decide(db: Db, userId: string, context: Context, body: Record<str
     originating_handoff_id: handoff, demo_project_id: demoProject, demo_id: demo, survey_id: survey,
     verdict: result.verdict, confidence_level: result.confidence, is_firm: result.verdict === "none" ? null : result.firm,
     rules_version: RULES_VERSION, cause_interview_id: cause, pmf_score: null, target_market: customer,
-    business_description: context.pmf_setup?.problem ?? null, analysis_data: record, saved_at: now,
+    business_description: context.pmf_setup?.problem ?? null, analysis_data: record,
+    // Only a real verdict gets the "what happened?" email a month later.
+    saved_at: result.verdict === "none" ? null : now,
   }).select("id,created_at,verdict,confidence_level,is_firm,cause_interview_id,analysis_data").single();
   if (error) throw error;
   return json({

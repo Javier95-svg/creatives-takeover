@@ -227,7 +227,6 @@ function buildValidationDeliverable(pmf: PmfRow | null): StageDeliverable | null
   const bullets = [
     `Interview notes: ${pmf.interview_notes_count ?? 0}`,
     `Survey results: ${pmf.survey_results_count ?? 0}`,
-    `Required signals: ${pmf.required_signals ?? 0}`,
   ];
 
   return {

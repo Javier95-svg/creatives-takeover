@@ -10,6 +10,7 @@ import { captureEvent } from '@/lib/analytics';
 import { CONTACT_FIND_CREDITS, personalizeDraft } from '@/lib/gtmResearch';
 import type { ProspectDraft, ProspectRow } from '@/hooks/useGtmResearch';
 import { cn } from '@/lib/utils';
+import { InterviewProspectButton } from './InterviewProspectButton';
 
 export const FEEDBACK_REASONS = ['Wrong industry', 'Too big', 'Too small', 'A competitor', 'Not a real business', 'Other'] as const;
 
@@ -282,6 +283,7 @@ export function ProspectSheet({ prospect, onClose, canAddToPipeline, onUpdate, o
               {proof.attached ? 'In First Customer Proof' : 'Add to First Customer Proof'}
             </Button>
           ) : null}
+          <InterviewProspectButton prospect={prospect} />
           <Button type="button" size="sm" variant="ghost" onClick={() => setFeedbackOpen((open) => !open)}><ThumbsDown className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />Looks off</Button>
           {prospect.status !== 'dismissed'
             ? <Button type="button" size="sm" variant="ghost" onClick={() => { void onUpdate(prospect.id, { status: 'dismissed' }); onClose(); }}>Dismiss</Button>

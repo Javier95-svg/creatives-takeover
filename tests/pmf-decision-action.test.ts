@@ -4,36 +4,23 @@ import { readFileSync } from 'node:fs';
 
 import { getPmfDecisionAction } from '../src/lib/pmfDecisionAction.ts';
 
-test('verified Build routes to evidence-backed handoff while provisional Build remains manual', () => {
-  const verifiedBuild = getPmfDecisionAction({
-    analysisId: 'analysis-1',
-    decision: 'build',
-    evidenceGrade: 'decision_grade',
-    pathwayEnabled: true,
-  });
-  assert.equal(verifiedBuild.destination, 'mvp_builder');
-  assert.equal(verifiedBuild.route, '/mvp-builder?source=pmf-decision&pmf=analysis-1');
+const action = (extra: Partial<Parameters<typeof getPmfDecisionAction>[0]> = {}) => getPmfDecisionAction({ analysisId: 'a-1', decision: 'build', firm: true, ...extra });
 
-  const directionalBuild = getPmfDecisionAction({
-    analysisId: 'analysis-2',
-    decision: 'build',
-    evidenceGrade: 'directional',
-    nextExperiment: 'Interview five more operators.',
-    pathwayEnabled: true,
-  });
-  assert.equal(directionalBuild.destination, 'mvp_builder');
-  assert.equal(directionalBuild.route, '/mvp-builder?source=provisional-pmf&pmf=analysis-2');
-  assert.match(directionalBuild.description, /stays Draft/);
+test('Build opens the MVP scope, and says when it is provisional', () => {
+  assert.equal(action().route, '/mvp-builder?source=pmf-decision&pmf=a-1');
+  const provisional = action({ firm: false, nextExperiment: 'Talk to 3 more operators.' });
+  assert.equal(provisional.route, '/mvp-builder?source=provisional-pmf&pmf=a-1');
+  assert.match(provisional.description, /still provisional\. Talk to 3 more operators/);
 });
 
-test('Narrow and Pivot edit the exact ICP while Stop only reviews the recorded decision', () => {
-  const narrow = getPmfDecisionAction({ analysisId: 'analysis-narrow', decision: 'narrow', evidenceGrade: 'decision_grade', icpAnalysisId: 'icp-1', validationContextId: 'context-1', pathwayEnabled: true });
-  const pivot = getPmfDecisionAction({ analysisId: 'analysis-pivot', decision: 'pivot', evidenceGrade: 'decision_grade', icpAnalysisId: 'icp-1', pathwayEnabled: true });
-  const stop = getPmfDecisionAction({ analysisId: 'analysis-stop', decision: 'stop', evidenceGrade: 'decision_grade', validationContextId: 'context-1', pathwayEnabled: true });
+test('Narrow and Pivot edit the exact ICP while Stop records what was learned', () => {
+  const narrow = action({ decision: 'narrow', icpAnalysisId: 'icp-1', validationContextId: 'context-1', focus: 'Dental clinics' });
   assert.equal(narrow.route, '/icp/draft/icp-1?decision=narrow&context=context-1');
-  assert.equal(pivot.route, '/icp/draft/icp-1?decision=pivot');
-  assert.equal(stop.route, '/pmf-lab?outcome=analysis-stop&context=context-1');
-  assert.equal(stop.ctaLabel, 'Review recorded decision');
+  assert.match(narrow.title, /to Dental clinics/);
+  assert.equal(action({ decision: 'pivot', icpAnalysisId: 'icp-1' }).route, '/icp/draft/icp-1?decision=pivot');
+  const stop = action({ decision: 'stop', validationContextId: 'context-1' });
+  assert.equal(stop.route, '/pmf-lab?outcome=a-1&context=context-1');
+  assert.equal(stop.ctaLabel, 'Record what I learned');
 });
 
 test('decision action migration is owner-scoped, idempotent, and hardens rate-limit storage', () => {
@@ -52,16 +39,10 @@ test('decision action migration is owner-scoped, idempotent, and hardens rate-li
   assert.match(migration, /TO authenticated/);
 });
 
-test('client handoff and MVP evidence import enforce the three-signal Build outcome', () => {
-  const pmfHook = readFileSync(new URL('../src/hooks/usePMFLab.ts', import.meta.url), 'utf8');
+test('MVP Builder only takes over a Build verdict that came from the rules', () => {
+  const hook = readFileSync(new URL('../src/hooks/usePmfDecision.ts', import.meta.url), 'utf8');
   const mvpEvidence = readFileSync(new URL('../src/lib/mvp-builder/journeyEvidence.ts', import.meta.url), 'utf8');
-
-  assert.match(pmfHook, /!\['ready', 'verified'\]\.includes\(saved\.evaluation\.status\)/);
-  assert.match(pmfHook, /nextAnalysis\.decision !== 'build'/);
-  assert.match(pmfHook, /signalCount >= 3/);
-  assert.match(pmfHook, /documentedObjection/);
+  assert.match(hook, /entry\.verdict === 'build' && outcomeId && \['ready', 'verified'\]\.includes\(saved\.evaluation\.status\)/);
   assert.match(mvpEvidence, /\['ready', 'verified'\]\.includes\(pmfOutcome\?\.status/);
-  assert.match(mvpEvidence, /decision === 'build'/);
-  assert.match(mvpEvidence, /directSignalCount >= 3/);
-  assert.match(mvpEvidence, /interviewObjection/);
+  assert.match(mvpEvidence, /decision === 'build' && asText\(pmfData\.rulesVersion\)/);
 });

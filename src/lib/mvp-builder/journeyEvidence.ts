@@ -188,37 +188,25 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
   const missingFeatures = asTextList(pmfData.missingFeatures, 6);
   const objections = asTextList(pmfData.commonObjections, 4);
   const buyingSignals = asTextList(pmfData.buyingSignals, 4);
-  const pmfScore = typeof pmf.pmf_score === 'number' ? pmf.pmf_score : null;
   const verdictLabel = asText(pmfData.verdictLabel);
   const decision = asText(pmfData.decision);
   const evidenceGrade = asText(pmfData.evidenceGrade);
   const pmfOutcome = readyOutcomes.find((outcome) => outcome.tool === 'pmf_lab');
-  const evidenceAnswers = asRecord(pmfData.evidenceAnswers);
-  const interviewObjection = Array.isArray(evidenceAnswers.interviews)
-    && evidenceAnswers.interviews.some((value) => {
-      const interview = asRecord(value);
-      return Boolean(asText(interview.objections) || asText(interview.missingFeatures));
-    });
-  const signalCount = Number(pmfData.evidenceSignalCount ?? 0);
-  const directSignalCount = Number(pmfData.directEvidenceSignalCount ?? signalCount);
+  // PMF Lab's rules already ask for enough customers, commitments and sources
+  // before they say Build, so this only checks that it is their verdict.
   const buildDecisionEvidence = Boolean(
     ['ready', 'verified'].includes(pmfOutcome?.status ?? '') &&
     pmfOutcome.artifact_id === asText(pmf.id) &&
-    decision === 'build' &&
-    signalCount >= 3 &&
-    directSignalCount >= 3 &&
-    (objections.length > 0 || interviewObjection),
+    decision === 'build' && asText(pmfData.rulesVersion),
   );
   if (buildDecisionEvidence && (missingFeatures.length || objections.length || buyingSignals.length)) {
     sources.pmf = true;
-    const header = pmfScore !== null
-      ? `WHAT VALIDATION SAYS (PMF score ${pmfScore}/100${verdictLabel ? ` — ${verdictLabel}` : ''}):`
-      : 'WHAT VALIDATION SAYS (from my PMF evidence):';
+    const header = `WHAT VALIDATION SAYS (PMF Lab verdict: ${verdictLabel || 'Build'}, ${evidenceGrade === 'decision_grade' ? 'firm' : 'provisional'}):`;
     const parts = [
-      missingFeatures.length ? `Must-have features named by real prospects:\n${bulletList(missingFeatures)}` : null,
+      missingFeatures.length ? `What today's options fail to do for them:\n${bulletList(missingFeatures)}` : null,
       objections.length ? `Objections the UX must answer:\n${bulletList(objections)}` : null,
       buyingSignals.length ? `Demand signals to reinforce:\n${bulletList(buyingSignals)}` : null,
-      decision ? `Product decision: ${decision}${evidenceGrade ? ` (${evidenceGrade.replace('_', ' ')})` : ''}` : null,
+      decision ? `Product decision: ${decision}` : null,
     ].filter(Boolean);
     sections.push(`${header}\n${parts.join('\n')}`);
     manifestSources.push({
@@ -226,7 +214,7 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
       sourceType: 'pmf_decision_report',
       version: '1',
       capturedAt: asText(pmfData.generatedAt) || asText(pmf.created_at) || new Date().toISOString(),
-      confidence: evidenceGrade === 'decision_grade' ? 0.9 : evidenceGrade === 'emerging' ? 0.7 : 0.5,
+      confidence: evidenceGrade === 'decision_grade' ? 0.9 : 0.6,
       provenance: 'pmf_analysis_results',
       label: decision ? `${decision} PMF decision` : 'Latest PMF report',
     });

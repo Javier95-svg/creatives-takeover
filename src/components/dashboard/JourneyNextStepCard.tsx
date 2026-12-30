@@ -72,11 +72,13 @@ function isDismissed(userId: string, recommendationId: string) {
   }
 }
 
-async function hasAnyRecord(table: string, userId: string, orderColumn = "created_at") {
-  const { data, error } = await supabase
-    .from(table as any)
+async function hasAnyRecord(table: string, userId: string, orderColumn = "created_at", verdicts?: string) {
+  let query = (supabase as any)
+    .from(table)
     .select("id")
-    .eq("user_id", userId)
+    .eq("user_id", userId);
+  if (verdicts) query = query.in("verdict", verdicts.split(","));
+  const { data, error } = await query
     .order(orderColumn, { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -135,7 +137,7 @@ export function JourneyNextStepCard() {
         hasAnyRecord("icp_analysis_results", user.id, "updated_at"),
         // Prototype stage lives in Demo Studio now; the legacy waitlist still counts.
         loadPrototypeStageArtifact(user.id).then((prototype) => Boolean(prototype.completedAt)),
-        hasAnyRecord("pmf_analysis_results", user.id, "created_at"),
+        hasAnyRecord("pmf_analysis_results", user.id, "created_at", "build,narrow,pivot,stop"),
         hasAnyRecord("pmf_validation_evidence", user.id, "updated_at"),
         hasAnyRecord("mvp_builder_artifacts", user.id, "updated_at"),
         hasAnyRecord("tech_stack_reports", user.id, "updated_at"),

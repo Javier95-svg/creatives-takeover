@@ -38,14 +38,14 @@ export const FOUNDER_PATH_STEPS: Array<{ key: FounderPathStepKey; label: string;
   { key: 'icp', label: 'ICP saved', short: 'ICP', hint: 'An ICP Builder draft' },
   { key: 'published', label: 'Something published', short: 'Live', hint: 'A survey, waitlist, demo page or MVP app' },
   { key: 'response', label: 'First outside response', short: 'Reply', hint: 'A survey answer, signup or lead form entry' },
-  { key: 'pmf_score', label: 'PMF score', short: 'PMF', hint: 'Scored in PMF Lab' },
+  { key: 'pmf_score', label: 'PMF verdict', short: 'PMF', hint: 'Any verdict reached in PMF Lab' },
   { key: 'gtm_plan', label: 'GTM plan saved', short: 'GTM', hint: 'A plan from GTM Strategist' },
   { key: 'play_active', label: 'Play started', short: 'Play', hint: 'A GTM play active or completed' },
   { key: 'proof_10', label: 'First Customer Proof, 10 contacts', short: 'Proof', hint: 'A proof sprint with 10 or more contacts' },
   { key: 'traction_week', label: 'Traction week logged', short: 'Week', hint: 'A week saved in Traction Engine' },
 ];
 
-/** The Phase 6 success bar: 3 founders at a PMF score, 1 at First Customer Proof. */
+/** The Phase 6 success bar: 3 founders at a PMF verdict, 1 at First Customer Proof. */
 export const FOUNDER_PATH_TARGETS: Partial<Record<FounderPathStepKey, number>> = { pmf_score: 3, proof_10: 1 };
 
 /** Each step with its label, its share of all accounts, and its target when it has one. */

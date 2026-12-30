@@ -121,7 +121,7 @@ const SearchableFAQ = () => {
       id: 11,
       category: "Features",
       question: "What is BizMap AI and how does it work?",
-      answer: "BizMap is the founder tools section of the workspace, in the order you use them: ICP Builder to define your ideal customer (it cites existing products it finds on the web), Demo Studio to publish a page people can try, PMF Lab to score your customer evidence, MVP Builder to publish a landing page or simple prototype, GTM Strategist to plan one measurable go-to-market test, and Directories to choose where to launch.",
+      answer: "BizMap is the founder tools section of the workspace, in the order you use them: ICP Builder to define your ideal customer (it cites existing products it finds on the web), Demo Studio to publish a page people can try, PMF Lab to talk to customers and decide what to do next, MVP Builder to publish a landing page or simple prototype, GTM Strategist to plan one measurable go-to-market test, and Directories to choose where to launch.",
       popular: true,
       tags: ["bizmap", "founder tools", "icp builder", "gtm strategist"]
     },
@@ -129,7 +129,7 @@ const SearchableFAQ = () => {
       id: 12,
       category: "Features",
       question: "What is PMF Lab?",
-      answer: "PMF Lab (Product-Market Fit Lab) helps you analyze customer evidence and pressure-test whether the market wants what you are making. It is available on every plan: the first score is free, then analyses use credits.",
+      answer: "PMF Lab (Product-Market Fit Lab) helps you find people to interview, keeps what they told you, and shows whether the evidence says build, narrow, pivot or stop. Conversations and verdicts are free on every plan; searching the web for people uses credits.",
       popular: true,
       tags: ["pmf lab", "product-market fit", "analysis", "validation"]
     },
@@ -187,7 +187,7 @@ const SearchableFAQ = () => {
       id: 19,
       category: "Credits",
       question: "How does the credit system work?",
-      answer: "Credits refresh with your plan every billing cycle. Demo Studio costs 4 credits on Rookie and 3 credits on paid plans. PMF Lab is available on every plan with the first score free and later analyses using credits. MVP Builder is available on every plan and charges per AI action, with advanced models on Rising and Pro. GTM Strategist is also available on every plan and costs 6 credits per researched generation.",
+      answer: "Credits refresh with your plan every billing cycle. Demo Studio costs 4 credits on Rookie and 3 credits on paid plans. PMF Lab conversations and verdicts are free on every plan; searching the web for people to interview uses credits. MVP Builder is available on every plan and charges per AI action, with advanced models on Rising and Pro. GTM Strategist is also available on every plan and costs 6 credits per researched generation.",
       popular: true,
       tags: ["credits", "costs", "ai features", "monthly"]
     },

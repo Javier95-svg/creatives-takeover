@@ -97,7 +97,6 @@ const BizMapAI = () => {
   const handlePMFDataExport = (data: {
     selectedSegment?: string;
     refinedProblem?: string;
-    pmfScore?: number;
     experiments?: Array<{
       id?: string;
       name: string;
@@ -113,11 +112,6 @@ const BizMapAI = () => {
         market: data.selectedSegment || prev.market,
         problem: data.refinedProblem || prev.problem,
       }));
-    }
-    
-    // Could also update launchReport or successScore with PMF insights
-    if (data.pmfScore) {
-      toast.success(`PMF data exported! Your PMF score: ${data.pmfScore}/100`);
     }
   };
 

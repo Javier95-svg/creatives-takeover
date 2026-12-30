@@ -81,7 +81,7 @@ test('the new guides answer their own questions and leave look-alikes alone', ()
 test('the core tools publish bounded state the server accepts', () => {
   const states = [
     icpBuilderPulseState({ currentScreen: 'guided_pain', mode: 'guided', draftPreview: null, savedAnalysisId: null, unlockRequired: false }),
-    pmfLabPulseState({ openStep: 'talk', nextStepTitle: 'Log 3 more conversations', interviewsLogged: 2, interviewsForFirstRead: 5, surveyCreated: false, surveyResponses: 0, hasVerdict: false, lastScore: null }),
+    pmfLabPulseState({ confirmed: true, customer: 'Studio owners', conversations: 2, toCheck: 1, peopleToContact: 4, verdict: 'No verdict yet', firm: false, confidence: null, missing: 'Talk to 2 more target customers.', claims: ['The problem is real: untested', 'It matters enough to act: untested', 'Today\'s options fall short: untested', 'They would give something up: untested', 'Our answer fits: untested'] }),
     gtmStrategistPulseState({ phase: 'results', workspace: 'plan', planSaved: true, plays: [{ channelName: 'LinkedIn', status: 'active' }, { channelName: 'Cold email', status: 'backlog' }] }),
     tractionEnginePulseState({ activeSprintChannels: ['LinkedIn'], experimentsDrafted: 2, weeksLogged: 3, loggedThisWeek: false, consecutiveWeeks: 2, lastScore: 61 }),
   ];

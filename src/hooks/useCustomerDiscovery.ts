@@ -79,7 +79,7 @@ export interface PMFExternalMention {
   username?: string;
 }
 
-export type PMFDiscoveryLeadStatus = 'new' | 'saved' | 'contacted' | 'interview_scheduled' | 'interviewed' | 'dismissed';
+export type PMFDiscoveryLeadStatus = 'new' | 'saved' | 'contacted' | 'replied' | 'interview_scheduled' | 'interviewed' | 'dismissed';
 
 export interface PMFSourceMeta {
   redditAvailable?: boolean;

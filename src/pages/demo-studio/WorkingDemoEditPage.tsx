@@ -128,7 +128,7 @@ export default function WorkingDemoEditPage() {
               {live && row.public_id && (
                 <div className="space-y-4 border-t border-border pt-6">
                   <Button asChild variant="link" className="h-auto p-0"><Link to={`/demo-studio/projects/${projectId}/demos/${row.id}/analytics`}><BarChart3 className="mr-2 h-4 w-4" />See who played it</Link></Button>
-                  <DemoDistributionPanel shareUrl={`${window.location.origin}/demo/${row.public_id}`} demoTitle={demo.productName} projectId={projectId} demoId={row.id} validationContextId={project?.validation_context_id} originatingHandoffId={project?.originating_handoff_id} sourceIcpAnalysisId={project?.source_icp_analysis_id} />
+                  <DemoDistributionPanel demoTitle={demo.productName} projectId={projectId} demoId={row.id} validationContextId={project?.validation_context_id} originatingHandoffId={project?.originating_handoff_id} sourceIcpAnalysisId={project?.source_icp_analysis_id} />
                 </div>
               )}
             </aside>

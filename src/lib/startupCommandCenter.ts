@@ -172,7 +172,7 @@ function normalizePmfRow(row: Record<string, any> | null | undefined): StartupGe
         : typeof analysis.overallScore === "number"
           ? analysis.overallScore
           : null,
-    verdict: asString(row.verdict || analysis.verdictLabel || analysis.verdict) || null,
+    verdict: row.verdict === "none" ? null : asString(row.verdict || analysis.verdictLabel || analysis.verdict) || null,
     summaryInsight: asString(analysis.summaryInsight || analysis.diagnosis),
     strengths: compactStrings([analysis.strengths], 4),
     gaps: compactStrings([analysis.gaps, analysis.improvementsBeforeRetest], 5),

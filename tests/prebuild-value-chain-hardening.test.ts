@@ -27,14 +27,9 @@ test('ICP hands its exact draft to Demo before PMF', () => {
 test('public evidence can only become authoritative through verified edge ingestion', () => {
   const migration = read('supabase/migrations/20260801180000_prebuild_value_chain_hardening.sql');
   const events = read('src/lib/demoStudio/events.ts');
-  const scorer = read('supabase/functions/pmf-evidence-scorer/index.ts');
   assert.match(migration, /DROP POLICY IF EXISTS "demo_studio_events_public_insert"/);
   assert.match(migration, /demo_events_verified_participant_unique/);
   assert.match(events, /functions\.invoke\('demo-studio-event'/);
-  assert.match(scorer, /fetchStoredInterviews/);
-  assert.match(scorer, /fetchSurveyEvidence/);
-  assert.match(scorer, /\.eq\('verified', true\)/);
-  assert.doesNotMatch(scorer, /body\.surveyEvidence/);
 });
 
 test('Demo completion action follows the selected validation goal', () => {
@@ -52,20 +47,17 @@ test('Demo completion action follows the selected validation goal', () => {
 
 test('PMF refuses implicit latest-record mixing and persists interview CRUD by context', () => {
   const page = read('src/pages/PMFLabPage.tsx');
-  const form = read('src/components/pmf/PMFConversationsStep.tsx');
-  const store = read('src/hooks/usePMFInterviews.ts');
+  const store = read('src/lib/pmfLab.ts');
+  const server = read('supabase/functions/pmf-lab/index.ts');
   // Every piece of evidence belongs to one case. The page opens the most recent
   // case or starts an empty one, and a header selector switches or starts cases.
   // A started case is named after the workspace project when there is one.
   assert.match(page, /if \(contexts\.length > 0\) selectContext\(contexts\[0\]\);\s*else startNewCase\(projectContext\.project\?\.title \?\? null\);/);
   assert.match(page, /explicitlyUnscoped: true/);
   assert.match(page, /Start a new idea/);
-  assert.match(page, /usePMFInterviews\(user\?\.id, validationContextId/);
-  assert.match(form, /onSaveInterview/);
-  assert.match(form, /onDeleteInterview/);
-  assert.match(form, /onImportInterviews/);
-  assert.match(store, /validation_context_id/);
-  assert.match(store, /\.upsert\(/);
+  assert.match(page, /usePmfDecision\(user && hasAccess \? scope : null\)/);
+  assert.match(store, /\.eq\('validation_context_id', /);
+  assert.match(server, /\.eq\("id", contextId\)\.eq\("user_id", user\.id\)/);
   assert.match(store, /\.delete\(\)/);
 });
 

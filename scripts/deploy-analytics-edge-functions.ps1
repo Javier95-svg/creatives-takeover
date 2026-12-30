@@ -27,7 +27,7 @@ $analyticsFunctions = @(
   'pmf-survey-respond',
   'icp-analyzer',
   'gtm-analyzer',
-  'pmf-evidence-scorer',
+  'pmf-lab',
   'mvp-builder-generate'
 )
 

@@ -105,10 +105,7 @@ export function CreditStatus({ requiredCredits, feature, showPurchaseLink = true
       return ` Tech Stack Builder is available on every plan. Your first build is free, then it costs ${CREDIT_COSTS.TECH_STACK_GENERATION} credits per generation.`;
     }
     if (featureLower.includes('pmf') || featureLower.includes('product-market fit')) {
-      // PMF Lab is `state: 'full'` on every plan including rookie, and the first evidence
-      // score is gifted. The old copy quoted PMF_ANALYSIS, the legacy analyzer's price,
-      // for a path that no longer exists.
-      return ` PMF Lab is unlocked on your plan. Your first evidence score is free, then it costs ${CREDIT_COSTS.PMF_SCORING} credits per score.`;
+      return ` PMF Lab is free on every plan. Only searching the web for people to interview costs credits: ${CREDIT_COSTS.PMF_DISCOVERY} per search.`;
     }
     if (featureLower.includes('insighta') || featureLower.includes('test')) {
       return ' Insighta Test is included on every plan.';

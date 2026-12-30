@@ -98,6 +98,7 @@ test('success requires both a real thread and a usable person, and receipt uses 
   assert.equal(hasUsableDiscoveryOutput([{}], []), false);
   assert.equal(hasUsableDiscoveryOutput([], [{}]), false);
   assert.equal(hasUsableDiscoveryOutput([{}], [{}]), true);
+  assert.equal(hasUsableDiscoveryOutput([], [], [{}]), true, 'places where customers gather are worth saving');
   assert.equal(totalAvailableCredits(21, 55), 76);
 });
 
@@ -106,7 +107,7 @@ test('edge flow validates and persists output before deducting credits and compl
     new URL('../supabase/functions/pmf-customer-discovery/index.ts', import.meta.url),
     'utf8',
   );
-  const validateAt = edge.indexOf('if (!hasUsableDiscoveryOutput(threads, people))');
+  const validateAt = edge.indexOf('if (!hasUsableDiscoveryOutput(threads, people, places))');
   const persistAt = edge.indexOf(".from('pmf_customer_discovery' as any)");
   const deductAt = edge.indexOf('const creditResult = await checkAndDeductCredits');
   const completeAt = edge.indexOf("await emitDiscovery('pmf_customer_discovery_completed'");

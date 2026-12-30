@@ -33,7 +33,7 @@ async function evidenceFor(userId: string, start: string, end: string, timezoneH
     db.from('fundraising_readiness_assessments').select('*').eq('user_id', userId).lt('created_at',endAt).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('pitch_deck_analyses').select('id,overall_score,verdict,created_at').eq('user_id', userId).lt('created_at',endAt).order('created_at', { ascending: false }).limit(1).maybeSingle(),
     db.from('customer_evidence_events').select('event_type,verification_mode,amount,currency,occurred_at').eq('user_id',userId).gte('occurred_at',startAt).lt('occurred_at',endAt).order('occurred_at').limit(100),
-    db.from('pmf_analysis_results').select('pmf_score,verdict,confidence_level,created_at').eq('user_id',userId).lt('created_at',endAt).order('created_at',{ascending:false}).limit(1).maybeSingle(),
+    db.from('pmf_analysis_results').select('verdict,confidence_level,is_firm,created_at').eq('user_id',userId).lt('created_at',endAt).order('created_at',{ascending:false}).limit(1).maybeSingle(),
   ]);
   if (profile.error || !profile.data) throw new Error('profile_unavailable');
   const p = profile.data as Record<string, unknown>;
@@ -74,7 +74,7 @@ async function evidenceFor(userId: string, start: string, end: string, timezoneH
   }
   for (const [key,value] of customerCounts) add({key:`customer.${key}`,label:key.replaceAll('_',' '),value:value.count,quality:value.quality,source:'Customer evidence event ledger'});
   const pmfRow=pmf.data as Record<string,unknown>|null;
-  if(pmfRow) add({key:'customer.pmf',label:'Latest PMF analysis',value:pmfRow.pmf_score==null?(pmfRow.verdict??'recorded'):`Score ${pmfRow.pmf_score}${pmfRow.verdict?` — ${pmfRow.verdict}`:''}`,quality:'founder-reported',source:'PMF Lab analysis of founder-provided evidence',observedAt:String(pmfRow.created_at??'')});
+  if(pmfRow&&pmfRow.verdict&&pmfRow.verdict!=='none') add({key:'customer.pmf',label:'Latest PMF Lab verdict',value:`${String(pmfRow.verdict)}, ${pmfRow.is_firm?'firm':'provisional'}${pmfRow.confidence_level?`, ${pmfRow.confidence_level} confidence`:''}`,quality:'founder-reported',source:'PMF Lab rules over the founder\'s customer conversations',observedAt:String(pmfRow.created_at??'')});
   const ready = readiness.data as Record<string, unknown> | null;
   if (ready) add({ key:'readiness.latest', label:'Fundraising readiness assessment', value:ready.average_score ?? ready.verdict ?? 'recorded', quality:'founder-reported', source:'Latest fundraising-readiness assessment', observedAt:String(ready.created_at ?? '') });
   const deck = pitch.data as Record<string, unknown> | null;

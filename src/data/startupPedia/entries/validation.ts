@@ -32,7 +32,7 @@ export const validationEntries: PediaEntry[] = [
       {
         id: "guided-workspaces",
         heading: "Guided idea-to-launch workspaces",
-        body: "### Buildpad\nBuildpad's site describes an AI platform that breaks a business goal into phases and works through them with you, with agents that research market demand across social media and the web, and a visual canvas for documents, notes and research. It is aimed mainly at founders, especially solo founders and indie hackers.\n\n**Suits you if** you want AI-led research and a phased plan in one canvas.\n\n### Creatives Takeover\nCreatives Takeover is a founder workspace that connects the steps from customer to launch: [ICP Builder](/icp-builder) for your ideal customer, [Validate](/validate) for a structured demand-testing plan, [Demo Studio](/demo-studio) for a demo and signup page, [PMF Lab](/pmf-lab) to score the evidence you collected, then building and go-to-market tools. Each step keeps the evidence from the one before. Creating an account is free, and accelerators can run a [30-day validation pilot](/enterprise) with their cohort.\n\n**Suits you if** you want to move from an assumption to customer evidence and a next step, with your work in one place.\n**Look elsewhere if** you mainly need a written business plan with detailed financial forecasts. A plan tool fits that job better.",
+        body: "### Buildpad\nBuildpad's site describes an AI platform that breaks a business goal into phases and works through them with you, with agents that research market demand across social media and the web, and a visual canvas for documents, notes and research. It is aimed mainly at founders, especially solo founders and indie hackers.\n\n**Suits you if** you want AI-led research and a phased plan in one canvas.\n\n### Creatives Takeover\nCreatives Takeover is a founder workspace that connects the steps from customer to launch: [ICP Builder](/icp-builder) for your ideal customer, [Validate](/validate) for a structured demand-testing plan, [Demo Studio](/demo-studio) for a demo and signup page, [PMF Lab](/pmf-lab) to turn interviews into a build, narrow, pivot or stop verdict, then building and go-to-market tools. Each step keeps the evidence from the one before. Creating an account is free, and accelerators can run a [30-day validation pilot](/enterprise) with their cohort.\n\n**Suits you if** you want to move from an assumption to customer evidence and a next step, with your work in one place.\n**Look elsewhere if** you mainly need a written business plan with detailed financial forecasts. A plan tool fits that job better.",
       },
       {
         id: "planning-tools",
@@ -117,7 +117,7 @@ export const validationEntries: PediaEntry[] = [
       {
         id: "creatives-takeover",
         heading: "Doing it in Creatives Takeover",
-        body: "Creatives Takeover puts these steps in one place, so the evidence from each step carries into the next:\n\n- [ICP Builder](/icp-builder) turns your idea into a saved customer profile (included in the free plan).\n- [Validate](/validate) gives you a structured plan to test demand and log what you find.\n- [Demo Studio](/demo-studio) builds an interactive demo and a public page with signup capture.\n- [PMF Lab](/pmf-lab) scores the evidence you collected.\n- [Decision Sprint](/decision-sprint) compares several ideas against the same criteria.\n\nIt is **not** a survey panel, an ad platform or a call-recording tool. If you need those, use a specialised tool alongside it.",
+        body: "Creatives Takeover puts these steps in one place, so the evidence from each step carries into the next:\n\n- [ICP Builder](/icp-builder) turns your idea into a saved customer profile (included in the free plan).\n- [Validate](/validate) gives you a structured plan to test demand and log what you find.\n- [Demo Studio](/demo-studio) builds an interactive demo and a public page with signup capture.\n- [PMF Lab](/pmf-lab) helps you find people to interview and turns what they said into a build, narrow, pivot or stop verdict.\n- [Decision Sprint](/decision-sprint) compares several ideas against the same criteria.\n\nIt is **not** a survey panel, an ad platform or a call-recording tool. If you need those, use a specialised tool alongside it.",
       },
     ],
     roleNotes: {
@@ -554,9 +554,9 @@ export const validationEntries: PediaEntry[] = [
     ],
     relatedSlugs: ["product-market-fit", "customer-interview-questions", "how-to-validate-a-startup-idea", "net-promoter-score"],
     cta: {
-      label: "Score your PMF evidence",
+      label: "Weigh your customer evidence",
       href: "/pmf-lab",
-      description: "PMF Lab scores the demand evidence you have collected and recommends whether to build now or keep validating.",
+      description: "PMF Lab weighs what customers told you and says build, narrow, pivot, stop or keep talking.",
     },
     publishedAt: "2026-05-17",
     modifiedAt: "2026-11-19",

@@ -24,12 +24,12 @@ const TITLE: Record<IcpRevisionDecision, string> = {
 };
 
 const MEANING: Record<IcpRevisionDecision, string> = {
-  narrow: 'Your conversations found demand, but from a narrower group or problem than this draft describes.',
+  narrow: 'Your conversations show strong evidence, but from a narrower group or problem than this draft describes.',
   pivot: 'Your conversations point to a different problem or customer than this draft describes.',
 };
 
 interface PmfFinding {
-  score: number | null;
+  status: string | null;
   summary: string | null;
   nextExperiment: string | null;
   heldBack: string[];
@@ -46,18 +46,18 @@ async function loadFinding(userId: string, validationContextId: string | null, i
   if (!validationContextId && !icpAnalysisId) return null;
   let query = supabase
     .from('pmf_analysis_results' as never)
-    .select('pmf_score, analysis_data')
+    .select('is_firm, confidence_level, analysis_data')
     .eq('user_id', userId);
   query = validationContextId
     ? query.eq('validation_context_id', validationContextId)
     : query.eq('icp_analysis_id', icpAnalysisId!);
   const { data, error } = await query.order('created_at', { ascending: false }).limit(1).maybeSingle();
   if (error || !data) return null;
-  const row = data as { pmf_score: number | null; analysis_data: Record<string, unknown> | null };
+  const row = data as unknown as { is_firm: boolean | null; confidence_level: string | null; analysis_data: Record<string, unknown> | null };
   const analysis = row.analysis_data ?? {};
   const heldBack = texts(analysis.commonObjections, 3);
   return {
-    score: row.pmf_score === null ? null : Math.round(Number(row.pmf_score)),
+    status: row.confidence_level ? `${row.is_firm ? 'Firm' : 'Provisional'}, ${row.confidence_level} confidence` : null,
     summary: text(analysis.summaryInsight),
     nextExperiment: text(analysis.nextExperiment),
     heldBack: heldBack.length ? heldBack : texts(analysis.gaps, 3),
@@ -108,7 +108,7 @@ export function PmfDecisionBanner({
             <h2 className="text-lg font-semibold sm:text-xl">{TITLE[decision]}</h2>
             <p className="max-w-2xl text-sm leading-6 text-slate-700">
               {MEANING[decision]}
-              {finding?.score !== null && finding?.score !== undefined ? ` Evidence score ${finding.score}/100.` : ''}
+              {finding?.status ? ` ${finding.status}.` : ''}
             </p>
             {finding?.summary ? <p className="max-w-2xl text-sm leading-6">{finding.summary}</p> : null}
             {finding?.heldBack.length ? (

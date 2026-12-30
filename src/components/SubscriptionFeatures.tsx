@@ -20,14 +20,14 @@ const monthCovers = (plan: Plan) => {
   const credits = PLAN_MONTHLY_CREDITS[plan];
   return [
     { label: "demand pages", count: Math.floor(credits / demandPageCost(plan)) },
-    { label: "PMF scores", count: Math.floor(credits / CREDIT_COSTS.PMF_SCORING) },
+    { label: "people searches", count: Math.floor(credits / CREDIT_COSTS.PMF_DISCOVERY) },
     { label: "MVP builds", count: Math.floor(credits / CREDIT_COSTS.APP_BUILDER_GENERATE) },
   ];
 };
 
 const FREE_ACTIONS = [
   "ICP Builder",
-  "Your first PMF score",
+  "PMF Lab conversations and verdicts",
   "Your first tech stack",
   "Your first pitch deck analysis",
   "Traction Engine weekly logs",
@@ -39,7 +39,7 @@ const CREDIT_ACTIONS: Array<{ label: string; cost: string }> = [
     label: "Demand page in Demo Studio",
     cost: `${CREDIT_COSTS.WAITLIST_GENERATION} (${getCreditCostForPlan("WAITLIST_GENERATION", "rookie")} on Rookie)`,
   },
-  { label: "PMF score", cost: String(CREDIT_COSTS.PMF_SCORING) },
+  { label: "PMF Lab people search", cost: String(CREDIT_COSTS.PMF_DISCOVERY) },
   { label: "MVP Builder: new app", cost: String(CREDIT_COSTS.APP_BUILDER_GENERATE) },
   { label: "MVP Builder: edit, fix, publish", cost: `${CREDIT_COSTS.APP_BUILDER_REFINE}, ${CREDIT_COSTS.APP_BUILDER_DEBUG}, ${CREDIT_COSTS.APP_BUILDER_DEPLOY}` },
   { label: "Tech stack", cost: String(CREDIT_COSTS.TECH_STACK_GENERATION) },

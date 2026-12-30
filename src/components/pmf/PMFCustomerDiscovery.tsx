@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Users, MessagesSquare, ExternalLink, Copy, Check, Search, RefreshCw, Compass,
-  Flame, UserPlus, Info, SlidersHorizontal, Globe, History, MonitorPlay, ChevronDown, Loader2,
+  Users, MessagesSquare, ExternalLink, Copy, Check, Search, RefreshCw,
+  Flame, UserPlus, Info, SlidersHorizontal, Globe, History, ChevronDown, Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -18,12 +18,12 @@ import {
 import { useFeatureFlagEnabled } from '@/hooks/usePosthogFeatureFlag';
 import { useProjects } from '@/hooks/useProjects';
 import { useAuth } from '@/contexts/AuthContext';
-import { supabase } from '@/integrations/supabase/client';
 import { useDiscoveryLeads } from '@/hooks/useDiscoveryLeads';
 import { upsertExternalLead } from '@/lib/pmfDiscoveryLeads';
 import { firstRealName, stageQuestion, VALIDATION_STAGES } from '@/lib/pmfDiscoveryOutreach';
 import PMFDiscoveryPipeline, { type PMFInterviewLeadSeed } from '@/components/pmf/PMFDiscoveryPipeline';
 import { PMFAskCommunity } from '@/components/pmf/PMFAskCommunity';
+import type { InvitationContext } from '@/components/pmf/lab/InvitationComposer';
 
 interface PMFCustomerDiscoveryProps {
   /** The PMF Lab idea the search belongs to; without it nothing can be searched or loaded. */
@@ -41,12 +41,10 @@ interface PMFCustomerDiscoveryProps {
   interviewsLogged?: number;
   /** A person to bring into view, from a follow-up reminder link. */
   focusLeadId?: string | null;
-}
-
-interface PublishedDemo {
-  id: string;
-  label: string;
-  url: string;
+  /** The list, when the page already holds it. */
+  leadsApi?: ReturnType<typeof useDiscoveryLeads>;
+  invitation?: InvitationContext;
+  groups?: string[];
 }
 
 const CATEGORY_LABEL: Record<PMFThreadCategory, string> = {
@@ -122,7 +120,7 @@ const buildMarkdown = (d: PMFDiscovery): string => {
  */
 const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
   validationContextId, originatingHandoffId, defaultProductName, defaultTargetAudience, defaultIndustry, defaultProblem,
-  onCompleted, onLogInterview, onOpenEvidence, interviewsLogged = 0, focusLeadId = null,
+  onCompleted, onLogInterview, onOpenEvidence, interviewsLogged = 0, focusLeadId = null, leadsApi: pageLeadsApi, invitation, groups,
 }) => {
   const { user } = useAuth();
   const { activeProject } = useProjects();
@@ -137,8 +135,6 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
   const [industry, setIndustry] = useState('');
   const [problem, setProblem] = useState('');
   const [stage, setStage] = useState<PMFValidationStage>('problem_discovery');
-  const [demos, setDemos] = useState<PublishedDemo[]>([]);
-  const [selectedDemoId, setSelectedDemoId] = useState('');
   const [copiedAll, setCopiedAll] = useState(false);
   const [categoryFilter, setCategoryFilter] = useState<'all' | PMFThreadCategory>('all');
   const [timeRange, setTimeRange] = useState<'month' | 'year' | 'all'>('year');
@@ -148,7 +144,8 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
   const [savingMention, setSavingMention] = useState<string | null>(null);
   // The list lives here so the page can follow it: someone with people to
   // work through sees them first, and the search folds to one line.
-  const leadsApi = useDiscoveryLeads(pipelineEnabled, validationContextId);
+  const ownLeadsApi = useDiscoveryLeads(pipelineEnabled && !pageLeadsApi, validationContextId);
+  const leadsApi = pageLeadsApi ?? ownLeadsApi;
   const returning = leadsApi.leads.some((lead) => lead.status !== 'dismissed');
   const [searchOpen, setSearchOpen] = useState<boolean | null>(null);
   const showSearch = searchOpen ?? !returning;
@@ -173,33 +170,6 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
     if (defaultProblem) setProblem((prev) => prev || defaultProblem);
   }, [defaultProductName, activeProject?.title, defaultTargetAudience, defaultIndustry, defaultProblem]);
 
-  // Published demos power the "Would they try my solution?" message.
-  useEffect(() => {
-    if (!user) return;
-    let cancelled = false;
-    void (async () => {
-      try {
-        const { data, error } = await supabase
-          .from('waitlist_pages')
-          .select('id, product_name, title, slug, published_url, published_at')
-          .eq('user_id', user.id)
-          .not('published_at', 'is', null)
-          .order('updated_at', { ascending: false })
-          .limit(5);
-        if (cancelled || error || !data) return;
-        setDemos((data as Array<Record<string, unknown>>).map((row) => ({
-          id: String(row.id),
-          label: (row.product_name as string) || (row.title as string) || 'Untitled demo',
-          url: (row.published_url as string) || (row.slug ? `${window.location.origin}/w/${row.slug}` : ''),
-        })).filter((demo) => demo.url));
-      } catch {
-        // Demo attach is optional decoration; never block discovery on it.
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [user]);
-
-  const selectedDemo = demos.find((demo) => demo.id === selectedDemoId) || null;
   const missing = [!audience.trim() && 'who has the problem', !problem.trim() && 'what the problem is'].filter(Boolean) as string[];
   const ready = missing.length === 0;
 
@@ -259,7 +229,7 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
     try {
       await upsertExternalLead(user.id, validationContextId, mention);
       setSavedMentions((current) => ({ ...current, [mention.url]: true }));
-      toast.success('Added to Your conversations.');
+      toast.success('Added to your people.');
       void leadsApi.reload();
     } catch (error) {
       console.warn('Failed to save external mention:', error);
@@ -268,21 +238,6 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
       setSavingMention(null);
     }
   };
-
-  const intro = (
-      <div className="rounded-2xl border border-primary/15 bg-primary/5 p-5 flex items-start gap-3">
-        <div className="mt-0.5 rounded-xl bg-primary/15 p-2 text-primary shrink-0">
-          <Compass className="h-4 w-4" />
-        </div>
-        <div className="space-y-1">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary/70">Customer discovery</p>
-          <p className="text-sm leading-relaxed text-muted-foreground">
-            Find real people who have the problem you solve, then turn them into conversations. Ask founders in
-            Rooms for free, or search Reddit, Hacker News and the web, and keep everyone in one list to work through.
-          </p>
-        </div>
-      </div>
-  );
 
   // Who to talk to, and the two ways to find them.
   const searchSection = (
@@ -319,19 +274,6 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
           <Textarea id="cd-problem" value={problem} onChange={(e) => setProblem(e.target.value)} rows={3}
             placeholder="In their words, e.g. clients pay invoices weeks late and chasing them takes hours." />
         </div>
-
-        {stage === 'solution_validation' && demos.length > 0 && (
-          <div className="space-y-1.5">
-            <Label htmlFor="cd-demo" className="text-xs flex items-center gap-1">
-              <MonitorPlay className="h-3 w-3" /> Attach a demo to your outreach
-            </Label>
-            <select id="cd-demo" className="h-10 w-full rounded-md border bg-background px-3 text-sm"
-              value={selectedDemoId} onChange={(event) => setSelectedDemoId(event.target.value)}>
-              <option value="">No demo link</option>
-              {demos.map((demo) => <option key={demo.id} value={demo.id}>{demo.label}</option>)}
-            </select>
-          </div>
-        )}
 
         <details className="group rounded-xl border border-border/60 bg-muted/20 p-3">
           <summary className="flex cursor-pointer list-none items-center gap-2 text-sm font-medium">
@@ -380,8 +322,8 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
               onLeadAdded={() => void leadsApi.reload()} />
             <div className="flex flex-col justify-between gap-3 rounded-xl border border-border/60 bg-background/70 p-4">
               <div>
-                <p className="flex items-center gap-2 text-sm font-semibold"><Search className="h-4 w-4 text-primary" aria-hidden="true" />Search Reddit, Hacker News and the web</p>
-                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Find people who described this problem in public, with a message ready for each.</p>
+                <p className="flex items-center gap-2 text-sm font-semibold"><Search className="h-4 w-4 text-primary" aria-hidden="true" />Search the web, Hacker News and Reddit</p>
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">Find people who described this problem in public. Each one joins your list with a link to what they wrote.</p>
               </div>
               <CreditCostNotice feature="PMF_DISCOVERY" featureName="PMF Customer Discovery" />
               <Button className="w-full" onClick={handleGenerate} disabled={isGenerating || !ready}>
@@ -680,16 +622,15 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
       onOpenEvidence={onOpenEvidence}
       interviewsLogged={interviewsLogged}
       focusLeadId={focusLeadId}
-      stage={stage}
-      messageTemplate={discovery?.dmTemplate}
-      demoUrl={selectedDemo?.url}
+      invitation={invitation}
+      groups={groups}
     />
   );
 
   // Wait for the list before choosing a layout, so the page does not jump.
   if (pipelineEnabled && !leadsApi.loaded) {
     return (
-      <div className="max-w-3xl mx-auto flex justify-center py-16">
+      <div className="flex justify-center py-16">
         <Loader2 className="h-5 w-5 animate-spin text-primary" aria-label="Loading your conversations" />
       </div>
     );
@@ -697,14 +638,13 @@ const PMFCustomerDiscovery: React.FC<PMFCustomerDiscoveryProps> = ({
 
   // Someone with people to work through sees them first; the search folds to one line.
   return returning ? (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="space-y-6">
       {conversations}
       {showSearch ? searchSection : searchSummary}
       {resultsSection}
     </div>
   ) : (
-    <div className="max-w-3xl mx-auto space-y-6">
-      {intro}
+    <div className="space-y-6">
       {searchSection}
       {resultsSection}
       {conversations}

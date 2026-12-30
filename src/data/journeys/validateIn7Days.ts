@@ -379,9 +379,9 @@ Either way, appreciate your time!
           id: 'v6-1',
           title: 'Run the PMF Lab on your top idea',
           description:
-            'Open the PMF Lab and work through the problem statement, market need, and competitive landscape for your top idea. Be honest — the score is for you, not for show.',
+            'Open PMF Lab, confirm the claims your top idea depends on, and add the conversations you have had so far. It shows what is supported, what is not and who to talk to next.',
           estimatedMinutes: 25,
-          deliverable: 'PMF Lab analysis completed',
+          deliverable: 'First conversations added in PMF Lab',
           toolLink: {
             label: 'Open PMF Lab',
             href: '/pmf-lab',

@@ -15,7 +15,7 @@ const corsHeaders = {
 };
 
 const RATE_LIMIT_PER_MIN = 10;
-const PMF_REQUIRED_SIGNALS = 25;
+const PMF_REQUIRED_SIGNALS = 8;
 const VALID_ANSWERS = ["very", "somewhat", "not"];
 // "used": answered the Sean Ellis question and counts toward the 40% metric.
 // "concept_only": has only seen the idea, so their feedback is kept but the

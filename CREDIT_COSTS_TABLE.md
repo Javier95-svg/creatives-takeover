@@ -45,7 +45,6 @@ Purchased credits remain in the persistent balance. Monthly quota is spent befor
 | `MARKET_RESEARCH` | 5 |
 | `BUSINESS_INSIGHTS` | 5 |
 | `ROADMAP_GENERATION` | 5 |
-| `PMF_SCORING` | 5 |
 | `PMF_DISCOVERY` | 5 |
 | `ICP_EXTRA_DRAFT` | 5 |
 | `INVESTOR_MATCHING` | 5 |

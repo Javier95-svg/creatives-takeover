@@ -3,13 +3,12 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import ReactMarkdown from 'react-markdown';
 import { getFounderTool } from '@/config/founderToolCatalog';
-import { PMF_REQUIRED_SIGNALS } from '@/lib/bizmapStages';
 import { PLATFORM_TOUR_FIXTURE } from '@/lib/platformTour/tourFixture';
 import { PanelFrame } from './PanelFrame';
 import { useTourGate } from '../PlatformTourGateContext';
 
-// The sample founder's evidence, sitting just short of the threshold on purpose.
-// A tour that showed a passing score would teach an evaluator nothing about how
+// The sample founder's evidence is thin on purpose: a tour that showed a
+// finished verdict would teach an evaluator nothing about how
 // the tool behaves when the evidence is thin, which is the interesting case.
 const SIGNALS = [
   { source: 'Creator Discord, 8 calls', reading: 'Named the reporting pain unprompted', weight: 'Independent' },
@@ -23,14 +22,13 @@ const VERDICTS = ['Build', 'Narrow', 'Pivot', 'Stop'];
 export function PmfLabPanel() {
   const openGate = useTourGate();
   const tool = getFounderTool('pmf_lab');
-  const logged = 21;
   return <PanelFrame eyebrow="Stage 3 · Validating" title="PMF Lab" lede={tool?.purpose}>
     <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
       <Card>
         <CardHeader>
           <CardTitle>Evidence</CardTitle>
           <CardDescription>
-            {logged} of {PMF_REQUIRED_SIGNALS} signals logged. The verdict stays locked until the threshold is met, so a decision is never made on a hunch.
+            21 conversations so far. What people did counts far more than how many there were.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -55,7 +53,7 @@ export function PmfLabPanel() {
               {VERDICTS.map((verdict) => <Badge key={verdict} variant="secondary">{verdict}</Badge>)}
             </div>
             <p className="text-sm text-muted-foreground">
-              Locked. {PMF_REQUIRED_SIGNALS - logged} more signals and one documented objection are needed before PMF Lab will score this.
+              No verdict yet. Too few people outside the founder's audience have shown they already act on this problem.
             </p>
             <Button size="sm" onClick={() => openGate('tool')}>Run this on your own idea</Button>
           </CardContent>

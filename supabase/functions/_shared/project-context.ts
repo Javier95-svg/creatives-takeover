@@ -15,13 +15,12 @@ import { compactPulseData, resolvePulseContext, type PulseContext, type PulseSou
  * a non-founder account simply returns null and the tool works as before.
  */
 
-export type ProjectContextPurpose = 'pmf_scoring' | 'demo_copy' | 'gtm_plan' | 'mvp_build' | 'first_customer';
+export type ProjectContextPurpose = 'demo_copy' | 'gtm_plan' | 'mvp_build' | 'first_customer';
 type SourceKey = 'icp' | 'pmf' | 'mvp' | 'gtm' | 'demo' | 'traction' | 'research';
 
-// A tool never reads its own earlier result here (a PMF score must not lean on
-// the last PMF score), only what the other stages produced.
+// A tool never reads its own earlier result here (a demo page must not lean on
+// the last demo page), only what the other stages produced.
 const SOURCES: Record<ProjectContextPurpose, SourceKey[]> = {
-  pmf_scoring: ['icp', 'demo'],
   demo_copy: ['icp', 'pmf', 'gtm'],
   gtm_plan: ['icp', 'pmf', 'mvp', 'demo', 'traction', 'research'],
   mvp_build: ['icp', 'pmf', 'gtm', 'demo'],
@@ -40,7 +39,6 @@ const LABEL: Record<SourceKey, string> = {
 
 /** Characters for the whole block; roughly a quarter as many tokens. */
 export const PROJECT_CONTEXT_BUDGET: Record<ProjectContextPurpose, number> = {
-  pmf_scoring: 3500,
   demo_copy: 3500,
   gtm_plan: 6000,
   mvp_build: 5000,

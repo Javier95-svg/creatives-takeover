@@ -44,6 +44,6 @@ test('the pilot targets are 3 PMF scores and 1 First Customer Proof', () => {
 test('a missing step reads as zero, and the furthest step has a label', () => {
   assert.equal(founderPathRows({ ...baseline, steps: [] })[7].founders, 0);
   assert.equal(furthestLabel(0), 'Not started');
-  assert.equal(furthestLabel(4), 'PMF score');
+  assert.equal(furthestLabel(4), 'PMF verdict');
   assert.equal(furthestLabel(8), 'Traction week logged');
 });

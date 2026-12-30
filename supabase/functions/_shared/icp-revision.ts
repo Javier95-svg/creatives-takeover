@@ -34,15 +34,17 @@ const MEANING: Record<IcpRevisionDecision, string> = {
 };
 
 /** The prompt block for a PMF result. Pure, for tests. */
-export function formatIcpRevisionBlock(decision: IcpRevisionDecision, analysis: Record<string, unknown>, score: number | null): string {
+export function formatIcpRevisionBlock(decision: IcpRevisionDecision, analysis: Record<string, unknown>): string {
   const strongest = texts(analysis.buyingSignals, 3).length ? texts(analysis.buyingSignals, 3) : texts(analysis.strengths, 3);
   const heldBack = texts(analysis.commonObjections, 3).length ? texts(analysis.commonObjections, 3) : texts(analysis.gaps, 3);
   const lines = [
     'PMF LAB FINDINGS TO APPLY',
-    `The founder is revising this ICP because PMF Lab's verdict on their customer conversations was "${decision}"${score !== null ? ` (evidence score ${Math.round(score)}/100)` : ''}: ${MEANING[decision]}.`,
+    `The founder is revising this ICP because PMF Lab's verdict on their customer conversations was "${decision}"${typeof analysis.firm === 'boolean' ? ` (${analysis.firm ? 'firm' : 'provisional'})` : ''}: ${MEANING[decision]}.`,
   ];
   const summary = text(analysis.summaryInsight);
   if (summary) lines.push(`What the evidence showed: ${summary}`);
+  const focus = text(analysis.focus, 120);
+  if (focus) lines.push(`${decision === 'narrow' ? 'The customer group with strong evidence' : 'The other problem people described'}: ${focus}`);
   if (strongest.length) lines.push(`Where demand was strongest:\n${strongest.map((item) => `- ${item}`).join('\n')}`);
   if (heldBack.length) lines.push(`What held it back:\n${heldBack.map((item) => `- ${item}`).join('\n')}`);
   const next = text(analysis.nextExperiment, 300);
@@ -61,15 +63,15 @@ export async function loadIcpRevisionContext(db: Db, userId: string, revision: I
   if (!revision) return null;
   try {
     const { data, error } = await db.from('pmf_analysis_results')
-      .select('pmf_score, analysis_data')
+      .select('analysis_data')
       .eq('user_id', userId)
       .eq('validation_context_id', revision.validationContextId)
       .order('created_at', { ascending: false })
       .limit(1)
       .maybeSingle();
     if (error || !data) return null;
-    const row = data as { pmf_score: number | null; analysis_data: Record<string, unknown> | null };
-    return formatIcpRevisionBlock(revision.decision, row.analysis_data ?? {}, row.pmf_score === null ? null : Number(row.pmf_score));
+    const row = data as { analysis_data: Record<string, unknown> | null };
+    return formatIcpRevisionBlock(revision.decision, row.analysis_data ?? {});
   } catch (error) {
     console.warn('[icp-revision] PMF findings unavailable; revising without them', error instanceof Error ? error.message : String(error));
     return null;

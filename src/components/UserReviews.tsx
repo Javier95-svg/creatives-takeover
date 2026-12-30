@@ -53,7 +53,7 @@ const cycleSteps: CycleStep[] = [
     objective:
       "This stage tests whether the demand is real before time and money go into building. The evidence comes from one-to-one conversations with potential customers, the alternatives they use today and waitlist sign-ups.",
     result:
-      "You define your key hypotheses and risks, then record at least 25 interviews or surveys against them. The evidence leads to one clear decision: build, narrow the focus, pivot or stop.",
+      "You confirm the five claims your idea depends on, then test them in conversations with at least eight target customers. The evidence leads to one clear decision: build, narrow the focus, pivot or stop.",
     icon: CheckCircle,
   },
   {

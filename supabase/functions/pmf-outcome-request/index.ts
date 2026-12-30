@@ -18,7 +18,6 @@ interface OutcomeRequest {
   email: string;
   fullName?: string | null;
   analysisId: string;
-  pmfScore?: number | null;
   verdict?: string | null;
   sequence?: string;
 }
@@ -83,8 +82,8 @@ serve(async (req) => {
 
     const ctaUrl = `${appUrl}/pmf-lab?outcome=${encodeURIComponent(analysisId)}`;
     const firstName = (body.fullName || "").trim().split(" ")[0] || "there";
-    const scoreLine = typeof body.pmfScore === "number"
-      ? `Your PMF Lab score was <strong>${Math.round(body.pmfScore)}/100</strong>. `
+    const scoreLine = ["build", "narrow", "pivot", "stop"].includes(String(body.verdict))
+      ? `Your PMF Lab verdict was <strong>${String(body.verdict).replace(/^./, (letter) => letter.toUpperCase())}</strong>. `
       : "";
 
     const subject = "What happened with your idea?";
@@ -93,7 +92,7 @@ serve(async (req) => {
         <h1 style="font-size:20px;margin:0 0 16px;">Hey ${escapeHtml(firstName)}, what happened with your idea?</h1>
         <p style="font-size:14px;line-height:1.6;color:#334155;">
           ${scoreLine}It's been a few weeks since you ran PMF Lab. Telling us the real outcome (launched, pivoted,
-          funded, or shelved) takes 20 seconds and is how PMF Lab learns whether its scores were right.
+          funded, or shelved) takes 20 seconds and helps us check whether PMF Lab's verdicts were right.
         </p>
         <p style="margin:24px 0;">
           <a href="${ctaUrl}" style="background:#6d28d9;color:#fff;text-decoration:none;padding:12px 22px;border-radius:10px;font-size:14px;font-weight:600;display:inline-block;">

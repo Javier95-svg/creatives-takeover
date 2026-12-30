@@ -81,8 +81,8 @@ export const OUTCOME_JOURNEY_CONTRACTS: Record<OutcomeJourneyStageKey, OutcomeJo
   },
   validate: {
     stage: 'validate', stageNumber: 3, label: 'Validate', coreTool: 'pmf_lab', route: '/pmf-lab',
-    outcome: 'Make a Build, Narrow, Pivot, or Stop decision from three independent buyer signals.',
-    observableMinimum: ['decision', 'three_independent_signals', 'documented_objection', 'source_provenance'],
+    outcome: 'Make a Build, Narrow, Pivot, or Stop decision from at least four target customers.',
+    observableMinimum: ['decision', 'four_target_customers', 'evidence_for_and_against', 'source_provenance'],
   },
   deliver: {
     stage: 'deliver', stageNumber: 4, label: 'Deliver', coreTool: 'mvp_builder', route: '/mvp-builder',

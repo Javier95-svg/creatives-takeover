@@ -518,8 +518,8 @@ export function selectSmartTaskRecommendation(context: RecommendationContext): T
     },
     currentStage === 'VALIDATING' && !toolSignals.pmfCompleted && {
       key: 'tool:pmf-lab',
-      title: 'Add fresh validation evidence in PMF Lab',
-      description: 'Capture interview or survey signals and update your PMF checklist so the validation score reflects reality.',
+      title: 'Talk to one more customer and add it in PMF Lab',
+      description: 'Paste your notes, check what PMF Lab heard, and see whether the verdict changes.',
       reason: 'Your current stage needs stronger evidence before the platform can recommend build or launch work.',
       priority: 'high',
       stage: 'VALIDATING' as BizMapStage,

@@ -78,9 +78,6 @@ test('the block holds this project\'s results, notes and assumptions, each with 
 
 test('each tool gets the other stages, never its own earlier result', async () => {
   const context = await resolvePulseContext(fixture() as never, 'owner', a);
-  const pmf = formatProjectContext(context, 'pmf_scoring');
-  assert.ok(pmf);
-  assert.doesNotMatch(pmf.text, /Only small orchards/, 'a PMF score must not lean on the last PMF score');
   const gtm = formatProjectContext(context, 'gtm_plan');
   assert.ok(gtm);
   assert.doesNotMatch(gtm.text, /Farm cooperatives/, 'a new GTM plan starts from the other tools');
@@ -117,7 +114,6 @@ test('no project or an unreadable source never blocks a generation', async () =>
 
 test('every tool prompt reads the project context', () => {
   const uses: Array<[string, string]> = [
-    ['supabase/functions/pmf-evidence-scorer/index.ts', "'pmf_scoring'"],
     ['supabase/functions/demo-studio-generator/index.ts', '"demo_copy"'],
     ['supabase/functions/gtm-analyzer/index.ts', "'gtm_plan'"],
     ['supabase/functions/mvp-builder-generate/index.ts', '"mvp_build"'],
@@ -131,5 +127,4 @@ test('every tool prompt reads the project context', () => {
   // Each prompt keeps the founder's own input in charge of conflicts.
   assert.match(read('supabase/functions/gtm-analyzer/index.ts'), /FOUNDER INTAKE wins any conflict/);
   assert.match(read('supabase/functions/demo-studio-generator/index.ts'), /BRIEF above is what the founder wants on this page and wins any conflict/);
-  assert.match(read('supabase/functions/pmf-evidence-scorer/index.ts'), /It is never evidence of demand/);
 });

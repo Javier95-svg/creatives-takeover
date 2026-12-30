@@ -48,7 +48,7 @@ export const PLATFORM_TOUR_FIXTURE: PlatformTourFixture = {
   // describe the same business the draft is about.
   icpSampleKey: 'creator_analytics_growth_platform',
   priorities: [
-    { id: 'tour-priority-interviews', title: 'Log 4 more creator interviews to reach the evidence threshold', route: '/pmf-lab' },
+    { id: 'tour-priority-interviews', title: 'Talk to 4 creators who have never heard of Throughline', route: '/pmf-lab' },
     { id: 'tour-priority-objection', title: 'Write up the pricing objection from the Loomi call', route: '/pmf-lab' },
     { id: 'tour-priority-demo', title: 'Send the demand page to the 12 creators who replied', route: '/demo-studio' },
   ],
@@ -62,13 +62,13 @@ export const PLATFORM_TOUR_FIXTURE: PlatformTourFixture = {
       id: 'tour-turn-1:assistant',
       role: 'assistant',
       content:
-        'Not yet, and the gap is smaller than it looks.\n\nPMF Lab needs 25 signals before it will score a decision, so you are 4 short. More important than the count: of your 21, only 2 are independent buyers who named the pain before you described it. The other 19 came from your own audience, which means they already trust you and are a weak test of the problem.\n\nBefore the next call, do these two things:\n\n1. **Recruit outside your audience.** Four creators who have never heard of Throughline. Your reply rate suggests the creator Discords will get you there in a week.\n2. **Write down the Loomi objection.** They said the price was fine but the setup cost was not. That is a documented objection, and PMF Lab will hold the decision until you have at least one on record.\n\nOnce those land you will have a Build, Narrow, Pivot or Stop verdict with evidence behind it rather than a feeling.',
+        'Not yet, and more of the same interviews will not get you there.\n\nPMF Lab still says "No verdict yet". The count is not the issue: of your 21, only 2 named the pain before you described it and already pay for a workaround. The other 19 came from your own audience, which means they already trust you and are a weak test of the problem.\n\nBefore the next call, do these two things:\n\n1. **Recruit outside your audience.** Four creators who have never heard of Throughline. Your reply rate suggests the creator Discords will get you there in a week.\n2. **Write down the Loomi objection.** They said the price was fine but the setup cost was not. That is evidence against your answer, and it belongs next to the evidence for it.\n\nOnce those land you will have a Build, Narrow, Pivot or Stop verdict with evidence behind it rather than a feeling.',
       actions: [
         {
           kind: 'tool',
           id: 'pmf_lab',
           title: 'PMF Lab',
-          reason: 'Log the remaining interviews and the pricing objection so the decision can be scored.',
+          reason: 'Log the remaining interviews and the pricing objection so the verdict can move.',
           route: '/pmf-lab',
         },
       ],

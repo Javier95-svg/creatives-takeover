@@ -10,7 +10,6 @@ export const CREDIT_COSTS = {
   ASSET_GENERATION: 5,
   PREMIUM_FEATURE: 3,
   WAITLIST_GENERATION: 3,
-  PMF_SCORING: 5,
   PMF_DISCOVERY: 5,
   GTM_ANALYSIS: 6,
   // Customer research run (Find customers): held up front, charged by what it

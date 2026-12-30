@@ -58,7 +58,6 @@ test('all production generators report failures with tool and refund dimensions'
   const generators = [
     ['../supabase/functions/icp-analyzer/index.ts', 'icp_builder'],
     ['../supabase/functions/gtm-analyzer/index.ts', 'gtm_strategist'],
-    ['../supabase/functions/pmf-evidence-scorer/index.ts', 'pmf_lab'],
     ['../supabase/functions/mvp-builder-generate/index.ts', 'mvp_builder'],
   ] as const;
 

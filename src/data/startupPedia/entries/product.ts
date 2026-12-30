@@ -163,9 +163,9 @@ export const productEntries: PediaEntry[] = [
     ],
     relatedSlugs: ["product-market-fit-survey-questions", "minimum-viable-product", "how-to-validate-a-startup-idea", "dau-and-mau"],
     cta: {
-      label: "Score your PMF evidence",
+      label: "Weigh your customer evidence",
       href: "/pmf-lab",
-      description: "PMF Lab scores your demand evidence and recommends whether to build now or keep validating.",
+      description: "PMF Lab weighs what customers told you and says build, narrow, pivot, stop or keep talking.",
     },
     publishedAt: "2026-10-25",
     modifiedAt: "2026-10-25",

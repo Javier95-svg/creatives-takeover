@@ -21,7 +21,13 @@ const first = (...values: Array<string | null | undefined>) =>
 
 export interface PmfVerdictSummary {
   verdict: string | null;
-  score: number | null;
+  firm: boolean;
+  /** One sentence on why. */
+  summary: string | null;
+  /** The customer group the evidence is about. */
+  customer: string | null;
+  /** What people paid for, booked or signed, in their words. */
+  signals: string[];
 }
 
 export interface IcpToGtmInput {
@@ -71,8 +77,9 @@ export function icpArtifactToGtmIntake({ artifact, projectTitle, pmf }: IcpToGtm
   };
 
   if (pmf?.verdict) {
-    const score = typeof pmf.score === 'number' && Number.isFinite(pmf.score) ? `, score ${Math.round(pmf.score)}` : '';
-    prefill.currentTraction = `PMF Lab verdict: ${pmf.verdict}${score}.`;
+    prefill.currentTraction = clip(`PMF Lab verdict: ${pmf.verdict.charAt(0).toUpperCase()}${pmf.verdict.slice(1)}${pmf.firm ? '' : ' (provisional)'}. ${pmf.summary ?? ''} ${(pmf.signals ?? []).slice(0, 2).join(' ')}`.trim(), 600);
+    // Interviews beat the draft: aim at the group the evidence is strong for.
+    if (pmf.customer && (pmf.verdict === 'build' || pmf.verdict === 'narrow')) prefill.targetSegment = clip(pmf.customer, 400);
   }
 
   // Drop empty strings so the intake treats them as missing, not answered.

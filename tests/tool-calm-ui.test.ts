@@ -14,12 +14,16 @@ const CALM_FILES = [
   'src/components/tool-shell/ToolStepper.tsx',
   'src/components/tool-shell/ToolEmptyState.tsx',
   'src/pages/PMFLabPage.tsx',
-  'src/components/pmf/PMFConversationsStep.tsx',
-  'src/components/pmf/PMFInterviewSheet.tsx',
+  'src/components/pmf/lab/shared.tsx',
+  'src/components/pmf/lab/PmfSetupForm.tsx',
+  'src/components/pmf/lab/InvitationComposer.tsx',
+  'src/components/pmf/lab/ConversationForm.tsx',
+  'src/components/pmf/lab/NextConversation.tsx',
+  'src/components/pmf/lab/FindingsReview.tsx',
+  'src/components/pmf/lab/Standing.tsx',
+  'src/components/pmf/lab/Learned.tsx',
+  'src/components/pmf/lab/AddPeople.tsx',
   'src/components/pmf/PMFSurveyStep.tsx',
-  'src/components/pmf/PMFVerdictStep.tsx',
-  'src/components/pmf/PMFVerdictSummary.tsx',
-  'src/components/pmf/PMFReadinessReport.tsx',
   'src/pages/pmf/PMFSurveyPage.tsx',
   // Tool wallpapers are allowed, but they are held to the same no-glow rules.
   'src/components/wallpapers/PMFLabWallpaper.tsx',
@@ -111,12 +115,12 @@ test('rebuilt tool screens use plain founder language', () => {
   assert.deepEqual(problems, []);
 });
 
-test('the PMF Lab page shows a single next step card in its own colour', () => {
+test('the PMF Lab page shows one next conversation in its own colour', () => {
   const page = readFileSync(new URL('../src/pages/PMFLabPage.tsx', import.meta.url), 'utf8');
   const css = readFileSync(new URL('../src/index.css', import.meta.url), 'utf8');
   assert.match(page, /theme="pmf"/);
   assert.match(page, /wallpaper=\{<PMFLabWallpaper \/>\}/);
   assert.match(css, /\.tool-theme-pmf \{[\s\S]*--primary: var\(--tool-pmf\)/);
-  assert.equal(page.match(/<NextStepCard\b/g)?.length, 1);
-  assert.doesNotMatch(page, /Score 75 or higher/);
+  assert.equal(page.match(/<NextConversation\b/g)?.length, 1);
+  assert.doesNotMatch(page, /<NextStepCard\b|score/i);
 });

@@ -277,16 +277,16 @@ test('demand page line appends signups for waitlist founders with a demo project
   assert.equal(snapshot.tools.find((entry) => entry.key === 'demo-studio')?.outputLine, 'Demand page live · 1 signup');
 });
 
-test('PMF tile prefers the live score over the evidence line', () => {
+test('PMF tile shows the live verdict', () => {
   const snapshot = buildFounderJourneySnapshot(
     makeInputs({
       toolSignals: { pmfCompleted: true },
-      extras: { pmf: { latestScore: 62, scoredAt: '2026-07-06T00:00:00.000Z' } },
+      extras: { pmf: { verdict: 'narrow', firm: false, scoredAt: '2026-07-06T00:00:00.000Z' } },
     }),
   );
 
   const tile = snapshot.tools.find((entry) => entry.key === 'pmf-lab');
-  assert.equal(tile?.outputLine, 'PMF score 62');
+  assert.equal(tile?.outputLine, 'Narrow, provisional');
   assert.equal(tile?.updatedAt, '2026-07-06T00:00:00.000Z');
   assert.equal(snapshot.isEmpty, false);
 });

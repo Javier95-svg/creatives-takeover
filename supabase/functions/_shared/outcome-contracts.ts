@@ -66,12 +66,9 @@ const CONTRACTS: Record<JourneyTool, ContractDefinition> = {
   },
   pmf_lab: {
     required: [
-      ['report_generated', 'Generate the source-weighted PMF report.'],
-      ['decision_present', 'Produce a Build, Narrow, Pivot, or Stop decision.'],
-      ['weighted_sources_present', 'Attach the evidence used by the decision.'],
-      ['three_independent_signals', 'Collect at least three independent qualified buyer signals.'],
-      ['documented_objection', 'Record one buyer objection or unmet need.'],
-      ['duplicates_removed', 'Resolve duplicate or dependent evidence.'],
+      ['report_generated', 'Let PMF Lab work out a verdict from your conversations.'],
+      ['decision_present', 'Reach a Build, Narrow, Pivot or Stop verdict.'],
+      ['four_target_customers', 'Talk to at least four target customers.'],
     ],
     verified: [['reviewed_buyer_signal', 'Verify at least one of the buyer signals.']],
   },

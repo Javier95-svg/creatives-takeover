@@ -195,30 +195,18 @@ async function loadAuthoritativeChecks(
 
   if (tool === 'pmf_lab') {
     const { data, error } = await supabase.from('pmf_analysis_results')
-      .select('analysis_data,data_sources').eq('id', artifactId).eq('user_id', userId).maybeSingle();
+      .select('analysis_data').eq('id', artifactId).eq('user_id', userId).maybeSingle();
     if (error || !data) throw new Error('The PMF report was not found for this account');
     const analysis = recordValue(data.analysis_data);
-    const evidenceAnswers = recordValue(analysis.evidenceAnswers);
-    const interviewObjection = arrayValue(evidenceAnswers.interviews).some((value) => {
-      const interview = recordValue(value);
-      return hasText(interview.objections) || hasText(interview.missingFeatures);
-    });
-    const signalCount = Number(analysis.evidenceSignalCount ?? 0);
-    const directCount = Number(analysis.directEvidenceSignalCount ?? signalCount);
+    // The verdict comes from fixed rules (_shared/pmf-verdict.ts), saved by pmf-lab.
     return {
-      report_generated: Object.keys(analysis).length > 0,
-      decision_present: hasText(analysis.decision),
-      weighted_sources_present: signalCount > 0 || arrayValue(data.data_sources).length > 0,
-      three_independent_signals: signalCount >= 3 && directCount >= 3,
-      documented_objection: arrayValue(analysis.objections).some(hasText)
-        || arrayValue(analysis.unmetNeeds).some(hasText)
-        || hasText(analysis.primaryObjection)
-        || interviewObjection,
-      directional_signals: signalCount >= 5 && directCount >= 5,
-      emerging_patterns: signalCount >= 10 && directCount >= 5,
-      decision_grade: analysis.evidenceGrade === 'decision_grade' && signalCount >= 25 && directCount >= 5,
+      // From the saved row, so the browser cannot claim a verdict it did not get.
+      decision: String(analysis.decision ?? 'none'),
+      report_generated: hasText(analysis.rulesVersion),
+      decision_present: ['build', 'narrow', 'pivot', 'stop'].includes(String(analysis.decision ?? '')),
+      four_target_customers: Number(analysis.evidenceSignalCount ?? 0) >= 4,
+      decision_grade: analysis.evidenceGrade === 'decision_grade',
       reviewed_buyer_signal: false,
-      duplicates_removed: Number.isFinite(Number(analysis.duplicateEvidenceCount ?? 0)),
     };
   }
 
@@ -676,11 +664,10 @@ serve(async (req) => {
         if (
           !['ready', 'verified', 'reviewed'].includes(outcome.status) ||
           checks.decision !== 'build' ||
-          checks.three_independent_signals !== true ||
-          checks.documented_objection !== true
+          checks.four_target_customers !== true
         ) {
           return json({
-            error: 'MVP handoff requires a Build decision backed by three independent buyer signals and one documented objection',
+            error: 'MVP handoff requires a Build verdict from PMF Lab based on at least four target customers',
           }, 409);
         }
       }

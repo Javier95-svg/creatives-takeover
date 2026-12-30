@@ -42,7 +42,9 @@ export interface DemoStudioJourneySignal {
 }
 
 export interface PmfJourneySignal {
-  latestScore: number | null;
+  /** build, narrow, pivot or stop. */
+  verdict: string;
+  firm: boolean;
   scoredAt: string | null;
 }
 
@@ -329,8 +331,8 @@ function buildTools(inputs: BuildFounderJourneyInputs): JourneyToolTile[] {
       label: 'PMF Lab',
       status: toolSignals.pmfCompleted ? 'done' : 'not_started',
       outputLine:
-        pmf?.latestScore != null
-          ? `PMF score ${pmf.latestScore}`
+        pmf
+          ? `${pmf.verdict.charAt(0).toUpperCase()}${pmf.verdict.slice(1)}, ${pmf.firm ? 'firm' : 'provisional'}`
           : toolSignals.pmfCompleted
             ? 'Validation evidence captured'
             : 'Capture validation evidence',

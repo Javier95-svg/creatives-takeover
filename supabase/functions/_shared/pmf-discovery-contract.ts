@@ -60,8 +60,9 @@ export function buildDeterministicPeople(
   return people;
 }
 
-export function hasUsableDiscoveryOutput(threads: unknown[], people: unknown[]): boolean {
-  return threads.length > 0 && people.length > 0;
+/** Worth paying for: people to contact, or at least places where they gather. */
+export function hasUsableDiscoveryOutput(threads: unknown[], people: unknown[], places: unknown[] = []): boolean {
+  return (threads.length > 0 && people.length > 0) || places.length > 0;
 }
 
 export function totalAvailableCredits(balance?: number, monthlyQuota?: number): number {

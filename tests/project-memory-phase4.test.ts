@@ -43,7 +43,6 @@ test('a signal updates the assumption in its own startup', () => {
   assert.match(service, /if \(projectId\) assumptionQuery = assumptionQuery\.eq\('project_id', projectId\)/);
   assert.doesNotMatch(service, /eq\('fingerprint', assumptionFingerprint\)\.single\(\)/, 'one fingerprint can now match two startups');
   assert.match(read('src/pages/TractionEnginePage.tsx'), /projectId: projectIdRef\.current,/);
-  assert.match(read('src/hooks/usePMFLab.ts'), /loadActiveProjectId\(user\.id\)\.then\(\(projectId\) => Promise\.all/);
 });
 
 test('the tools read only the open startup\'s weeks, cases and handoffs', () => {

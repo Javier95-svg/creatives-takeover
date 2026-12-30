@@ -7,7 +7,7 @@ import { ToolEmptyState } from '@/components/tool-shell/ToolEmptyState';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import type { PMFValidationEvidence } from '@/hooks/usePMFLab';
+import type { PMFUserSurveyCounts } from '@/hooks/usePmfUserSurvey';
 import type { PMFSurvey, PMFSurveyAggregate } from '@/hooks/usePMFSurvey';
 import { buildSurveyOutreach, PMF_TARGET_RESPONSES } from '@/lib/pmfOutreach';
 
@@ -19,8 +19,10 @@ interface PMFSurveyStepProps {
   survey: PMFSurvey | null;
   aggregate: PMFSurveyAggregate;
   shareUrl: string | null;
-  evidence: PMFValidationEvidence | null;
+  evidence: PMFUserSurveyCounts | null;
   onSaveManualCounts: (tally: { very: number; somewhat: number; not: number }) => Promise<unknown>;
+  onCreate?: () => void;
+  isCreating?: boolean;
 }
 
 export async function copySurveyLink(shareUrl: string | null) {
@@ -42,7 +44,7 @@ async function copyText(text: string) {
   }
 }
 
-export function PMFSurveyStep({ survey, aggregate, shareUrl, evidence, onSaveManualCounts }: PMFSurveyStepProps) {
+export function PMFSurveyStep({ survey, aggregate, shareUrl, evidence, onSaveManualCounts, onCreate, isCreating }: PMFSurveyStepProps) {
   const [manual, setManual] = useState({ very: 0, somewhat: 0, not: 0 });
   useEffect(() => {
     setManual({
@@ -67,6 +69,7 @@ export function PMFSurveyStep({ survey, aggregate, shareUrl, evidence, onSaveMan
         <ToolEmptyState
           title="No survey yet"
           description="Create it once and share the link. Answers appear here as they come in."
+          action={onCreate ? <Button type="button" disabled={isCreating} onClick={onCreate}>{isCreating ? 'Creating…' : 'Create the survey'}</Button> : undefined}
         />
       ) : (
         <div className="space-y-4 rounded-xl border border-border/60 bg-card p-4 sm:p-5">

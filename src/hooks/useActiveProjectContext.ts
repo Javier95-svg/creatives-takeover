@@ -55,11 +55,18 @@ export function useActiveProjectContext(): ActiveProjectContext {
     queryFn: async () => {
       const { data, error } = await supabase
         .from('pmf_analysis_results')
-        .select('id, verdict, pmf_score')
+        .select('id, verdict, is_firm, target_market, analysis_data')
         .eq('id', pmfResultId!)
         .maybeSingle();
       if (error || !data) return null;
-      return { id: data.id as string, verdict: (data.verdict as string | null) ?? null, score: data.pmf_score === null ? null : Number(data.pmf_score) };
+      const row = data as unknown as { id: string; verdict: string | null; is_firm: boolean | null; target_market: string | null; analysis_data: { focus?: string | null; summaryInsight?: string; buyingSignals?: string[] } | null };
+      const verdict = row.verdict && row.verdict !== 'none' ? row.verdict : null;
+      return {
+        id: row.id, verdict, firm: row.is_firm === true, summary: row.analysis_data?.summaryInsight ?? null,
+        // The group the evidence is strong for, else everyone who was tested.
+        customer: (verdict === 'narrow' ? row.analysis_data?.focus : null) ?? row.target_market,
+        signals: row.analysis_data?.buyingSignals ?? [],
+      };
     },
   });
 

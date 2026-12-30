@@ -383,7 +383,7 @@ export default function AdminAdoption() {
             <CardTitle>Founder path</CardTitle>
             <CardDescription>
               How far real founders get, from an ICP to a logged Traction week. Founders and builders only; admin and internal accounts excluded.
-              Steps count independently, so a founder can skip one. Target for the founder pilot: 3 founders with a PMF score and 1 with First Customer Proof.
+              Steps count independently, so a founder can skip one. Target for the founder pilot: 3 founders with a PMF verdict and 1 with First Customer Proof.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

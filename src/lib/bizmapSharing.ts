@@ -1,6 +1,5 @@
 import { getSharedOutput } from '@/lib/sharedOutput';
 import type { ICPAnalysis } from '@/components/icp/types';
-import type { PMFReadinessAnalysis } from '@/hooks/usePMFLab';
 import type { GTMAnalysis } from '@/hooks/useGTMStrategist';
 import { isGTMPlanV2, type GTMPlanV2 } from '@/lib/gtmV2';
 import { supabase } from '@/integrations/supabase/client';
@@ -49,10 +48,11 @@ export interface ICPSharedSnapshot {
   };
 }
 
+/** Reports shared before 30 Dec 2026. PMF Lab no longer gives a score, so no new ones are made. */
 export interface PMFSharedSnapshot {
   generatedAt: string;
   overallScore: number;
-  verdict: PMFReadinessAnalysis['verdict'];
+  verdict: 'ready' | 'partial' | 'weak';
   verdictLabel: string;
   summaryInsight: string;
   scoreMeaning?: string;
@@ -189,28 +189,6 @@ export function createICPSharedPayload(analysis: ICPAnalysis) {
       immediateGoal: analysis.validationPlan.immediateGoal,
       experiments: analysis.validationPlan.experiments,
     },
-  };
-
-  return { title, summary, snapshot };
-}
-
-export function createPMFSharedPayload(analysis: PMFReadinessAnalysis) {
-  const title = `PMF Readiness Report: ${analysis.overallScore}/100`;
-  const summary = `${analysis.verdictLabel} with a PMF score of ${analysis.overallScore}/100, plus the strongest buying signals, missing proof, and next experiments.`;
-  const snapshot: PMFSharedSnapshot = {
-    generatedAt: analysis.generatedAt || new Date().toISOString(),
-    overallScore: analysis.overallScore,
-    verdict: analysis.verdict,
-    verdictLabel: analysis.verdictLabel,
-    summaryInsight: analysis.summaryInsight,
-    scoreMeaning: analysis.scoreMeaning,
-    strengths: analysis.strengths,
-    gaps: analysis.gaps,
-    buyingSignals: analysis.buyingSignals ?? [],
-    commonObjections: analysis.commonObjections ?? [],
-    missingFeatures: analysis.missingFeatures ?? [],
-    recommendations: analysis.recommendations,
-    nextExperiment: analysis.nextExperiment,
   };
 
   return { title, summary, snapshot };

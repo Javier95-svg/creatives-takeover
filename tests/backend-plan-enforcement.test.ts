@@ -224,15 +224,12 @@ test('waitlist maker is credit-metered on every plan', () => {
   }
 });
 
-test('pmf lab is credit-metered on every plan', () => {
-  assert.equal(CREDIT_COSTS.PMF_ANALYSIS, 6);
-  assert.equal(CREDIT_COSTS.PMF_SCORING, 5);
+test('pmf lab only charges for people searches, on every plan', () => {
+  assert.equal('PMF_SCORING' in CREDIT_COSTS, false, 'verdicts are free');
 
   for (const plan of ['rookie', 'starter', 'rising', 'pro'] as const) {
-    assert.equal(resolveFeatureEnforcement(plan, 'PMF_ANALYSIS').mode, 'charge');
-    assert.equal(resolveFeatureEnforcement(plan, 'PMF_ANALYSIS').creditCost, 6);
-    assert.equal(resolveFeatureEnforcement(plan, 'PMF_SCORING').mode, 'charge');
-    assert.equal(resolveFeatureEnforcement(plan, 'PMF_SCORING').creditCost, 5);
+    assert.equal(resolveFeatureEnforcement(plan, 'PMF_DISCOVERY').mode, 'charge');
+    assert.equal(resolveFeatureEnforcement(plan, 'PMF_DISCOVERY').creditCost, CREDIT_COSTS.PMF_DISCOVERY);
   }
 });
 
