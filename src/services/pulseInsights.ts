@@ -1,3 +1,4 @@
+import { withVisitorCountry } from '@/lib/visitorCountry';
 import { getSessionSafely } from '@/integrations/supabase/auth';
 import { supabase } from '@/integrations/supabase/client';
 import { parsePulseInsights, type PulseInsight } from '@/lib/pulseInsights';
@@ -8,7 +9,7 @@ const EVIDENCE_KEYS = ['icp', 'pmf', 'mvp', 'gtm', 'demo', 'traction', 'memory',
 export async function fetchPulseInsights(projectId: string | null, signal?: AbortSignal): Promise<{ rowId: string | null; insights: PulseInsight[] }> {
   const session = await getSessionSafely();
   if (!session) return { rowId: null, insights: [] };
-  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chatbot-streaming`, {
+  const response = await fetch(await withVisitorCountry(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chatbot-streaming`), {
     method: 'POST', signal,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
     body: JSON.stringify({ surface: 'pulse_insights', chatMode: 'pulse', projectId }),

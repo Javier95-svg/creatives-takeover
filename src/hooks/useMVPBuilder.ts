@@ -1,3 +1,4 @@
+import { withVisitorCountry } from '@/lib/visitorCountry';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { getAccessTokenSafely, getSessionSafely } from '@/integrations/supabase/auth';
 import { supabase } from '@/integrations/supabase/client';
@@ -2835,7 +2836,7 @@ export function useMVPBuilder() {
     try {
       const session = await getSessionSafely();
       const accessToken = session?.access_token;
-      const response = await fetch(STREAM_URL, {
+      const response = await fetch(await withVisitorCountry(STREAM_URL), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -2971,7 +2972,7 @@ export function useMVPBuilder() {
           `${user?.id ?? 'anon'}-${Date.now()}`
         );
 
-        const response = await fetch(STREAM_URL, {
+        const response = await fetch(await withVisitorCountry(STREAM_URL), {
           method: 'POST',
           signal: controller.signal,
           headers: {

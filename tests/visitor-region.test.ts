@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import test from 'node:test';
+import { AI_FUNCTIONS } from '../src/lib/visitorCountry.ts';
 import { googleAllowed, visitorRegionHeaders, withUnknownRegion, withVisitorRegion } from '../supabase/functions/_shared/visitor-region.ts';
 
 (globalThis as any).Deno ??= { env: { get: () => undefined } };
@@ -17,6 +18,12 @@ test('a call between functions keeps the visitor\'s country, not the data centre
   const forwarded = await withVisitorRegion(async () => visitorRegionHeaders())(from({ 'cf-ipcountry': 'US' }));
   assert.equal(await allowedFor({ ...forwarded, 'cf-ipcountry': 'IE' }), true);
   assert.equal(await allowedFor({ 'x-visitor-country': 'GB', 'cf-ipcountry': 'US' }), false);
+});
+
+test('the site sends the country in the URL', async () => {
+  const ask = (country: string) => withVisitorRegion(async () => googleAllowed())(new Request(`https://x.test/functions/v1/web-search?visitor_country=${country}`));
+  assert.equal(await ask('US'), true);
+  assert.equal(await ask('GB'), false);
 });
 
 test('requests handled at the same time do not mix countries; background member work avoids Google', async () => {
@@ -36,10 +43,12 @@ test('every function that can reach Google knows the visitor\'s country', () => 
     return seen;
   };
   let checked = 0;
+  const needCountry: string[] = [];
   for (const name of readdirSync(root)) {
     const entry = join(root, name, 'index.ts');
     if (name === 'ai-provider-health' || !existsSync(entry)) continue; // The health check serves no visitor.
     const code = read(entry);
+    if (code.includes('serve(withVisitorRegion(')) needCountry.push(name);
     if (![...closure(entry)].some((file) => /generativelanguage\.googleapis/.test(read(file)))) {
       assert.ok(!/functions\/v1\/(web-search|ai-model-router|rag-chat)|invoke\(['"](web-search|ai-model-router|rag-chat)/.test(code) || /visitorRegionHeaders\(\)/.test(code), `${name} must forward the visitor's country`);
       continue;
@@ -48,4 +57,5 @@ test('every function that can reach Google knows the visitor\'s country', () => 
     assert.match(code, /serve\(with(VisitorRegion|UnknownRegion)\(/, `${name} must wrap its handler in withVisitorRegion`);
   }
   assert.ok(checked > 20, `only ${checked} functions checked`);
+  assert.deepEqual([...AI_FUNCTIONS].sort(), needCountry.sort(), 'src/lib/visitorCountry.ts lists the same functions');
 });

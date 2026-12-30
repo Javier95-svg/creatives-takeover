@@ -1,3 +1,4 @@
+import { withVisitorCountry } from '@/lib/visitorCountry';
 import { getSessionSafely } from '@/integrations/supabase/auth';
 import { PULSE_CONTEXT_CHANGED as CONTEXT_CHANGED, readPulseHomeEvents, type PulseHomeEventHandlers } from '@/lib/pulseHomeEvents';
 import type { PulseToolState } from '@/lib/pulseToolState';
@@ -19,7 +20,7 @@ export async function streamPulseHome(input: PulseHomeEventHandlers & {
 }) {
   const session = await getSessionSafely();
   if (!session) throw new Error('Please sign in again to continue.');
-  const response = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chatbot-streaming`, {
+  const response = await fetch(await withVisitorCountry(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chatbot-streaming`), {
     method: 'POST', signal: input.signal,
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}`, 'Idempotency-Key': input.turnId },
     body: JSON.stringify({ surface: input.surface ?? 'pulse_home', chatMode: 'pulse', sessionId: input.sessionId, turnId: input.turnId, message: input.message, projectId: input.projectId, pagePath: input.pagePath, toolState: input.toolState ?? undefined,

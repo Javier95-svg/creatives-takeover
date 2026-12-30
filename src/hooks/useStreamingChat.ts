@@ -1,3 +1,4 @@
+import { withVisitorCountry } from '@/lib/visitorCountry';
 import { getSessionSafely } from '@/integrations/supabase/auth';
 import { createIdempotencyKey } from '@/lib/idempotency';
 
@@ -65,7 +66,7 @@ export const streamChat = async (
   onSources?: (sources: any[]) => void,
   onError?: (error: Error) => void
 ): Promise<string> => {
-  const STREAM_URL = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chatbot-streaming`;
+  const STREAM_URL = await withVisitorCountry(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/chatbot-streaming`);
   const streamRequestId = createIdempotencyKey(
     'chatbot-streaming',
     `${sessionId}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`

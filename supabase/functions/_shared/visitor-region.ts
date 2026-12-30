@@ -8,7 +8,9 @@
  *
  * Every function that can reach Google wraps its handler in withVisitorRegion
  * (tests/visitor-region.test.ts checks that), so nothing has to pass the country
- * around. A function that calls another one adds visitorRegionHeaders(): seen
+ * around. Supabase does not pass the country on, only the IP address (checked
+ * 2026-12-30), so the site adds ?visitor_country= (src/lib/visitorCountry.ts).
+ * A function that calls another one adds visitorRegionHeaders(): seen
  * from the second function, the call comes from our own data centre.
  */
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -28,7 +30,9 @@ const UNKNOWN = "XX";
 const region = new AsyncLocalStorage<string>();
 
 function countryOf(request: Request): string {
-  const value = (request.headers.get(HEADER) ?? request.headers.get("cf-ipcountry") ?? "").trim().toUpperCase();
+  const value = (request.headers.get(HEADER)
+    ?? new URL(request.url).searchParams.get("visitor_country")
+    ?? request.headers.get("cf-ipcountry") ?? "").trim().toUpperCase();
   if (/^[A-Z]{2}$/.test(value)) return value;
   if (request.method !== "OPTIONS") console.warn("visitor-region: no country on this request; Google AI is skipped");
   return UNKNOWN;

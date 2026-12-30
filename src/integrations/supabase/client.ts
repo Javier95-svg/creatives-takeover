@@ -6,6 +6,7 @@ import {
   getSupabaseAuthStorageKey,
 } from '@/integrations/supabase/sessionStorage';
 import { supabaseBrowserConfig } from './env';
+import { withVisitorCountry } from '@/lib/visitorCountry';
 import type { Database } from './types';
 
 const { url: SUPABASE_URL, publishableKey: SUPABASE_PUBLISHABLE_KEY } = supabaseBrowserConfig;
@@ -68,7 +69,8 @@ async function clearInvalidRefreshTokenResponse(input: RequestInfo | URL, respon
   }
 }
 
-const supabaseFetch: typeof fetch = async (input, init) => {
+const supabaseFetch: typeof fetch = async (originalInput, init) => {
+  const input = typeof originalInput === 'string' ? await withVisitorCountry(originalInput) : originalInput;
   const retryInput = input instanceof Request ? input.clone() : input;
   const response = await fetch(input, init);
   void clearInvalidRefreshTokenResponse(input, response);
