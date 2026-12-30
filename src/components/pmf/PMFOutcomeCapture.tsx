@@ -133,7 +133,7 @@ const PMFOutcomeCapture: React.FC<PMFOutcomeCaptureProps> = ({
           placeholder="What actually happened? Revenue, traction, why you pivoted…" />
       </div>
 
-      <Button size="sm" onClick={submit} disabled={submitting}>
+      <Button size="sm" className="!text-primary-foreground" onClick={submit} disabled={submitting}>
         {submitting ? 'Saving…' : 'Record outcome'}
       </Button>
     </div>

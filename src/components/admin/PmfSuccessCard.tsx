@@ -51,7 +51,7 @@ export function PmfSuccessCard() {
         {people.isError && <p className="text-sm text-muted-foreground">The people search report could not load. Reload the page to try again.</p>}
         {people.data && <div className="space-y-4 border-t border-border/60 pt-4">
           <h3 className="font-semibold">Does finding people work?</h3>
-          <p className="text-sm text-muted-foreground">{people.data.founders} {people.data.founders === 1 ? 'founder has' : 'founders have'} searched. ${Number(people.data.spentUsd).toFixed(2)} spent on searches{people.data.kept.done > 0 ? `, $${(Number(people.data.spentUsd) / people.data.kept.done).toFixed(2)} per person kept (target: under $0.10)` : ''}. Organisers introduced someone {people.data.introductions.done} times out of {people.data.introductions.of} asked.</p>
+          <p className="text-sm text-muted-foreground">{people.data.founders} {people.data.founders === 1 ? 'founder has' : 'founders have'} searched. ${Number(people.data.spentUsd).toFixed(2)} spent on searches{people.data.kept.done > 0 ? `, $${(Number(people.data.spentUsd) / people.data.kept.done).toFixed(2)} per person kept (target: under $0.10)` : ''}. {people.data.introductions.done} of {people.data.introductions.of} organisers asked made an introduction.</p>
           <Measures rows={peopleSearchRows(people.data)} />
           {people.data.bySource.length > 0 && <Table>
             <TableHeader><TableRow><TableHead>Found on, for</TableHead><TableHead className="text-right">Suggested</TableHead><TableHead className="text-right">Kept</TableHead><TableHead className="text-right">Contacted</TableHead><TableHead className="text-right">Said yes</TableHead><TableHead className="text-right">Talked</TableHead></TableRow></TableHeader>

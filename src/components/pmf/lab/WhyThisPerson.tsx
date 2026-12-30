@@ -8,7 +8,7 @@ import { dayLabel } from './shared';
 
 const KIND: Record<EvidenceKind, string> = { role: 'What they do', organisation: 'Where they work', place: 'Where they are', problem: 'The problem, in their words', workaround: 'What they do about it today' };
 const PART: Array<[keyof ScoreParts, string, number]> = [['customer', 'matches your customer', 40], ['problem', 'shows the problem', 30], ['unhappy', 'unhappy with today’s option', 10], ['recent', 'said it recently', 10], ['source', 'checked on the page', 10]];
-const REPLY: Record<Likelihood, string> = { warm: 'Likely to reply: you have a warm way in.', possible: 'May reply: they wrote about this recently, or their page says how to contact them.', cold: 'Less likely to reply: they do not know you.' };
+const REPLY: Record<Likelihood, string> = { warm: 'Likely to reply: you have a warm way in.', possible: 'May reply: their page says how to contact them.', cold: 'Less likely to reply: they do not know you.' };
 
 /** Every point of the score, with the words behind it and what is still unknown. */
 export function WhyThisPerson({ lead }: { lead: PMFDiscoveryLead }) {
@@ -30,7 +30,7 @@ export function WhyThisPerson({ lead }: { lead: PMFDiscoveryLead }) {
           </figure>
         ))}
         {unknown.length > 0 && <p><span className="font-medium">We do not know</span> {unknown.length > 1 ? `${unknown.slice(0, -1).join(', ')} or ${unknown[unknown.length - 1]}` : unknown[0]}.</p>}
-        {lead.likelihood && <p>{REPLY[lead.likelihood]}</p>}
+        {lead.likelihood && <p>{lead.likelihood === 'possible' && Number(lead.score_parts?.recent) >= 10 ? 'May reply: they wrote about this recently.' : REPLY[lead.likelihood]}</p>}
       </div>
     </details>
   );

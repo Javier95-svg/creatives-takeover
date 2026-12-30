@@ -172,17 +172,17 @@ export default function PMFDiscoveryPipeline({
   const primary = (lead: PMFDiscoveryLead) => {
     const { action, label } = nextAction(lead.status);
     if (action === 'write_message') {
-      return <Button size="sm" onClick={() => setComposing(composing === lead.id ? null : lead.id)} aria-expanded={composing === lead.id}>
+      return <Button size="sm" className="!text-primary-foreground" onClick={() => setComposing(composing === lead.id ? null : lead.id)} aria-expanded={composing === lead.id}>
         <MessageSquareText className="mr-1.5 h-4 w-4" aria-hidden="true" />{label}
       </Button>;
     }
     if (action === 'book_interview') {
-      return <Button size="sm" className="h-auto min-h-9 whitespace-normal py-1.5 text-left" disabled={pending === lead.id} onClick={() => void run(lead.id, () => setStatus(lead.id, 'interview_scheduled'), 'Interview booked. Log it once you have talked.')}>
+      return <Button size="sm" className="h-auto min-h-9 whitespace-normal py-1.5 text-left !text-primary-foreground" disabled={pending === lead.id} onClick={() => void run(lead.id, () => setStatus(lead.id, 'interview_scheduled'), 'Interview booked. Log it once you have talked.')}>
         <Check className="mr-1.5 h-4 w-4" aria-hidden="true" />{label}
       </Button>;
     }
     if (action === 'log_interview') {
-      return onLogInterview ? <Button size="sm" onClick={() => onLogInterview({
+      return onLogInterview ? <Button size="sm" className="!text-primary-foreground" onClick={() => onLogInterview({
         sourceLeadId: lead.id,
         username: leadDisplayHandle(lead).replace(/^u\//, ''),
         subreddit: lead.latest_subreddit || '',

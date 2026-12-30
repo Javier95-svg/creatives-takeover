@@ -93,7 +93,7 @@ export function PlaceAsks({ contextId, setup, places, onIntroduced, onLeadAdded 
             <li key={ask.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
               <p className="min-w-0"><span className="font-medium">{ask.place_name}</span><span className="block text-sm text-muted-foreground">{OUTCOME_LABEL[ask.outcome]}. Asked {dayLabel(ask.created_at)}.</span></p>
               {ask.outcome === 'waiting' && <div className="flex flex-wrap gap-2">
-                <Button type="button" size="sm" disabled={answer.isPending} onClick={() => answer.mutate({ ask, outcome: 'introduced' })}>They introduced me to someone</Button>
+                <Button type="button" size="sm" className="!text-primary-foreground" disabled={answer.isPending} onClick={() => answer.mutate({ ask, outcome: 'introduced' })}>They introduced me to someone</Button>
                 {ask.asked_for === 'question' && <Button type="button" size="sm" variant="outline" disabled={answer.isPending} onClick={() => answer.mutate({ ask, outcome: 'answered' })}>They answered</Button>}
                 <Button type="button" size="sm" variant="outline" disabled={answer.isPending} onClick={() => answer.mutate({ ask, outcome: 'no' })}>They said no</Button>
               </div>}

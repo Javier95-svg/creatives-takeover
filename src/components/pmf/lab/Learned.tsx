@@ -45,7 +45,7 @@ export function Learned({ lab, setup, onReview }: { lab: PmfDecision; setup: Pmf
                 <p><strong className="font-semibold">{row.interviewee_name}</strong>{row.basic_profile ? `, ${row.basic_profile}` : ''}{row.target_match === 'no' ? <span className="text-muted-foreground"> · Not your customer, so not counted</span> : null}</p>
                 {best ? <Finding item={best} /> : null}
                 <p className="text-sm text-muted-foreground">{waiting ? `${waiting} ${waiting === 1 ? 'finding' : 'findings'} to check` : effects.get(row.id)?.text}</p>
-                {waiting > 0 && <Button type="button" size="sm" onClick={() => onReview(row.id)}>Check them</Button>}
+                {waiting > 0 && <Button type="button" size="sm" className="!text-primary-foreground" onClick={() => onReview(row.id)}>Check them</Button>}
               </div>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild><Button type="button" size="icon" variant="ghost" className="col-start-2 row-start-1 justify-self-end sm:col-start-3" aria-label={`More options for ${row.interviewee_name}`}><MoreHorizontal className="h-4 w-4" /></Button></DropdownMenuTrigger>
