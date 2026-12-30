@@ -1,6 +1,6 @@
 /**
  * People named on their own company's website. Three small steps: find sites
- * that match, then read four sites at a time and keep only people whose name
+ * that match, then read two sites at a time and keep only people whose name
  * and job are written there.
  */
 import { checkLocation, extractContactRoutes, normalizeDomain, parseSitePeople, quoteAppearsIn, teamPageLinks } from "../../../../../src/lib/gtmResearch.ts";
@@ -12,7 +12,8 @@ import type { Evidence, FoundPerson } from "../score.ts";
 import { whereText } from "../brief.ts";
 import type { Source, SourceResult } from "../tools.ts";
 
-export const SITES_PER_STEP = 4;
+// Two at a time: question and answer together must stay under the 8,000 tokens a minute of the free backup (Groq).
+export const SITES_PER_STEP = 2;
 export const MAX_SITES = 16;
 
 /** Lists, shops, news and networks: pages about companies, not a company's own site. */
@@ -74,12 +75,14 @@ export function aroundJobs(text: string, roles: readonly string[], max = 2_200):
   return merged.map(([from, to]) => text.slice(from, to)).join(" … ");
 }
 
-const OWNS = /\b(owner|co-?owner|owned|run by|opened|started|set up|founder|co-?founder|founded|proprietor)\b/i;
+// Owning or running it today. "Founded by Carlo in 1987" does not say Carlo is still there.
+const OWNS = /\b(owners?|co-?owners?|owned (and run )?by|run by|proprietors?)\b/i;
+const LONG_AGO = /\b(1[89]\d\d|former(ly)?|late|original(ly)?|began|begins|used to|retired)\b/i;
 /** "Run by Giorgio and Vicky": enough to ask for Giorgio at that shop, when the page says so. */
 export function firstNameOwners(raw: unknown, pages: readonly CrawledPage[]): Array<{ firstName: string; title: string; quote: string; sourceUrl: string }> {
   return (Array.isArray(raw) ? raw as Array<Record<string, unknown>> : []).flatMap((row) => {
     const firstName = text(row.firstName, 40), quote = text(row.quote, 300), title = text(row.title, 80);
-    if (text(row.lastName, 60) || !/^\p{Lu}\p{Ll}[\p{L}'’-]*$/u.test(firstName) || !OWNER.test(title) || NOT_THE_ROLE.test(title) || !OWNS.test(quote)) return [];
+    if (text(row.lastName, 60) || !/^\p{Lu}\p{Ll}[\p{L}'’-]*$/u.test(firstName) || !OWNER.test(title) || NOT_THE_ROLE.test(title) || !OWNS.test(quote) || LONG_AGO.test(quote)) return [];
     if (!new RegExp(`(^|[^\\p{L}])${firstName}([^\\p{L}]|$)`, "u").test(quote)) return [];
     const page = pages.find((item) => quoteAppearsIn(quote, item.text));
     return page ? [{ firstName, title, quote, sourceUrl: page.url }] : [];
@@ -107,7 +110,7 @@ export const companies: Source = {
       if (!seen.size) return { people: [], detail: { sites: [] } };
       const answer = await tools.ask("pmf-discovery-sites",
         `From web results, pick the websites that belong to one organisation of this kind: ${brief.organisation}. ${where ? `Prefer organisations based in ${where}. ` : ""}Leave out directories, marketplaces, magazines, job boards, associations, software vendors and agencies that sell to them. Best match first.`,
-        `${[...seen].map(([domain, item]) => `${domain} — ${item.title}: ${(item.snippet ?? "").slice(0, 220)}`).join("\n")}\n\nReturn {"domains":["example.com"]}`, 900);
+        `${[...seen].map(([domain, item]) => `${domain} — ${item.title}: ${(item.snippet ?? "").slice(0, 220)}`).join("\n")}\n\nReturn {"domains":["example.com"]}`, 1_600);
       const picked = (Array.isArray(answer.domains) ? answer.domains : []).map((value) => normalizeDomain(String(value))).filter((domain): domain is string => Boolean(domain && seen.has(domain)));
       const { data: blocked } = await tools.db.from("gtm_suppressions").select("domain").is("email", null).is("profile_url", null).in("domain", picked);
       const hidden = new Set((blocked ?? []).map((row: { domain: string }) => row.domain));
@@ -127,7 +130,7 @@ export const companies: Source = {
     if (!readable.length) return { people: [], detail: { read: 0 }, more: step.batch * SITES_PER_STEP < sites.length };
     const answer = await tools.ask("pmf-discovery-people",
       `For each organisation, using only its own pages: say whether it is this kind of organisation: ${brief.organisation}, with a quote that shows it; where it is based, with a quote (an address or a place name); and list the people who work there as: ${brief.roles.join(", ")}. Copy every quote word for word (at most 30 words). A person's quote must contain their name as written and their job, or the words that say they own, run or founded it. List at most 3 people per organisation, the best match first. When only a first name is given for an owner, leave lastName empty. Leave out people from other organisations, customers in testimonials, writers of articles, former staff, and anyone under 18. Never guess a name, a job or a place.`,
-      `${readable.map((item) => `### id: ${item.domain}\n${pagesBlock(item.pages.slice(0, 5).map((page) => ({ ...page, text: aroundJobs(page.text, brief.roles) })), 2_400)}`).join("\n\n")}\n\nReturn {"organisations":[{"id":"","name":"","matches":true,"matchQuote":"","country":"GB","place":"","placeQuote":"","people":[{"firstName":"","lastName":"","title":"","quote":"","sourceUrl":""}]}]}`, 2_800);
+      `${readable.map((item) => `### id: ${item.domain}\n${pagesBlock(item.pages.slice(0, 4).map((page) => ({ ...page, text: aroundJobs(page.text, brief.roles, 1_500) })), 1_700)}`).join("\n\n")}\n\nReturn {"organisations":[{"id":"","name":"","matches":true,"matchQuote":"","country":"GB","place":"","placeQuote":"","people":[{"firstName":"","lastName":"","title":"","quote":"","sourceUrl":""}]}]}`, 2_200);
     const entries = Array.isArray(answer.organisations) ? answer.organisations as Array<Record<string, unknown>> : [];
     const people = readable.flatMap((item) => {
       const entry = entries.find((candidate) => normalizeDomain(String(candidate?.id ?? "")) === item.domain);

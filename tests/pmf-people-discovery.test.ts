@@ -182,6 +182,8 @@ test('real sites: story pages are read, long team pages keep the owner, first na
   assert.equal(firstNameOwners([row], pages).length, 1);
   assert.equal(firstNameOwners([{ ...row, firstName: 'Marco' }], pages).length, 0, 'a name the page does not say');
   assert.equal(firstNameOwners([{ ...row, title: 'Barista' }], pages).length, 0);
+  const old = [{ url: 'https://carlo.co.uk/about', title: '', description: '', text: 'Our story begins with our founder, Carlo, his wife Maria and three sons.', links: [] }] as never;
+  assert.equal(firstNameOwners([{ firstName: 'Carlo', lastName: '', title: 'Founder', quote: 'Our story begins with our founder, Carlo, his wife Maria' }], old).length, 0, 'a founder from long ago may be gone');
 });
 
 test('places link to their own site, not to a page that mentions them', async () => {

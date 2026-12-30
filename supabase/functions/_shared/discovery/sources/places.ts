@@ -69,7 +69,7 @@ export async function findPlaces(tools: Tools, brief: SearchBrief, canSpend: boo
   if (!results.length) return [];
   const answer = await tools.ask("pmf-discovery-places",
     `From web results, pick up to 6 places where ${brief.customer}${where ? ` in ${where}` : ""} meet each other: professional or trade associations, forums, online groups and events. Best first, and mix the types. Leave out companies that sell to them, blog posts, job boards, courses and directories. type is association, forum, group or event. why says in at most 12 plain words who takes part or what happens there, using only the result text. Never invent member numbers or dates.`,
-    `${results.map((item) => `${item.url}\n${item.title}: ${(item.snippet ?? "").slice(0, 300)}`).join("\n\n")}\n\nReturn {"places":[{"name":"","url":"","type":"association","why":""}]}`, 1_200);
+    `${results.map((item) => `${item.url}\n${item.title}: ${(item.snippet ?? "").slice(0, 300)}`).join("\n\n")}\n\nReturn {"places":[{"name":"","url":"","type":"association","why":""}]}`, 2_000);
   const named = checkPlaces(answer, results);
   // Found on a page about something else: look once for the place's own website, or leave it out.
   let lookups = 0;

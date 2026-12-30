@@ -9,7 +9,8 @@ import type { Source } from "../tools.ts";
 
 const API = "https://hn.algolia.com/api/v1/search";
 const DAY = 86_400;
-const MAX_READ = 40;
+// Small enough for the free backup service (8,000 tokens a minute).
+const MAX_READ = 26;
 
 interface Hit { objectID?: string; author?: string; comment_text?: string | null; created_at_i?: number }
 export interface Comment { id: string; author: string; text: string; at: number }
@@ -85,7 +86,7 @@ export const hackernews: Source = {
     if (!comments.length) return { people: [], detail: { read: 0 } };
     const answer = await tools.ask("pmf-discovery-comments",
       `You read public comments and pick the writers who are ${brief.customer}, or who do that work under another job title. isCustomer is true only when the comment itself, in the first person, says or clearly shows that the writer does this work now ("our on-call rotation", "I run the servers at my company"); roleQuote is that sentence. An opinion about the topic is not enough. problem is "example" when they tell about a time they had to deal with "${brief.topic}" (${brief.problem}), "general" when they only remark on it, "none" otherwise; problemQuote is their sentence about it. workaroundQuote: where they say they are unhappy with what they use, or built their own way around it. sells is true for vendors, recruiters and people promoting a product. under18 is true if they say they are under 18. Copy quotes word for word, at most 40 words, or leave them empty. Leave out writers who are not a match.`,
-      `${comments.map((comment) => `### id: ${comment.id}\n${comment.text}`).join("\n\n")}\n\nReturn {"people":[{"id":"","isCustomer":true,"role":"","roleQuote":"","problem":"example|general|none","problemQuote":"","workaroundQuote":"","sells":false,"under18":false}]}`, 2_800);
+      `${comments.map((comment) => `### id: ${comment.id}\n${comment.text.slice(0, 600)}`).join("\n\n")}\n\nReturn {"people":[{"id":"","isCustomer":true,"role":"","roleQuote":"","problem":"example|general|none","problemQuote":"","workaroundQuote":"","sells":false,"under18":false}]}`, 2_800);
     return { people: peopleOf(comments, answer), detail: { read: comments.length, judged: Array.isArray(answer.people) ? answer.people.length : 0 } };
   },
 };

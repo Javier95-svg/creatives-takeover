@@ -22,7 +22,7 @@ const CLAIM_WINDOW_MS = 20_000;
 const LEASE_SECONDS = 130;
 const MAX_ATTEMPTS = 3;
 // The free AI services refuse bursts for up to half a minute.
-const RETRY_SECONDS = 20;
+const RETRY_SECONDS = 35;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 async function add(db: SupabaseClient, step: Step, next: NonNullable<Outcome["next"]>) {
