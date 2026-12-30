@@ -230,6 +230,9 @@ verify_jwt = true
 [functions.pmf-interview-extract]
 verify_jwt = true
 
+[functions.pmf-lab]
+verify_jwt = true
+
 # Anonymous visit beacon from published MVP sites; dedupe + slug validation inside.
 [functions.mvp-app-visit]
 verify_jwt = false
