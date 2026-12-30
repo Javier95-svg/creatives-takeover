@@ -17,7 +17,7 @@ import { PulseContextError, resolvePulseContext, pulseRoleGuidance } from './pul
 import { PULSE_UUID, readPulseScope, samePulseScope } from '../../../src/lib/pulseScope.ts';
 import { catalogKinds, requestedCatalogKinds, catalogQuery, searchPulseCatalog, catalogActions } from './pulse-catalog.ts';
 import {
-  asksAboutTasks, asksForList, asksForStrategy, pulseDepth, pulseFastPlan, PULSE_HEDGE_MS, PULSE_JSON_LIMITS,
+  asksAboutTasks, asksForList, asksForStrategy, pulseDepth, pulseFastPlan, PULSE_HEDGE_MS, PULSE_JSON_LIMITS, PULSE_RETRY_PAUSES_MS,
   PULSE_PLANNER_SPEC, PULSE_QUICK_SPEC, PULSE_STRATEGY_DAILY_CAP, PULSE_STRATEGY_MODEL, PULSE_STRATEGY_SPEC, type PulseDepth,
 } from './pulse-routing.ts';
 import { PulseLlmError, pulseConfigured, pulseJson, pulseStream, type PulseAttempt } from './pulse-llm.ts';
@@ -664,9 +664,12 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
           history: chat.reduce((total, item) => total + item.content.length, 0), blocks: answerMessages.length };
         const streamed = await pulseStream('pulse-answer', strategyModel ? [PULSE_STRATEGY_SPEC, PULSE_QUICK_SPEC] : [PULSE_QUICK_SPEC], answerMessages, {
           maxTokens: candidate => candidate.model === PULSE_STRATEGY_MODEL ? 6144 : 4096,
-          connectTimeoutMs: candidate => candidate.model === PULSE_STRATEGY_MODEL ? 45000 : 25000,
-          // A silent Gemini gets Lovable started alongside it; the first word wins.
-          hedgeMs: candidate => candidate.provider === 'gemini' ? PULSE_HEDGE_MS[candidate.model === PULSE_STRATEGY_MODEL ? 'strategy' : 'quick'] : 0,
+          // Lovable's first word has taken 30 s; by then another provider is running beside it.
+          connectTimeoutMs: candidate => candidate.model === PULSE_STRATEGY_MODEL || candidate.provider === 'lovable' ? 45000 : 25000,
+          // A silent provider gets the next one started alongside it; the first word wins.
+          hedgeMs: candidate => PULSE_HEDGE_MS[candidate.provider !== 'gemini' ? 'backup' : candidate.model === PULSE_STRATEGY_MODEL ? 'strategy' : 'quick'],
+          rescueModels: [PULSE_STRATEGY_SPEC, PULSE_PLANNER_SPEC],
+          retryPausesMs: PULSE_RETRY_PAUSES_MS,
           deadline: started + 120000,
           onDelta: delta => { firstTokenMs ??= Date.now() - started; show(visible.push(delta)); },
           isCancelled: () => cancelled,

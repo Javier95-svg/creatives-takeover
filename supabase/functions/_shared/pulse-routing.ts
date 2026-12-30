@@ -53,7 +53,13 @@ export const PULSE_STRATEGY_MODEL = PULSE_STRATEGY_SPEC.model;
  * on a silent Gemini while Lovable's first word came 7-11 s after it started.
  * Strategy gets longer because medium thinking runs before the first word.
  */
-export const PULSE_HEDGE_MS = { quick: 7000, strategy: 12000 } as const;
+export const PULSE_HEDGE_MS = { quick: 7000, strategy: 12000, backup: 12000 } as const;
+/**
+ * When every provider failed for a passing reason, Pulse waits and asks them
+ * again. 2026-12-30: Gemini was busy, Lovable was silent and Groq refused, and
+ * the founder got an error 32 s into a turn that has two minutes.
+ */
+export const PULSE_RETRY_PAUSES_MS = [2000, 6000, 12000];
 /**
  * The planner and the memory reader: one JSON call each. Flash-lite answers in
  * 1-2 s when well; 2026-12-21 a 10 s wait per model cost a turn 15.8 s.

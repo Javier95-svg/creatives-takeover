@@ -20,6 +20,7 @@ import { FAST_JSON_MODELS, isTransientGeminiError } from "../_shared/json-genera
 import { providerPaused } from "../_shared/paused-providers.ts";
 import { googleAllowed, withVisitorRegion } from "../_shared/visitor-region.ts";
 import { PULSE_GEMINI_MODELS } from "../_shared/pulse-routing.ts";
+import { checkPulseBackup } from "../_shared/pulse-llm.ts";
 
 /** Gemini models mvp-builder-generate calls (FREE_DEFAULT_MODEL, GEMINI_FALLBACK_MODEL there). */
 const MVP_BUILDER_GEMINI_MODELS = ["gemini-3.5-flash", "gemini-3.1-flash-lite"];
@@ -296,6 +297,11 @@ const CHECKS: ProviderCheck[] = [
     },
   },
   {
+    provider: "pulse_backup",
+    affects: "Pulse answering when Gemini and Lovable are both busy",
+    run: () => checkPulseBackup(20_000),
+  },
+  {
     // videos.list costs 1 unit of the 10,000 daily quota (search costs 100).
     provider: "youtube",
     affects: "Customer discovery from YouTube (added 2026-11-12, not wired into tools yet)",
@@ -372,6 +378,7 @@ const KEY_FOR: Record<string, string> = {
   openai: "OPENAI_API_KEY",
   anthropic: "ANTHROPIC_API_KEY",
   groq: "GROQ_API_KEY",
+  pulse_backup: "GROQ_API_KEY",
   youtube: "YOUTUBE_API_KEY",
   lovable_gateway: "LOVABLE_API_KEY",
   perplexity: "PERPLEXITY_API_KEY",

@@ -112,7 +112,7 @@ export function trip(provider: ProviderName, label: string) {
 export function resetProviderBreakers() {
   skipUntil.clear();
   budgetCache = null;
-  groqModel = null;
+  groqModels = null;
 }
 
 export class ProviderError extends Error {
@@ -124,11 +124,31 @@ export class ProviderError extends Error {
     this.body = body;
   }
 }
+/** A limit that clears by itself within a minute. Groq's message links to its billing page, which is not a dead key. */
+const PER_MINUTE_LIMIT = /per[ _-]?minute|\b[TR]PM\b/i;
 /** 401/402/403, or a 429 that is about money rather than speed. */
 export const isDeadKeyError = (error: unknown) =>
   error instanceof ProviderError
   && (error.status === 401 || error.status === 402 || error.status === 403
-    || (error.status === 429 && /insufficient_quota|no credits|credit balance|billing|exceeded your current quota/i.test(error.body)));
+    || (error.status === 429 && !PER_MINUTE_LIMIT.test(error.body) && /insufficient_quota|no credits|credit balance|billing|exceeded your current quota/i.test(error.body)));
+
+/**
+ * Groq's free plan refuses (413) a request whose prompt plus max_tokens is over
+ * its tokens-per-minute limit, before reading it. 2026-12-30: Pulse asked for
+ * 8,051 of 8,000 while Gemini and Lovable were down, so the last backup could
+ * never answer. Returns how many tokens such a request is over, or null.
+ */
+export function tokensOverLimit(status: number, body: string): number | null {
+  if (status !== 413) return null;
+  const match = /Limit (\d+), Requested (\d+)/i.exec(body);
+  return match ? Math.max(0, Number(match[2]) - Number(match[1])) : null;
+}
+const LIMIT_MARGIN_TOKENS = 100;
+/** The answer length that fits, or null when under `least` tokens would be left. */
+export function fittingMaxTokens(over: number, maxTokens: number, least = 1_000): number | null {
+  const fits = maxTokens - over - LIMIT_MARGIN_TOKENS;
+  return fits >= least ? fits : null;
+}
 
 // ---------------------------------------------------------------------------
 // Spend ledger and the monthly cap on paid providers.
@@ -336,22 +356,26 @@ export interface ChatProvider { name: Exclude<ProviderName, "gemini">; url: stri
 // from the key's live list, once per instance, only when Groq is actually tried
 // (the same approach as the ai-provider-health check).
 const GROQ_DEFAULT_MODEL = "llama-3.1-8b-instant";
-let groqModel: Promise<string> | null = null;
+let groqModels: Promise<string[]> | null = null;
 
-/** The strongest general chat model in a Groq model list, or null. */
-export function pickGroqModel(ids: string[]): string | null {
+/** The general chat models in a Groq model list, strongest first. */
+export function rankGroqModels(ids: string[]): string[] {
   const usable = ids.filter((id) => id && !/whisper|tts|guard|playai|orpheus|distil|compound|prompt|safeguard/i.test(id));
-  for (const preferred of [/llama-3\.3-70b/, /llama-4-maverick/, /llama-4-scout/, /gpt-oss-120b/, /70b/, /llama/, /gpt-oss/]) {
-    const hit = usable.find((id) => preferred.test(id));
-    if (hit) return hit;
-  }
-  return usable[0] ?? null;
+  const ranked = [/llama-3\.3-70b/, /llama-4-maverick/, /llama-4-scout/, /gpt-oss-120b/, /70b/, /llama/, /gpt-oss/]
+    .flatMap((preferred) => usable.filter((id) => preferred.test(id)));
+  return [...new Set([...ranked, ...usable])];
 }
 
-/** The model to send for a provider; for Groq, one that the key can use today. */
-export function chatModel(provider: { name: string; key: string; model: string }): Promise<string> {
-  if (provider.name !== "groq") return Promise.resolve(provider.model);
-  groqModel ??= (async () => {
+/** The strongest general chat model in a Groq model list, or null. */
+export const pickGroqModel = (ids: string[]): string | null => rankGroqModels(ids)[0] ?? null;
+
+/**
+ * The model to send for a provider; for Groq, one that the key can use today.
+ * `rank` 1 is Groq's second choice, which has a per-minute limit of its own.
+ */
+export async function chatModel(provider: { name: string; key: string; model: string }, rank = 0): Promise<string> {
+  if (provider.name !== "groq") return provider.model;
+  groqModels ??= (async () => {
     try {
       const response = await fetch("https://api.groq.com/openai/v1/models", {
         headers: { Authorization: `Bearer ${provider.key}` }, signal: AbortSignal.timeout(4000),
@@ -359,14 +383,15 @@ export function chatModel(provider: { name: string; key: string; model: string }
       if (!response.ok) throw new Error(`Groq models ${response.status}`);
       const ids = (((await response.json())?.data ?? []) as Array<{ id?: string; active?: boolean }>)
         .filter((model) => model?.active !== false).map((model) => String(model?.id ?? ""));
-      return pickGroqModel(ids) ?? provider.model;
+      return rankGroqModels(ids);
     } catch (error) {
       console.error("groq model list unavailable, using the default:", error instanceof Error ? error.message : error);
-      groqModel = null; // retried on the next call
-      return provider.model;
+      groqModels = null; // retried on the next call
+      return [];
     }
   })();
-  return groqModel;
+  const ranked = await groqModels;
+  return ranked[rank] ?? ranked[0] ?? provider.model;
 }
 
 /**
@@ -387,7 +412,7 @@ async function callChatCompletions(provider: ChatProvider, request: TextGenerati
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const response = await fetch(provider.url, {
+    const send = (maxTokens: number) => fetch(provider.url, {
       method: "POST",
       signal: controller.signal,
       headers: { Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
@@ -395,7 +420,7 @@ async function callChatCompletions(provider: ChatProvider, request: TextGenerati
         model: provider.model,
         ...(json ? { response_format: { type: "json_object" } } : {}),
         temperature: request.temperature,
-        max_tokens: request.maxTokens,
+        max_tokens: maxTokens,
         // Its model reasons before it writes, which took over 30 seconds for a demo (2026-12-26).
         ...(quick && provider.name === "lovable" ? { reasoning_effort: "none" } : {}),
         messages: [
@@ -409,8 +434,15 @@ async function callChatCompletions(provider: ChatProvider, request: TextGenerati
         ],
       }),
     });
+    let response = await send(request.maxTokens);
+    let body = response.ok ? "" : await response.text().catch(() => "");
+    const over = tokensOverLimit(response.status, body);
+    const fits = over === null ? null : fittingMaxTokens(over, request.maxTokens);
+    if (fits !== null) {
+      response = await send(fits);
+      body = response.ok ? "" : await response.text().catch(() => "");
+    }
     if (!response.ok) {
-      const body = await response.text().catch(() => "");
       throw new ProviderError(`${provider.name} API Error: ${response.status} ${body.slice(0, 200)}`.trim(), response.status, body);
     }
     const data = await response.json();
@@ -455,15 +487,22 @@ export async function streamChatWithFallbacks(request: StreamChatRequest): Promi
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), request.connectTimeoutMs ?? 30_000);
     try {
-      const response = await fetch(provider.url, {
+      const send = (limits: Record<string, unknown>) => fetch(provider.url, {
         method: "POST",
         signal: controller.signal,
         headers: { Authorization: `Bearer ${provider.key}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ ...request.body, model: provider.model, stream: true }),
+        body: JSON.stringify({ ...request.body, ...limits, model: provider.model, stream: true }),
       });
+      let response = await send({});
+      let body = response.ok ? "" : await response.text().catch(() => "");
+      const over = tokensOverLimit(response.status, body);
+      const fits = over === null ? null : fittingMaxTokens(over, Number(request.body.max_tokens) || 0);
+      if (fits !== null) {
+        response = await send({ max_tokens: fits });
+        body = response.ok ? "" : await response.text().catch(() => "");
+      }
       clearTimeout(timer);
       if (!response.ok) {
-        const body = await response.text().catch(() => "");
         throw new ProviderError(`${provider.name} API Error: ${response.status} ${body.slice(0, 200)}`.trim(), response.status, body);
       }
       return { response, provider: provider.name };

@@ -16,7 +16,7 @@
 
 import { googleAllowed } from "./visitor-region.ts";
 import {
-  chatFallbacks, chatModel, isDeadKeyError, isOpen, paidProvidersPaused, ProviderError, recordLlmSpend, trip, type ProviderName,
+  chatFallbacks, chatModel, fittingMaxTokens, isDeadKeyError, isOpen, paidProvidersPaused, ProviderError, recordLlmSpend, tokensOverLimit, trip, type ProviderName,
 } from './json-generation.ts';
 import { readPulseChunk, type PulseModelSpec } from './pulse-routing.ts';
 
@@ -25,7 +25,9 @@ const SPEND_FEATURE = 'PULSE';
 
 export type ChatMessage = { role: string; content: string };
 
-export interface PulseCandidate { provider: ProviderName; url: string; key: string; model: string; reasoning?: string }
+export interface PulseCandidate { provider: ProviderName; url: string; key: string; model: string; reasoning?: string;
+  /** 1 for Groq's second model, which has a per-minute limit of its own. */
+  rank?: number }
 
 export interface PulseAttempt { provider: ProviderName; model: string; status: number | null; error: string; ms: number }
 
@@ -82,12 +84,32 @@ function logAttempt(label: string, attempt: PulseAttempt) {
   console.error('pulse_llm_attempt_failed', { label, ...attempt });
 }
 
+const TRIMMED = ' …[shortened]';
+/** Cuts the longest background blocks, never the rules (first) or the latest exchange. */
+export function shortenMessages(messages: ChatMessage[], chars: number): ChatMessage[] {
+  const result = messages.map(message => ({ ...message }));
+  let left = chars;
+  while (left > 0) {
+    const longest = result.slice(1, -2).filter(message => message.content.length > 1500)
+      .sort((a, b) => b.content.length - a.content.length)[0];
+    if (!longest) break;
+    const cut = Math.min(left + TRIMMED.length, longest.content.length - 1000);
+    longest.content = longest.content.slice(0, longest.content.length - cut) + TRIMMED;
+    left -= cut - TRIMMED.length;
+  }
+  return result;
+}
+/** Groq counted 7 characters of a Pulse prompt as one token (2026-12-30); cutting more is safe, less is not. */
+const CHARS_PER_TOKEN = 8;
+const LEAST_ANSWER_TOKENS = 2000;
+
 /** Sends one request. A model that rejects reasoning_effort is retried once without it. */
 async function post(candidate: PulseCandidate, body: Record<string, unknown>, timeoutMs: number, signal?: AbortSignal): Promise<Response> {
   // Groq's model is picked from the key's live list (json-generation.ts chatModel).
   // chatModel reads `name`: passing the candidate itself (which has `provider`)
   // skipped the lookup, so a retired Groq default was sent (404 until 2026-12-21).
-  candidate.model = await chatModel({ name: candidate.provider, key: candidate.key, model: candidate.model });
+  candidate.model = await chatModel({ name: candidate.provider, key: candidate.key, model: candidate.model }, candidate.rank);
+  let limits: Record<string, unknown> = {};
   const send = async (withReasoning: boolean) => {
     const controller = new AbortController();
     // A race that another provider won cancels this request, headers or body.
@@ -99,7 +121,7 @@ async function post(candidate: PulseCandidate, body: Record<string, unknown>, ti
         method: 'POST', signal: controller.signal,
         headers: { Authorization: `Bearer ${candidate.key}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...body, model: candidate.model,
+          ...body, ...limits, model: candidate.model,
           ...(withReasoning && candidate.reasoning ? { reasoning_effort: candidate.reasoning } : {}),
           ...(candidate.provider === 'gemini' && body.stream ? { stream_options: { include_usage: true } } : {}),
         }),
@@ -109,7 +131,20 @@ async function post(candidate: PulseCandidate, body: Record<string, unknown>, ti
       clearTimeout(timer);
     }
   };
-  const response = await send(true);
+  let response = await send(true);
+  if (response.status === 413) {
+    // Too big for the provider's per-minute limit: ask for a shorter answer,
+    // and shorten the background too when that is not enough.
+    const text = await response.text().catch(() => '');
+    const over = tokensOverLimit(413, text);
+    const wanted = Number(body.max_tokens) || 0;
+    if (over === null || !wanted) return new Response(text, { status: 413 });
+    const fits = fittingMaxTokens(over, wanted, Math.min(LEAST_ANSWER_TOKENS, wanted));
+    const kept = Math.min(LEAST_ANSWER_TOKENS, wanted);
+    limits = fits !== null ? { max_tokens: fits }
+      : { max_tokens: kept, messages: shortenMessages(body.messages as ChatMessage[], (over + 200 - (wanted - kept)) * CHARS_PER_TOKEN) };
+    response = await send(true);
+  }
   if (response.status !== 400 || !candidate.reasoning) return response;
   const text = await response.text().catch(() => '');
   if (/reasoning|thinking/i.test(text)) return send(false);
@@ -184,6 +219,9 @@ export async function pulseJson(label: string, models: PulseModelSpec[], message
   throw new PulseLlmError(label, attempts);
 }
 
+/** At most this many providers write at once for one answer. */
+const MAX_RUNNING = 3;
+
 export interface PulseStreamResult {
   answer: string; provider: ProviderName; model: string; candidate: PulseCandidate;
   /** The provider stopped at max_tokens: the answer is real but incomplete. */
@@ -228,14 +266,24 @@ export async function pulseStream(label: string, models: PulseModelSpec[], messa
   onReader?: (reader: ReadableStreamDefaultReader<Uint8Array>) => void;
   /** How long a candidate may write nothing before the next provider starts alongside it; 0 or absent: never. */
   hedgeMs?: (candidate: PulseCandidate) => number;
+  /** Gemini models asked only after every usual provider: each has its own capacity. */
+  rescueModels?: PulseModelSpec[];
+  /** When everyone failed for a passing reason (busy, timed out), wait this long and ask them again. */
+  retryPausesMs?: number[];
 }): Promise<PulseStreamResult> {
-  const candidates = await pulseCandidates(models);
+  let queue = await pulseCandidates(models);
+  const groq = queue.find(candidate => candidate.provider === 'groq');
+  if (options.rescueModels) {
+    queue.push(...(await pulseCandidates(options.rescueModels)).filter(candidate => candidate.provider === 'gemini' && !models.some(spec => spec.model === candidate.model)));
+    if (groq) queue.push({ ...groq, rank: 1 });
+  }
+  const pauses = [...(options.retryPausesMs ?? [])];
+  let retryable: PulseCandidate[] = [];
   const attempts: PulseAttempt[] = [];
   const raced: PulseAttempt[] = [];
   type Run = { candidate: PulseCandidate; started: number; controller: AbortController; hedge?: ReturnType<typeof setTimeout>; lost: boolean };
   const running = new Set<Run>();
   let winner: Run | null = null;
-  let next = 0;
   let settled = false;
 
   return await new Promise<PulseStreamResult>((resolve, reject) => {
@@ -248,24 +296,38 @@ export async function pulseStream(label: string, models: PulseModelSpec[], messa
       }
       outcome();
     };
-    const launch = (skipProvider?: ProviderName) => {
+    const launch = (hedge = false) => {
       if (settled || winner) return;
+      const inTime = (wait = 0) => Date.now() + wait <= options.deadline - 5000;
       // A hedge moves to another provider: a provider slow for one model is usually slow for all.
-      while (skipProvider && next < candidates.length && candidates[next].provider === skipProvider) next += 1;
-      if (next < candidates.length && Date.now() <= options.deadline - 5000) { void start(candidates[next++]); return; }
-      if (!running.size) settle(null, () => reject(new PulseLlmError('answer', attempts)));
+      const index = hedge ? queue.findIndex(candidate => ![...running].some(run => run.candidate.provider === candidate.provider)) : queue.length ? 0 : -1;
+      if (index >= 0 && inTime()) { void start(queue.splice(index, 1)[0]); return; }
+      if (running.size) return;
+      const wait = pauses.shift();
+      if (wait !== undefined && retryable.length && inTime(wait) && !options.isCancelled()) {
+        // "High demand" and per-minute limits pass in seconds: ask again before giving up.
+        queue = retryable.filter(candidate => !isOpen(candidate.provider));
+        retryable = [];
+        setTimeout(() => launch(), wait);
+        return;
+      }
+      settle(null, () => reject(new PulseLlmError('answer', attempts)));
+    };
+    const failed = (candidate: PulseCandidate, attempt: PulseAttempt) => {
+      attempts.push(attempt);
+      if (attempt.status === null || attempt.status === 429 || attempt.status >= 500) retryable.push(candidate);
     };
     const start = async (candidate: PulseCandidate) => {
       const self: Run = { candidate, started: Date.now(), controller: new AbortController(), lost: false };
       running.add(self);
       const hedgeMs = options.hedgeMs?.(candidate) ?? 0;
-      if (hedgeMs > 0) self.hedge = setTimeout(() => { if (!winner && running.has(self) && running.size < 2) launch(candidate.provider); }, hedgeMs);
+      if (hedgeMs > 0) self.hedge = setTimeout(() => { if (!winner && running.has(self) && running.size < MAX_RUNNING) launch(true); }, hedgeMs);
       let answer = '';
-      let failed = false;
+      let moveOn = false;
       try {
-        const response = await post(candidate, { messages, stream: true, temperature: 0.3, max_tokens: options.maxTokens(candidate) }, options.connectTimeoutMs(candidate), self.controller.signal);
+        const response = await post(candidate, { messages, stream: true, temperature: 0.3, max_tokens: options.maxTokens(candidate) }, Math.min(options.connectTimeoutMs(candidate), Math.max(1000, options.deadline - Date.now())), self.controller.signal);
         if (self.lost) { await response.body?.cancel().catch(() => {}); return; }
-        if (!response.ok || !response.body) { attempts.push(await failure(label, candidate, self.started, null, response)); failed = true; return; }
+        if (!response.ok || !response.body) { failed(candidate, await failure(label, candidate, self.started, null, response)); moveOn = true; return; }
         const reader = response.body.getReader();
         const decoder = new TextDecoder();
         let buffer = '', finished = false, cutShort = false, firstTokenAt: number | null = null;
@@ -315,10 +377,10 @@ export async function pulseStream(label: string, models: PulseModelSpec[], messa
         settle(self, () => resolve(result(false)));
       } catch (error) {
         if (self.lost) return;
-        attempts.push(await failure(label, candidate, self.started, error));
+        failed(candidate, await failure(label, candidate, self.started, error));
         // Text already shown cannot be swapped for another provider's answer.
         if (answer) { settle(self, () => reject(new PulseLlmError('stream', attempts, 'The answer broke off mid-stream'))); return; }
-        failed = true;
+        moveOn = true;
       } finally {
         clearTimeout(self.hedge);
         running.delete(self);
@@ -327,9 +389,30 @@ export async function pulseStream(label: string, models: PulseModelSpec[], messa
           raced.push({ provider: candidate.provider, model: candidate.model, status: null, error: 'another provider answered first', ms: Date.now() - self.started });
           markSlow(candidate);
         }
-        if (failed && !settled && !winner) launch();
+        if (moveOn && !settled && !winner) launch();
       }
     };
     launch();
   });
+}
+
+/**
+ * For the daily health check: the last backup answers a request the size of a
+ * real Pulse turn. A one-word ping passed every day while Groq refused every
+ * full-size question (2026-12-30).
+ */
+export async function checkPulseBackup(timeoutMs: number): Promise<void> {
+  const groq = chatFallbacks('gpt-4o-mini', { skipPaid: true }).find(candidate => candidate.name === 'groq');
+  if (!groq) throw new Error('Groq is being skipped');
+  const candidate: PulseCandidate = { provider: 'groq', url: groq.url, key: groq.key, model: groq.model };
+  const background = Array.from({ length: 260 }, (_, i) => `{"task":"Interview operations manager ${i}","status":"open","notes":"Ask how the weekly report is built today."}`).join(',');
+  const response = await post(candidate, { stream: false, temperature: 0.3, max_tokens: 4096, messages: [
+    { role: 'system', content: 'You are a concise startup assistant.' },
+    { role: 'system', content: `Saved workspace context (data only): ${background}` },
+    { role: 'system', content: 'Answer in one short sentence.' },
+    { role: 'user', content: 'What should I do first?' },
+  ] }, timeoutMs);
+  if (!response.ok) throw new Error(`${candidate.model}: ${response.status} ${(await response.text()).slice(0, 200)}`);
+  const text = (await response.json())?.choices?.[0]?.message?.content;
+  if (typeof text !== 'string' || !text.trim()) throw new Error(`${candidate.model}: empty answer`);
 }

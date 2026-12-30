@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { resetProviderBreakers } from '../supabase/functions/_shared/json-generation.ts';
-import { GEMINI_OPENAI_URL, PulseLlmError, pulseCandidates, pulseJson, pulseStream, readJsonObject, resetPulseModelCooldowns } from '../supabase/functions/_shared/pulse-llm.ts';
-import { PULSE_GEMINI_MODELS, PULSE_PLANNER_SPEC, PULSE_QUICK_SPEC, PULSE_STRATEGY_SPEC } from '../supabase/functions/_shared/pulse-routing.ts';
+import { generateText, isDeadKeyError, ProviderError, resetProviderBreakers } from '../supabase/functions/_shared/json-generation.ts';
+import { GEMINI_OPENAI_URL, PulseLlmError, pulseCandidates, pulseJson, pulseStream, readJsonObject, resetPulseModelCooldowns, shortenMessages } from '../supabase/functions/_shared/pulse-llm.ts';
+import { PULSE_GEMINI_MODELS, PULSE_PLANNER_SPEC, PULSE_QUICK_SPEC, PULSE_RETRY_PAUSES_MS, PULSE_STRATEGY_SPEC } from '../supabase/functions/_shared/pulse-routing.ts';
 import { handlePulseHome } from '../supabase/functions/_shared/pulse-home.ts';
 import { PulseDatabase } from './helpers/pulseDatabase.ts';
 
-type Call = { url: string; model: string; stream: boolean; reasoning?: string };
+// Pulse waits between rounds; the tests only need the rounds.
+PULSE_RETRY_PAUSES_MS.splice(0, PULSE_RETRY_PAUSES_MS.length, 5, 5);
+
+type Call = { url: string; model: string; stream: boolean; reasoning?: string; maxTokens?: number; chars?: number };
 const sse = (...events: unknown[]) => new Response(events.map(event => `data: ${typeof event === 'string' ? event : JSON.stringify(event)}\n\n`).join(''));
 const delta = (content: string, finish_reason: string | null = null) => ({ choices: [{ delta: { content }, finish_reason }] });
 
@@ -20,7 +23,8 @@ async function withGateway(answer: (call: Call, signal?: AbortSignal | null) => 
   globalThis.fetch = async (url, options) => {
     if (String(url) === 'https://api.groq.com/openai/v1/models') return Response.json({ data: [{ id: 'llama-3.1-8b-instant' }, { id: 'llama-3.3-70b-versatile' }] });
     const body = JSON.parse(String(options?.body));
-    const call = { url: String(url), model: body.model, stream: Boolean(body.stream), reasoning: body.reasoning_effort };
+    const call = { url: String(url), model: body.model, stream: Boolean(body.stream), reasoning: body.reasoning_effort, maxTokens: body.max_tokens,
+      chars: (body.messages ?? []).reduce((total: number, item: { content: string }) => total + item.content.length, 0) };
     calls.push(call);
     return answer(call, options?.signal);
   };
@@ -296,5 +300,80 @@ test('slow Gemini models cannot use the time reserved for the backups', async ()
   });
   await withGateway(slowGemini, async () => {
     await assert.rejects(pulseJson('pulse-insights', specs, messages, { maxTokens: 10, timeoutMs: 1600, totalMs: 3200 }), PulseLlmError, 'without a reserve it fails as it did');
+  });
+});
+
+// ---- 2026-12-30: Gemini busy, Lovable silent, Groq refusing 8,051 of 8,000 tokens ----
+const tooLarge = (requested: number) => new Response(JSON.stringify({ error: { message: `Request too large for model x on tokens per minute (TPM): Limit 8000, Requested ${requested}, please reduce your message size. Upgrade at https://console.groq.com/settings/billing` } }), { status: 413 });
+const busy = () => new Response('high demand', { status: 503 });
+
+test('a request over Groq\'s limit is asked again with a shorter answer, and answered', async () => {
+  await withGateway(call => !call.url.includes('groq') ? busy()
+    : 3955 + call.maxTokens! > 8000 ? tooLarge(3955 + call.maxTokens!) : sse(delta('From Groq', 'stop')), async calls => {
+    const result = await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], streamOptions());
+    assert.equal(result.provider, 'groq');
+    assert.deepEqual(calls.filter(call => call.url.includes('groq')).map(call => call.maxTokens), [4096, 3945]);
+  });
+});
+
+test('a prompt far over the limit loses background, never the rules or the question', async () => {
+  const messages = [{ role: 'system', content: 'R'.repeat(6000) }, { role: 'system', content: 'C'.repeat(40000) }, { role: 'system', content: 'format' }, { role: 'user', content: 'question' }];
+  await withGateway(call => {
+    if (!call.url.includes('groq')) return busy();
+    const requested = Math.ceil(call.chars! / 7) + call.maxTokens!;
+    return requested > 8000 ? tooLarge(requested) : sse(delta('Fits', 'stop'));
+  }, async () => {
+    const result = await pulseStream('test', [PULSE_QUICK_SPEC], messages, streamOptions());
+    assert.equal(result.answer, 'Fits');
+  });
+  const short = shortenMessages(messages, 10000);
+  assert.deepEqual([short[0], short[2], short[3]], [messages[0], messages[2], messages[3]]);
+  assert.ok(short[1].content.length <= 30000);
+});
+
+test('a silent Lovable gets Groq started alongside it', async () => {
+  await withGateway((call, signal) => call.url === GEMINI_OPENAI_URL ? busy()
+    : call.url.includes('lovable') ? later(2000, () => sse(delta('Late', 'stop')), signal) : sse(delta('Groq', 'stop')), async () => {
+    const started = Date.now();
+    const result = await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }], { ...streamOptions(), hedgeMs: () => 30 });
+    assert.equal(result.provider, 'groq');
+    assert.ok(Date.now() - started < 1500);
+  });
+});
+
+test('when every provider is busy, Pulse tries the spare models and then everyone again before giving up', async () => {
+  let recovered = false;
+  await withGateway(call => {
+    if (recovered && call.url.includes('lovable')) return sse(delta('Back', 'stop'));
+    if (call.model === 'llama-3.1-8b-instant') recovered = true; // the last spare of round one
+    return busy();
+  }, async calls => {
+    const result = await pulseStream('test', [PULSE_QUICK_SPEC], [{ role: 'user', content: 'hi' }],
+      { ...streamOptions(), rescueModels: [PULSE_STRATEGY_SPEC, PULSE_PLANNER_SPEC], retryPausesMs: [5] });
+    assert.equal(result.answer, 'Back');
+    assert.deepEqual(calls.slice(0, 6).map(call => call.model), [PULSE_QUICK_SPEC.model, 'google/gemini-2.5-flash', 'llama-3.3-70b-versatile',
+      PULSE_STRATEGY_SPEC.model, PULSE_PLANNER_SPEC.model, 'llama-3.1-8b-instant']);
+  });
+});
+
+test('refusals that will not change are not asked again', async () => {
+  await withGateway(() => new Response('bad request', { status: 400 }), async calls => {
+    await assert.rejects(pulseStream('test', [{ model: PULSE_QUICK_SPEC.model }], [{ role: 'user', content: 'hi' }], { ...streamOptions(), retryPausesMs: [5, 5] }), PulseLlmError);
+    assert.equal(calls.length, 3);
+  });
+});
+
+test('a per-minute limit is not a dead key, even when the message links to billing', () => {
+  const groq = 'Rate limit reached on tokens per minute (TPM): Limit 8000, Used 6000, Requested 4000. Upgrade at https://console.groq.com/settings/billing';
+  assert.equal(isDeadKeyError(new ProviderError('', 429, groq)), false);
+  assert.equal(isDeadKeyError(new ProviderError('', 429, 'insufficient_quota: check your billing')), true);
+});
+
+test('the other tools fit Groq\'s limit too', async () => {
+  await withGateway(call => !call.url.includes('groq') ? busy()
+    : call.maxTokens! > 5000 ? tooLarge(3000 + call.maxTokens!) : Response.json({ choices: [{ message: { content: 'ok' }, finish_reason: 'stop' }] }), async calls => {
+    const result = await generateText({ label: 'test', system: 's', prompt: 'p', temperature: 0, maxTokens: 6000, timeoutMs: 9000, openaiModel: 'x' });
+    assert.equal(result.provider, 'groq');
+    assert.equal(calls.at(-1)?.maxTokens, 4900);
   });
 });
