@@ -1,0 +1,292 @@
+/**
+ * PMF Lab verdict rules. Plain code, no AI: the same evidence always gives the
+ * same verdict. AI may suggest findings and explain a result, never choose it.
+ *
+ * The thresholds are starting rules, to be reviewed after ten real founders.
+ */
+
+export type ClaimKey = 'problem' | 'priority' | 'gap' | 'commitment' | 'fit';
+export type Verdict = 'build' | 'narrow' | 'pivot' | 'stop' | 'none';
+export type ClaimState = 'untested' | 'leaning_yes' | 'leaning_no' | 'supported' | 'rejected' | 'mixed';
+export type Level = 'low' | 'medium' | 'high';
+
+/** What a person actually gave us. Opinions are shown but never counted. */
+export const STRENGTH = { opinion: 0, general: 0.25, example: 0.5, active: 0.75, committed: 1 } as const;
+export type Strength = keyof typeof STRENGTH;
+
+export interface Person {
+  id: string;
+  group: string;
+  /** Is this the customer the founder is aiming at? */
+  target: 'yes' | 'unsure' | 'no';
+  /** Where the founder found them: network, referral, demo, community, research. */
+  source: string;
+  /** Position in the order the conversations happened. */
+  order: number;
+  friendOrFamily?: boolean;
+  paidToTalk?: boolean;
+  /** The idea was described before the problem questions. */
+  pitchedFirst?: boolean;
+}
+
+export interface Finding {
+  id: string;
+  personId: string;
+  claim: ClaimKey | 'other_problem';
+  supports: boolean;
+  strength: Strength;
+  /** The quote was found word for word in the saved transcript. */
+  quoted: boolean;
+  /** Names the problem when claim is other_problem. */
+  theme?: string;
+}
+
+export interface ClaimResult {
+  state: ClaimState;
+  /** People, with less reliable ones counting for less than one. */
+  people: number;
+  strongPeople: number;
+  /** 0 to 1: how much of the weight is in favour. */
+  share: number;
+  findingIds: string[];
+}
+
+export interface VerdictResult {
+  verdict: Verdict;
+  firm: boolean;
+  confidence: Level | null;
+  checks: Record<'people' | 'quotes' | 'sources' | 'agreement', Level> | null;
+  /** The customer group for Narrow, the other problem for some Pivots. */
+  focus: string | null;
+  claims: Record<ClaimKey, ClaimResult>;
+  commitments: number;
+  targetPeople: number;
+  decidingFindingIds: string[];
+  missing: string[];
+}
+
+export const RULES = {
+  peopleForState: 4,
+  peopleForLeaning: 2,
+  supportedShare: 0.75,
+  rejectedShare: 0.3,
+  strongPeople: 2,
+  commitmentsForBuild: 3,
+  sourcesForBuild: 2,
+  peopleForStop: 6,
+  firmPeople: 8,
+  firmPeopleBuild: 10,
+  firmQuoteShare: 0.5,
+  stableOver: 3,
+} as const;
+
+export const CLAIMS: ClaimKey[] = ['problem', 'priority', 'gap', 'commitment', 'fit'];
+const SKEWED_BY_PITCH = new Set<string>(['problem', 'priority', 'gap', 'other_problem']);
+/**
+ * What counts as strong proof depends on the claim. A specific past example
+ * proves a problem happened; only time, money or access proves it matters.
+ */
+const STRONG_FROM: Record<Finding['claim'], number> = {
+  problem: STRENGTH.example, gap: STRENGTH.example, fit: STRENGTH.example,
+  priority: STRENGTH.active, commitment: STRENGTH.active, other_problem: STRENGTH.active,
+};
+const EPS = 1e-9;
+
+/** How much of a person this person counts as, before looking at quotes. */
+function reliability(person: Person, claim: string, ignoreTarget: boolean): number {
+  let value = person.target === 'yes' || ignoreTarget ? 1 : person.target === 'unsure' ? 0.5 : 0;
+  if (person.friendOrFamily) value *= 0.5;
+  if (person.paidToTalk) value *= 0.5;
+  if (person.pitchedFirst && SKEWED_BY_PITCH.has(claim)) value *= 0.5;
+  return value;
+}
+
+interface Scope { people: Person[]; findings: Finding[]; ignoreTarget?: boolean }
+
+function evaluate(scope: Scope, claim: Finding['claim'], theme?: string): ClaimResult {
+  let count = 0, strong = 0, yes = 0, no = 0;
+  const findingIds: string[] = [];
+  for (const person of scope.people) {
+    const base = reliability(person, claim, Boolean(scope.ignoreTarget));
+    if (base === 0) continue;
+    const mine = scope.findings.filter((item) => item.personId === person.id && item.claim === claim
+      && (theme === undefined || item.theme === theme) && STRENGTH[item.strength] > 0);
+    if (!mine.length) continue;
+    // One person counts once on each side: their strongest finding.
+    const weight = (item: Finding) => STRENGTH[item.strength] * (item.quoted ? 1 : 0.7);
+    const best = (supports: boolean) => Math.max(0, ...mine.filter((item) => item.supports === supports).map(weight));
+    count += base * (mine.some((item) => item.quoted) ? 1 : 0.7);
+    if (mine.some((item) => item.supports && STRENGTH[item.strength] >= STRONG_FROM[claim])) strong += 1;
+    yes += base * best(true);
+    no += base * best(false);
+    findingIds.push(...mine.map((item) => item.id));
+  }
+  const share = yes + no > 0 ? yes / (yes + no) : 0;
+  let state: ClaimState = 'untested';
+  if (count + EPS >= RULES.peopleForState) {
+    if (share <= RULES.rejectedShare + EPS) state = 'rejected';
+    else if (share + EPS < RULES.supportedShare) state = 'mixed';
+    else state = strong >= RULES.strongPeople ? 'supported' : 'leaning_yes';
+  } else if (count + EPS >= RULES.peopleForLeaning) state = share >= 0.5 ? 'leaning_yes' : 'leaning_no';
+  return { state, people: Math.round(count * 10) / 10, strongPeople: strong, share, findingIds };
+}
+
+/** People who gave something up. A friend's purchase counts for half. */
+function countCommitments({ people, findings, ignoreTarget }: Scope): number {
+  return people.reduce((sum, person) => sum + (findings.some((item) => item.personId === person.id && item.claim === 'commitment'
+    && item.supports && STRENGTH[item.strength] >= STRENGTH.active) ? reliability(person, 'commitment', Boolean(ignoreTarget)) : 0), 0);
+}
+
+const evaluateAll = (scope: Scope) =>
+  Object.fromEntries(CLAIMS.map((claim) => [claim, evaluate(scope, claim)])) as Record<ClaimKey, ClaimResult>;
+
+interface Decision { verdict: Verdict; focus: string | null; scope: Scope; claims: Record<ClaimKey, ClaimResult>; deciding: ClaimKey[]; findingIds: string[] }
+
+function sourcesOf(scope: Scope): number {
+  return new Set(scope.people.filter((person) => (scope.ignoreTarget || person.target !== 'no')
+    && scope.findings.some((item) => item.personId === person.id && STRENGTH[item.strength] > 0)).map((person) => person.source)).size;
+}
+
+function decide(people: Person[], findings: Finding[]): Decision {
+  const whole: Scope = { people, findings };
+  const claims = evaluateAll(whole);
+  const ok = (key: ClaimKey, from = claims) => from[key].state === 'supported';
+  const result = (verdict: Verdict, deciding: ClaimKey[], extra: Partial<Decision> = {}): Decision => {
+    const used = extra.claims ?? claims;
+    return { verdict, focus: null, scope: whole, claims, deciding, findingIds: deciding.flatMap((key) => used[key].findingIds), ...extra };
+  };
+
+  const groups = [...new Set(people.map((person) => person.group))].sort().map((name) => {
+    const scope: Scope = { people: people.filter((person) => person.group === name), findings, ignoreTarget: true };
+    return { name, scope, claims: evaluateAll(scope) };
+  });
+  // A group we are still aiming at that says no: the answer is not for everyone.
+  const saysNo = (state: ClaimState) => state === 'leaning_no' || state === 'rejected';
+  const divided = groups.some((group) => group.scope.people.some((person) => person.target !== 'no')
+    && (saysNo(group.claims.problem.state) || saysNo(group.claims.priority.state)));
+
+  if (!divided && ok('problem') && ok('priority') && ok('gap') && countCommitments(whole) >= RULES.commitmentsForBuild
+    && claims.fit.state !== 'rejected' && claims.fit.state !== 'mixed' && claims.commitment.state !== 'rejected'
+    && sourcesOf(whole) >= RULES.sourcesForBuild) {
+    return result('build', ['problem', 'priority', 'gap', 'commitment', ...(claims.fit.state === 'untested' ? [] : ['fit' as const])]);
+  }
+
+  if ((divided || !(ok('problem') && ok('priority'))) && groups.length > 1) {
+    const winners = groups.filter((group) => ok('problem', group.claims) && ok('priority', group.claims))
+      .sort((a, b) => b.claims.priority.share * b.claims.priority.people - a.claims.priority.share * a.claims.priority.people);
+    if (winners.length) return result('narrow', ['problem', 'priority'], { focus: winners[0].name, scope: winners[0].scope, claims: winners[0].claims });
+  }
+
+  const refuted = (['gap', 'commitment', 'fit'] as ClaimKey[]).filter((key) => claims[key].state === 'rejected');
+  if (ok('problem') && ok('priority') && refuted.length) return result('pivot', ['problem', 'priority', ...refuted]);
+
+  const doubted = (['problem', 'priority'] as ClaimKey[]).filter((key) => ['rejected', 'mixed'].includes(claims[key].state));
+  const themes = [...new Set(findings.filter((item) => item.claim === 'other_problem' && item.theme).map((item) => item.theme!))].sort()
+    .map((theme) => ({ theme, result: evaluate(whole, 'other_problem', theme) }));
+  const other = themes.find((item) => item.result.state === 'supported');
+  if (doubted.length && other) {
+    return result('pivot', doubted, { focus: other.theme, findingIds: [...doubted.flatMap((key) => claims[key].findingIds), ...other.result.findingIds] });
+  }
+
+  const rejected = (['problem', 'priority'] as ClaimKey[]).filter((key) => claims[key].state === 'rejected' && claims[key].people >= RULES.peopleForStop);
+  const hope = groups.some((group) => ['leaning_yes', 'supported'].includes(group.claims.problem.state) && ['leaning_yes', 'supported'].includes(group.claims.priority.state))
+    || themes.some((item) => ['leaning_yes', 'supported'].includes(item.result.state));
+  if (rejected.length && !hope) return result('stop', rejected);
+
+  return result('none', []);
+}
+
+const CLAIM_LABEL: Record<ClaimKey, string> = {
+  problem: 'the problem is real and recent',
+  priority: 'they already act on it',
+  gap: "today's options fall short",
+  commitment: 'they will give something up for a solution',
+  fit: 'your answer fits',
+};
+const more = (count: number) => `${count} more ${count === 1 ? 'person' : 'people'}`;
+
+function whatIsMissing(decision: Decision, commitments: number): string[] {
+  const missing: string[] = [];
+  const doubted = (['problem', 'priority'] as ClaimKey[]).find((key) => decision.claims[key].state === 'rejected');
+  if (doubted) {
+    const before = Math.ceil(RULES.peopleForStop - decision.claims[doubted].people - EPS);
+    return [before > 0 ? `Most people say no to "${CLAIM_LABEL[doubted]}". Ask ${more(before)} before you stop.`
+      : 'The target customer says no, but another group or problem looks promising. Talk to more of them.'];
+  }
+  for (const key of ['problem', 'priority', 'gap'] as ClaimKey[]) {
+    const claim = decision.claims[key];
+    if (claim.state === 'untested' || claim.state === 'leaning_yes' || claim.state === 'leaning_no') {
+      const left = Math.ceil(RULES.peopleForState - claim.people - EPS);
+      missing.push(left > 0 ? `Ask ${more(left)} whether ${CLAIM_LABEL[key]}.`
+        : `Find stronger proof that ${CLAIM_LABEL[key]}: ${key === 'priority' ? 'what they do or spend today' : 'a specific time it happened'}.`);
+    } else if (claim.state === 'mixed') missing.push(`People disagree on whether ${CLAIM_LABEL[key]}. Compare your customer groups.`);
+  }
+  const left = Math.ceil(RULES.commitmentsForBuild - commitments);
+  if (!missing.length && left > 0) missing.push(`Ask for a real commitment: ${more(left)} to pay, sign, book or introduce the buyer.`);
+  if (!missing.length && sourcesOf(decision.scope) < RULES.sourcesForBuild) missing.push('Everyone came from one place. Find people somewhere else.');
+  if (!missing.length && decision.claims.fit.state === 'mixed') missing.push('People disagree on whether your answer fits. Look at who said no.');
+  return missing;
+}
+
+export function decideVerdict(allPeople: Person[], findings: Finding[]): VerdictResult {
+  const decision = decide(allPeople, findings);
+  const claims = evaluateAll({ people: allPeople, findings });
+  const commitments = countCommitments({ people: allPeople, findings });
+  const scope = decision.scope;
+  const counted = scope.people.filter((person) => (scope.ignoreTarget || person.target === 'yes')
+    && findings.some((item) => item.personId === person.id && STRENGTH[item.strength] > 0));
+  const base = { focus: decision.focus, claims, commitments, targetPeople: counted.length, decidingFindingIds: decision.findingIds };
+  if (decision.verdict === 'none') {
+    return { ...base, verdict: 'none', firm: false, confidence: null, checks: null, missing: whatIsMissing(decision, commitments) };
+  }
+
+  const ids = new Set(decision.findingIds);
+  const deciding = findings.filter((item) => ids.has(item.id));
+  const quoteShare = deciding.length ? deciding.filter((item) => item.quoted).length / deciding.length : 0;
+  const agreement = Math.min(...decision.deciding.map((key) => Math.max(decision.claims[key].share, 1 - decision.claims[key].share)));
+  const level = (value: number, medium: number, high: number): Level => (value + EPS >= high ? 'high' : value + EPS >= medium ? 'medium' : 'low');
+  const checks = {
+    people: level(counted.length, 8, 12),
+    quotes: level(quoteShare, 0.5, 0.75),
+    sources: level(sourcesOf(scope), 2, 3),
+    agreement: level(agreement, 0.8, 0.9),
+  };
+  const confidence = (['low', 'medium', 'high'] as Level[]).find((item) => Object.values(checks).includes(item))!;
+
+  // Firm: the answer was already the same before the last three conversations.
+  const recent = new Set([...allPeople].sort((a, b) => b.order - a.order).slice(0, RULES.stableOver).map((person) => person.id));
+  const before = decide(allPeople.filter((person) => !recent.has(person.id)), findings.filter((item) => !recent.has(item.personId)));
+  const stable = before.verdict === decision.verdict && before.focus === decision.focus;
+  const needed = decision.verdict === 'build' ? RULES.firmPeopleBuild : RULES.firmPeople;
+  const missing: string[] = [];
+  if (counted.length < needed) missing.push(`Talk to ${more(needed - counted.length)} to make this firm.`);
+  if (quoteShare < RULES.firmQuoteShare) missing.push('Add transcripts: less than half of the deciding evidence has a checked quote.');
+  if (!stable) missing.push('The answer changed in your last three conversations. See if it holds.');
+  return { ...base, verdict: decision.verdict, firm: missing.length === 0, confidence, checks, missing };
+}
+
+export interface WhatIf { people: number; answer: 'yes' | 'no'; group: string; verdict: Verdict; focus: string | null }
+
+/** Re-runs the rules with imagined next conversations: the fewest that change the verdict. */
+export function whatWouldChange(allPeople: Person[], findings: Finding[], group: string, max = 5): WhatIf[] {
+  const current = decideVerdict(allPeople, findings);
+  const last = Math.max(0, ...allPeople.map((person) => person.order));
+  const changes: WhatIf[] = [];
+  for (const answer of ['yes', 'no'] as const) {
+    const extraPeople: Person[] = [];
+    const extraFindings: Finding[] = [];
+    for (let index = 1; index <= max; index += 1) {
+      const id = `what-if-${index}`;
+      extraPeople.push({ id, group, target: 'yes', source: `what-if-${index}`, order: last + index });
+      for (const claim of ['problem', 'priority', 'gap', 'commitment'] as ClaimKey[]) {
+        extraFindings.push({ id: `${id}-${claim}`, personId: id, claim, supports: answer === 'yes', strength: 'active', quoted: true });
+      }
+      const next = decideVerdict([...allPeople, ...extraPeople], [...findings, ...extraFindings]);
+      if (next.verdict !== current.verdict || next.focus !== current.focus) {
+        changes.push({ people: index, answer, group, verdict: next.verdict, focus: next.focus });
+        break;
+      }
+    }
+  }
+  return changes;
+}
