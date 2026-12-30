@@ -26,6 +26,7 @@ export const AI_FUNCTIONS = new Set([
   'pmf-customer-discovery',
   'pmf-lab',
   'pmf-survey-respond',
+  'pmf-transcribe',
   'project-import-extract',
   'rag-chat',
   'rank-dashboard-actions',

@@ -9,6 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import type { PmfDecision } from '@/hooks/usePmfDecision';
 import { LEAD_SOURCE_LABEL, leadDisplayHandle, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
 import type { ConversationPerson } from '@/lib/pmfLab';
+import { RecordingUpload } from './RecordingUpload';
 import { cn } from '@/lib/utils';
 import { speakerTurns, type ConversationRow } from '../../../../supabase/functions/_shared/pmf-findings';
 import type { PmfSetup } from '../../../../supabase/functions/_shared/pmf-claims';
@@ -75,6 +76,9 @@ export function ConversationForm({ lab, setup, lead, onRead }: {
   const [person, setPerson] = useState(() => personFromLead(lead, setup));
   const [kind, setKind] = useState<'transcript' | 'notes' | null>(null);
   const [reading, setReading] = useState(false);
+  const [listening, setListening] = useState(false);
+  // Set once a recording filled in the text: whether we could tell the two voices apart.
+  const [heard, setHeard] = useState<{ named: boolean } | null>(null);
   // Kept across a retry, so a lost answer never saves the conversation twice.
   const interviewId = useRef(crypto.randomUUID());
   const leadId = lead?.id ?? null;
@@ -85,12 +89,12 @@ export function ConversationForm({ lab, setup, lead, onRead }: {
   const chosen = kind ?? (looksLikeTranscript(text) ? 'transcript' : 'notes');
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!started || reading) return;
+    if (!started || reading || listening) return;
     setReading(true);
     try {
       const read = await lab.addConversation({ interviewId: interviewId.current, person, kind: chosen, text });
       interviewId.current = crypto.randomUUID();
-      setText(''); setKind(null);
+      setText(''); setKind(null); setHeard(null);
       // The next person starts clean: "not my customer" must never carry over.
       setPerson(personFromLead(lead, setup));
       onRead(read.interview.id, read.readParts < read.totalParts ? { from: read.readParts, total: read.totalParts } : null, person.leadId ?? null);
@@ -103,10 +107,12 @@ export function ConversationForm({ lab, setup, lead, onRead }: {
     <form id="pmf-add-conversation" onSubmit={submit} className="scroll-mt-28 space-y-4">
       <div className="space-y-2">
         <Label htmlFor="pmf-paste" className="text-base">After you talk, paste the transcript or your notes</Label>
-        <Textarea id="pmf-paste" rows={started ? 8 : 4} maxLength={60_000} value={text} onChange={(event) => setText(event.target.value)} aria-describedby="pmf-paste-hint" className="border-[#a98fd4] bg-[#38216a] text-base text-white placeholder:text-[#b8a4dc]" />
+        <Textarea id="pmf-paste" rows={started ? 8 : 4} maxLength={60_000} value={text} readOnly={listening} onChange={(event) => setText(event.target.value)} aria-describedby="pmf-paste-hint" className="border-[#a98fd4] bg-[#38216a] text-base text-white placeholder:text-[#b8a4dc]" />
         <p id="pmf-paste-hint" className="text-sm text-[#dccff2]">Only you can open it here. An AI provider reads it once to suggest what it shows. Ask before you record.</p>
+        {(!started || listening) && <RecordingUpload onBusy={setListening} onText={(next, _done, named) => { setText(next.slice(0, 60_000)); setKind('transcript'); setHeard({ named }); }} />}
+        {heard && !listening && <p role="status" className="rounded-lg border border-[#a98fd4] p-3 text-sm">{heard.named ? 'We guessed who said what: “Me” is you. Fix any line that is wrong before you continue, because only their words count as evidence.' : 'We could not tell the two voices apart in every part. Change “Someone” to “Me” or “Customer”; lines that stay “Someone” are never used as a quote.'}</p>}
       </div>
-      {started && (
+      {started && !listening && (
         <>
           <fieldset className="flex flex-wrap gap-x-6 gap-y-1">
             <legend className="sr-only">What did you paste?</legend>

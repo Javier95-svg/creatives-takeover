@@ -96,7 +96,7 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
           <div className="space-y-2">
             <Label htmlFor="pmf-booking">Your booking link (optional)</Label>
             <Input id="pmf-booking" type="url" pattern="https://.+" title="A link that starts with https://" value={bookingUrl} onChange={(event) => setBookingUrl(event.target.value)} placeholder="https://" aria-describedby="pmf-booking-hint" />
-            <p id="pmf-booking-hint" className="text-sm text-muted-foreground">Added to your invitations so people can pick a time.</p>
+            <p id="pmf-booking-hint" className="text-sm text-muted-foreground">Only if you already use a calendar tool. You can also add free times on the next page.</p>
           </div>
         </div>
         {ready && (

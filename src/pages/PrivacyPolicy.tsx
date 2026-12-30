@@ -30,7 +30,7 @@ const PrivacyPolicy = () => {
     <LegalLayout
       path="/privacy-policy"
       title="Privacy Policy"
-      lastUpdated="December 28, 2026"
+      lastUpdated="December 30, 2026"
       metaDescription="How Creatives Takeover Ltd collects, uses, shares, stores and protects personal data, which providers help us, which cookies we use and how to exercise your rights."
       lede={
         <>
@@ -127,6 +127,8 @@ const PrivacyPolicy = () => {
         <ul>
           <li>When you use an AI feature, we send the text needed for that request to the AI provider that generates the result (listed in section 6). We do not use your workspace content to train AI models of our own.</li>
           <li><strong>Customer interviews in PMF Lab:</strong> transcripts and notes you paste are read by AI models at Lovable and Groq to find quotes, and are not sent to Google. Only you can open them, and you can delete a transcript or a whole conversation at any time. Program staff see counts, never what was said. Tell the person you interview that you keep notes and how you use them.</li>
+          <li><strong>Interview recordings in PMF Lab:</strong> if you upload a recording, your browser prepares the sound and sends it to Groq, which writes down what was said. We do not store the recording. Lovable or Groq then suggests who said which line. Only upload a recording when the other person agreed to it.</li>
+          <li><strong>Interview times in PMF Lab:</strong> if someone books a time through a founder&rsquo;s link, we store the name and email they enter and show them to that founder. The booking, including the email, is deleted 90 days after the conversation. The name stays on the founder&rsquo;s interview list until the founder deletes it or closes their account.</li>
           <li>Your private workspace content is not made public unless you choose to share it through a public or community feature.</li>
           <li>Community posts, public profile fields, mentor listings, and similar public-facing materials are visible to other users as part of the service.</li>
           <li><strong>Founder ID:</strong> once you fill it in, your Founder ID is a public page at /@username and can appear in search engines such as Google. You can turn this off with &ldquo;Show my Founder ID in search engines&rdquo; when you edit your profile.</li>

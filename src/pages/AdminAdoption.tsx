@@ -7,6 +7,7 @@ import { ToolPageShell } from '@/components/tool-shell/ToolPageShell';
 import TractionLogbookWallpaper, { TractionLogbookChart } from '@/components/wallpapers/TractionLogbookWallpaper';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { PmfSuccessCard } from '@/components/admin/PmfSuccessCard';
 import { supabase } from '@/integrations/supabase/client';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import {
@@ -451,6 +452,8 @@ export default function AdminAdoption() {
             </>}
           </CardContent>
         </Card>
+
+        <PmfSuccessCard />
 
         <Card>
           <CardHeader>

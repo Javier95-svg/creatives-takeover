@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { captureEvent } from '@/lib/analytics';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { addPeople, type AddedPerson, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
@@ -15,6 +16,9 @@ const ROUTES: Array<{ value: AddedPerson['source']; label: string }> = [
   { value: 'network', label: 'I know them' }, { value: 'referral', label: 'Someone can introduce us' }, { value: 'event', label: 'I met them at an event' },
   { value: 'linkedin', label: 'I found them on LinkedIn' }, { value: 'web', label: 'I found them online' },
 ];
+
+/** Paid panels for live interviews (checked 2026-12-30). The founder's own account and money. */
+const PANELS = [['Respondent', 'https://www.respondent.io'], ['User Interviews', 'https://www.userinterviews.com/recruit']] as const;
 
 /** Ready-made searches the founder opens in their own account. Nothing is collected from these sites. */
 const searchLinks = (setup: PmfSetup) => {
@@ -116,6 +120,11 @@ export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, 
       <div className="border-t border-border/70 pt-5">
         <p className="font-medium">Look for more, in your own account</p>
         <ul className="mt-2 flex flex-wrap gap-x-6">{searchLinks(setup).map(([label, href]) => <li key={label}><a href={href} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">{label}</a></li>)}</ul>
+      </div>
+      <div className="space-y-2 border-t border-border/70 pt-5">
+        <p className="font-medium">Pay to reach people you cannot find</p>
+        <p className="text-muted-foreground">These services find people and pay them for their time. You pay the service directly; we earn nothing. When you add the conversation, tick “I paid or rewarded them”: it counts for half, because paid people are kinder.</p>
+        <ul className="flex flex-wrap gap-x-6">{PANELS.map(([label, href]) => <li key={label}><a href={href} target="_blank" rel="noreferrer" onClick={() => captureEvent('pmf_paid_panel_opened', { panel: label })} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">{label}</a></li>)}</ul>
       </div>
     </Card>
   );

@@ -71,8 +71,8 @@ export function speakerTurns(transcript: string): Turn[] {
   return turns;
 }
 
-/** Names that can only be the person asking the questions. */
-const ASKING = /^(me|i|founder|interviewer|host|q|question)$/i;
+/** Names that can only be the person asking the questions, or a recording where nobody could tell who spoke. */
+const ASKING = /^(me|i|founder|interviewer|host|q|question|someone)$/i;
 
 /**
  * True only when these exact words are in the transcript and the founder did

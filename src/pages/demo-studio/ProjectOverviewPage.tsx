@@ -7,6 +7,7 @@ import SEO from '@/components/SEO';
 import Navigation from '@/components/Navigation';
 import Footer from '@/components/Footer';
 import { Button } from '@/components/ui/button';
+import { PmfNextObjection } from '@/components/demo-studio/PmfNextObjection';
 import { NextStepCard } from '@/components/tool-shell/NextStepCard';
 import { ToolPageShell } from '@/components/tool-shell/ToolPageShell';
 import DemoStoryboardWallpaper, { DemoStoryboardChart } from '@/components/wallpapers/DemoStoryboardWallpaper';
@@ -117,6 +118,7 @@ export default function ProjectOverviewPage() {
 
   const publishedDemo = demos.find((demo) => demo.status === 'published' && demo.public_id);
   const draftDemo = demos.find((demo) => demo.status !== 'published') ?? demos[0];
+  const demoToImprove = publishedDemo ?? draftDemo;
   const hasVsl = vsls.some((vsl) => vsl.loom_embed_url || vsl.loom_shared_url || vsl.video_url);
   const hasStoryboard = Boolean(brief?.ai_storyboard?.length);
   const briefStarted = Boolean(brief?.audience?.trim() || brief?.problem?.trim() || brief?.product_promise?.trim());
@@ -271,6 +273,8 @@ export default function ProjectOverviewPage() {
                   secondary={nextStepLinks}
                 />
               ) : null}
+
+              <PmfNextObjection contextId={project?.validation_context_id} projectId={project?.project_id} editTo={demoToImprove ? `/demo-studio/projects/${projectId}/demos/${demoToImprove.id}/${demoToImprove.prototype ? 'build' : 'edit'}` : null} />
 
               {publishedDemo && metrics ? (
                 <section className="rounded-xl border border-border/60 bg-card p-4 sm:p-5" aria-labelledby="demo-results-heading">

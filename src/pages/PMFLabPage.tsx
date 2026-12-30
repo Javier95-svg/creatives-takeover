@@ -20,12 +20,14 @@ import { PMFSurveyStep } from '@/components/pmf/PMFSurveyStep';
 import PMFCustomerDiscovery from '@/components/pmf/PMFCustomerDiscovery';
 import PMFOutcomeCapture from '@/components/pmf/PMFOutcomeCapture';
 import { AddPeople } from '@/components/pmf/lab/AddPeople';
+import { BookingTimes } from '@/components/pmf/lab/BookingTimes';
 import { FindingsReview } from '@/components/pmf/lab/FindingsReview';
 import { Learned, Patterns, VerdictHistory } from '@/components/pmf/lab/Learned';
 import { NextConversation } from '@/components/pmf/lab/NextConversation';
 import { PmfSetupForm } from '@/components/pmf/lab/PmfSetupForm';
 import { Standing } from '@/components/pmf/lab/Standing';
 import { useLeanStartupStore } from '@/store/leanStartupStore';
+import { usePmfBooking } from '@/hooks/usePmfBooking';
 import { usePmfDecision } from '@/hooks/usePmfDecision';
 import { usePmfUserSurvey } from '@/hooks/usePmfUserSurvey';
 import { usePMFSurvey } from '@/hooks/usePMFSurvey';
@@ -273,6 +275,7 @@ export default function PMFLabPage() {
   } : null;
 
   const lab = usePmfDecision(user && hasAccess ? scope : null);
+  const booking = usePmfBooking(user && hasAccess ? validationContextId : null);
   const { counts: surveyCounts, saveSeanEllis } = usePmfUserSurvey(validationContextId, originatingHandoffId);
   const leadsApi = useDiscoveryLeads(Boolean(user && hasAccess && validationContextId), validationContextId);
   const { setup, conversations, view } = lab;
@@ -511,7 +514,7 @@ export default function PMFLabPage() {
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
           <NextConversation key={validationContextId} lab={lab} setup={setup} leadsApi={leadsApi} chosenId={chosenLeadId} onChoose={setChosenLeadId}
-            onFindPeople={() => scrollTo('pmf-people')} onRead={onRead} demoUrl={demoUrl} onOpenChat={(lead) => void openChat(lead)} />
+            onFindPeople={() => scrollTo('pmf-people')} onRead={onRead} demoUrl={demoUrl} onOpenChat={(lead) => void openChat(lead)} booking={booking} />
           <div className="min-w-0 space-y-6">
             <Standing lab={lab} setup={setup} contextId={validationContextId} icpAnalysisId={icpDraftId} onRecordOutcome={recordOutcome} />
             <Learned lab={lab} setup={setup} onReview={openReview} />
@@ -522,6 +525,7 @@ export default function PMFLabPage() {
 
         <div id="pmf-people" className="scroll-mt-28 space-y-6">
           <AddPeople key={`add-${validationContextId}`} contextId={validationContextId} setup={setup} leads={leadsApi.leads} demoProjectId={demoProjectId} lastPerson={lastPerson} onAdded={leadsApi.reload} />
+          <BookingTimes key={`times-${validationContextId}`} booking={booking} />
           <PMFCustomerDiscovery
             key={validationContextId}
             validationContextId={validationContextId}
@@ -534,7 +538,7 @@ export default function PMFLabPage() {
             focusLeadId={leadParam}
             leadsApi={leadsApi}
             groups={setup.groups}
-            invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: setup.bookingUrl, demoUrl, problemTested: tested }}
+            invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: booking.openLink ?? setup.bookingUrl, demoUrl, problemTested: tested }}
             onOpenEvidence={() => scrollTo('pmf-learned')}
             onLogInterview={(seed) => { setChosenLeadId(seed.sourceLeadId); scrollTo('pmf-add-conversation'); }}
           />

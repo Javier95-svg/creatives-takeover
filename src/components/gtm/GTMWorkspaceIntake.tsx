@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowRight, CheckCircle2, FolderInput, Loader2, Save } from 
 import { toast } from 'sonner';
 
 import { CreditCostNotice } from '@/components/CreditCostNotice';
+import { PmfWinningCustomer } from '@/components/gtm/PmfWinningCustomer';
 import GTMContextSourcePicker from '@/components/gtm/GTMContextSourcePicker';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,6 +13,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { useAuth } from '@/contexts/AuthContext';
 import type { GTMMVPProjectOption } from '@/hooks/useGTMStrategist';
+import { usePmfHandover } from '@/hooks/usePmfHandover';
+import { captureEvent } from '@/lib/analytics';
+import { segmentText, winningCustomer, withInterviewNotes } from '@/lib/pmfHandover';
 import { cn } from '@/lib/utils';
 import type { GTMBusinessModel, GTMIntakeV2 } from '@/lib/gtmV2';
 import { icpCoversGtmMarket } from '@/lib/icpToGtmIntake';
@@ -29,6 +33,8 @@ interface GTMWorkspaceIntakeProps {
   isLoadingMvpProjects?: boolean;
   selectedMvpProjectId?: string | null;
   onImportProject?: (projectId: string) => void;
+  /** The open project, whose PMF Lab interviews can fill in the customer. */
+  projectId?: string | null;
 }
 
 const MODELS: Array<{ value: GTMBusinessModel; label: string }> = [
@@ -149,8 +155,12 @@ export default function GTMWorkspaceIntake({
   isLoadingMvpProjects = false,
   selectedMvpProjectId = null,
   onImportProject,
+  projectId = null,
 }: GTMWorkspaceIntakeProps) {
   const { user } = useAuth();
+  const interviews = usePmfHandover({ projectId });
+  const winner = useMemo(() => interviews ? winningCustomer(interviews) : null, [interviews]);
+  const [winnerUsed, setWinnerUsed] = useState(false);
   const [isImportOpen, setIsImportOpen] = useState(false);
   const draftStorageKey = `gtm-strategist-intake-draft:${user?.id ?? 'guest'}:${draftScope}`;
   const savedDraft = useMemo(
@@ -304,6 +314,14 @@ export default function GTMWorkspaceIntake({
     setIsImportOpen(false);
   };
 
+  const useWinner = () => {
+    if (!winner || !interviews) return;
+    setIntake((current) => ({ ...current, targetSegment: segmentText(winner, interviews.setup), problem: interviews.setup.problem }));
+    setEvidenceNotes((notes) => withInterviewNotes(notes, winner));
+    setWinnerUsed(true);
+    captureEvent('gtm_pmf_customer_used', { people: winner.people, verdict: winner.verdict, firm: winner.firm });
+  };
+
   const selectedMvpProject = mvpProjects.find((project) => project.id === selectedMvpProjectId) ?? null;
 
   return (
@@ -314,6 +332,8 @@ export default function GTMWorkspaceIntake({
           {activeSteps.length === 1 ? 'One quick check.' : `${activeSteps.length} short steps.`} Your answers become a six-week plan you can edit at any time.
         </p>
       </div>
+
+      {winner && interviews ? <PmfWinningCustomer customer={winner} setup={interviews.setup} contextId={interviews.contextId} used={winnerUsed} onUse={useWinner} /> : null}
 
       <div className="flex flex-col gap-4 rounded-xl border border-border/60 bg-card p-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-start gap-3">

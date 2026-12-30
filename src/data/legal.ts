@@ -13,7 +13,7 @@ export const SERVICE_PROVIDERS: Array<{ name: string; role: string }> = [
   { name: "Amplitude", role: "Product analytics, only if you accept analytics." },
   { name: "Cloudflare", role: "Routes our analytics traffic and checks waitlist forms for bots." },
   { name: "Google", role: "Gemini AI models for our AI features; Google Calendar and Meet for Discovery Calls." },
-  { name: "Lovable AI gateway, Groq, OpenAI and Anthropic", role: "AI models that generate results in our AI features; OpenAI also powers audio features." },
+  { name: "Lovable AI gateway, Groq, OpenAI and Anthropic", role: "AI models that generate results in our AI features; OpenAI also powers audio features, and Groq turns PMF Lab recordings into text." },
   { name: "Tavily, Exa and Perplexity", role: "Web search for research features. They receive the search queries, not your account details." },
   { name: "Hunter", role: "Finds one named business contact when a founder asks for it in GTM Strategist (off unless enabled)." },
   { name: "Typeform and Cal.com", role: "The short questionnaire and calendar used when a program books a call with us." },

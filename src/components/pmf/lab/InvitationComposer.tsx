@@ -10,6 +10,7 @@ import { captureEvent } from '@/lib/analytics';
 import { DEFAULT_FOLLOW_UP_DAYS, FOLLOW_UP_OPTIONS, followUpDate } from '@/lib/pmfConversations';
 import { leadDisplayHandle, logDiscoveryLeadActivity, saveInvitationDetail, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
 import { buildInvitation, MIN_DETAIL } from '@/lib/pmfPeople';
+import { personalLink } from '@/lib/pmfBookingTimes';
 import { cn } from '@/lib/utils';
 
 export interface InvitationContext { topic: string; customer: string; bookingUrl?: string | null; demoUrl?: string | null; problemTested: boolean }
@@ -28,7 +29,7 @@ export function InvitationComposer({ lead, invitation, onSent, onOpenChat, dark 
   const [days, setDays] = useState(DEFAULT_FOLLOW_UP_DAYS);
   const [sending, setSending] = useState(false);
   const name = leadDisplayHandle(lead);
-  const draft = buildInvitation({ name, detail, referredBy: lead.referred_by, ...invitation });
+  const draft = buildInvitation({ name, detail, referredBy: lead.referred_by, ...invitation, bookingUrl: personalLink(invitation.bookingUrl, lead.id) });
   const message = edited ?? draft;
   const quiet = dark ? 'text-[#dccff2]' : 'text-muted-foreground';
   const field = dark ? 'border-[#a98fd4] bg-[#38216a] text-white placeholder:text-[#b8a4dc]' : '';

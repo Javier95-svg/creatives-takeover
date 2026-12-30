@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import type { PmfDecision } from '@/hooks/usePmfDecision';
 import type { useDiscoveryLeads } from '@/hooks/useDiscoveryLeads';
+import type { PmfBooking } from '@/hooks/usePmfBooking';
+import { byDay, hourLabel } from '@/lib/pmfBookingTimes';
 import { leadDisplayHandle, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
 import { fitReasons, outreachAdvice, rankPeople } from '@/lib/pmfPeople';
 import { CLAIM_TITLE, interviewGuide, problemClaimsOpen, questionProblem, type PmfSetup } from '../../../../supabase/functions/_shared/pmf-claims';
@@ -17,7 +19,8 @@ import { InvitationComposer } from './InvitationComposer';
 const ghost = 'border-[#a98fd4] bg-transparent text-white hover:bg-[#38216a] hover:text-white';
 
 /** The left half of the page: who is next, what to ask them, and where to put what they said. */
-export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onFindPeople, onRead, demoUrl, onOpenChat }: {
+export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onFindPeople, onRead, demoUrl, onOpenChat, booking }: {
+  booking: PmfBooking;
   lab: PmfDecision;
   setup: PmfSetup;
   leadsApi: ReturnType<typeof useDiscoveryLeads>;
@@ -34,6 +37,7 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
   const { wanted, result } = lab.view;
   const ranked = useMemo(() => rankPeople(leadsApi.leads, setup.groups, setup.groups.length > 1 ? wanted : null), [leadsApi.leads, setup.groups, wanted]);
   const chosen = leadsApi.leads.find((lead) => lead.id === chosenId && lead.status !== 'dismissed') ?? ranked[0] ?? null;
+  const bookedAt = booking.page?.slots.find((slot) => slot.lead_id === chosen?.id && new Date(slot.starts_at).getTime() > Date.now())?.starts_at;
   const others = ranked.filter((lead) => lead.id !== chosen?.id).slice(0, 3);
   const advice = outreachAdvice(leadsApi.leads);
   const states = Object.fromEntries(CLAIMS.map((key) => [key, result.claims[key].state])) as Record<ClaimKey, ClaimState>;
@@ -67,10 +71,10 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
       {chosen ? (
         <>
           <ul className="space-y-1.5">{fitReasons(chosen, setup.groups, setup.groups.length > 1 ? wanted : null).map((reason) => <li key={reason}>{reason}</li>)}</ul>
-          {chosen.status === 'interview_scheduled' && <p>You agreed to talk. Take the questions below with you.</p>}
+          {chosen.status === 'interview_scheduled' && <p>{bookedAt ? `You talk on ${byDay([{ starts_at: bookedAt }])[0].day} at ${hourLabel(bookedAt)}.` : 'You agreed to talk.'} Take the questions below with you.</p>}
           {writingTo === chosen.id
             ? <InvitationComposer key={chosen.id} lead={chosen} dark onOpenChat={chosen.platform_user_id ? () => onOpenChat(chosen) : undefined}
-                invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: setup.bookingUrl, demoUrl, problemTested: !early }}
+                invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: booking.openLink ?? setup.bookingUrl, demoUrl, problemTested: !early }}
                 onSent={async (when) => { await leadsApi.markContacted(chosen.id, when); setWritingTo(null); onChoose(null); }} />
             : (
               <div className="flex flex-wrap gap-3">

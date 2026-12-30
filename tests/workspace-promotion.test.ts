@@ -59,7 +59,7 @@ test('every signed-in route inherits the workspace frame by default, including o
 });
 test('sign-in, onboarding, published outputs and own-shell pages keep their own layouts', () => {
   for (const path of ['/login', '/signup', '/sign-up', '/auth', '/auth/callback', '/forgot-password', '/reset-password', '/apply', '/unsubscribe', '/app-entry', '/onboarding', '/start', '/start/product', '/setup-quiz',
-    '/p/slug', '/demo', '/demo/123', '/embed/demo/123', '/w/slug', '/icp/123/public', '/icp/draft/abc', '/idea/slug', '/pmf-survey/slug', '/investor-updates/share/token', '/newspaper/rss.xml', '/stories/rss.xml', '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey']) assert.equal(isWorkspaceRoute(path), false, path);
+    '/p/slug', '/demo', '/demo/123', '/embed/demo/123', '/w/slug', '/icp/123/public', '/icp/draft/abc', '/idea/slug', '/pmf-survey/slug', '/talk/abc', '/investor-updates/share/token', '/newspaper/rss.xml', '/stories/rss.xml', '/prototypes/founder-guide', '/prototypes/command-center', '/prototypes/guided-journey']) assert.equal(isWorkspaceRoute(path), false, path);
   assert.equal(isWorkspaceRoute('/login/'), false, 'a trailing slash does not escape the exclusion');
 });
 test('every admin page opens inside the workspace frame', () => {

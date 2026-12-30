@@ -206,6 +206,7 @@ export default function GTMStrategistPage() {
                   isLoadingMvpProjects={isLoadingMvpProjects}
                   selectedMvpProjectId={selectedMvpProjectId}
                   onImportProject={importMvpProject}
+                  projectId={projectContext.projectId}
                 />
               ) : null}
               {!isRestoringPlan && phase === 'analyzing' && !isFirstCustomerProofWorkspace ? <GTMAnalysisLoader /> : null}

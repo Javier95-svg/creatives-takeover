@@ -230,6 +230,14 @@ verify_jwt = true
 [functions.pmf-lab]
 verify_jwt = true
 
+# Signed-in founders only; checked again inside, with a daily limit per founder.
+[functions.pmf-transcribe]
+verify_jwt = true
+
+# Interview guests pick a time. supabase-js sends the anon key; the link token is checked inside.
+[functions.pmf-booking]
+verify_jwt = true
+
 # Anonymous visit beacon from published MVP sites; dedupe + slug validation inside.
 [functions.mvp-app-visit]
 verify_jwt = false
