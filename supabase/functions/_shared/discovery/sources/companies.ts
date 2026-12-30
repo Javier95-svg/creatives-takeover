@@ -36,6 +36,56 @@ export function titleFits(title: string, roles: readonly string[], kind: Custome
   });
 }
 
+const STORY_PAGE = /\/[^/]*(our-story|the-story|history|about|who-we-are|meet-|founder|owner|team)[^/]*\/?$/i;
+const NOT_STORY = /\/(products?|collections?|blogs?|news|shop|events?|recipes?|services?)\//i;
+/** Small sites name their owner on "Our story", which a team-page search misses. */
+export function storyLinks(pages: ReadonlyArray<{ url: string; links?: readonly string[] }>, domain: string, limit = 2): string[] {
+  const key = (value: string) => value.replace(/^https?:\/\/(www\.)?/i, "").replace(/[?#].*$/, "").replace(/\/+$/, "").toLowerCase();
+  const read = new Set(pages.map((page) => key(page.url))), found = new Map<string, string>();
+  for (const link of pages.flatMap((page) => page.links ?? [])) {
+    if (normalizeDomain(link) !== domain) continue;
+    let path: string;
+    try { path = new URL(link).pathname; } catch { continue; }
+    if (STORY_PAGE.test(path) && !NOT_STORY.test(path) && !read.has(key(link))) found.set(key(link), link.replace(/[?#].*$/, ""));
+  }
+  return [...found.values()].slice(0, limit);
+}
+
+const JOB_WORD = /\b(owners?|co-?owners?|owned by|run by|opened by|started by|set up by|founders?|co-?founders?|founded|proprietors?|directors?|managers?|partners?|propietari[oa]s?|fundador(es|a)?|dueñ[oa]s?|inhaber(in)?|gérante?s?|titolar[ei]|eigenaar)\b/gi;
+/** The start of a page plus the lines around job words, so a long team page is not cut before the owner. */
+export function aroundJobs(text: string, roles: readonly string[], max = 2_200): string {
+  if (text.length <= max) return text;
+  const spans: Array<[number, number]> = [[0, 400]];
+  const roleWords = roles.map((role) => role.toLowerCase()).filter((role) => role.length > 3);
+  const lower = text.toLowerCase();
+  const hits = [...roleWords.flatMap((role) => { const at = lower.indexOf(role); return at < 0 ? [] : [at]; }), ...[...text.matchAll(JOB_WORD)].map((match) => match.index ?? 0)];
+  for (const at of hits) spans.push([Math.max(0, at - 160), Math.min(text.length, at + 160)]);
+  // Exact role words come first, so they survive the limit; then reading order.
+  const kept: Array<[number, number]> = [];
+  let size = 0;
+  for (const span of spans) { if (size + span[1] - span[0] > max) break; kept.push(span); size += span[1] - span[0]; }
+  // Whatever room is left goes to the start of the page, where the story is.
+  if (kept.length) kept[0] = [0, 400 + Math.max(0, max - size)];
+  const merged: Array<[number, number]> = [];
+  for (const [from, to] of kept.sort((a, b) => a[0] - b[0])) {
+    const last = merged[merged.length - 1];
+    if (last && from <= last[1]) last[1] = Math.max(last[1], to); else merged.push([from, to]);
+  }
+  return merged.map(([from, to]) => text.slice(from, to)).join(" … ");
+}
+
+const OWNS = /\b(owner|co-?owner|owned|run by|opened|started|set up|founder|co-?founder|founded|proprietor)\b/i;
+/** "Run by Giorgio and Vicky": enough to ask for Giorgio at that shop, when the page says so. */
+export function firstNameOwners(raw: unknown, pages: readonly CrawledPage[]): Array<{ firstName: string; title: string; quote: string; sourceUrl: string }> {
+  return (Array.isArray(raw) ? raw as Array<Record<string, unknown>> : []).flatMap((row) => {
+    const firstName = text(row.firstName, 40), quote = text(row.quote, 300), title = text(row.title, 80);
+    if (text(row.lastName, 60) || !/^\p{Lu}\p{Ll}[\p{L}'’-]*$/u.test(firstName) || !OWNER.test(title) || NOT_THE_ROLE.test(title) || !OWNS.test(quote)) return [];
+    if (!new RegExp(`(^|[^\\p{L}])${firstName}([^\\p{L}]|$)`, "u").test(quote)) return [];
+    const page = pages.find((item) => quoteAppearsIn(quote, item.text));
+    return page ? [{ firstName, title, quote, sourceUrl: page.url }] : [];
+  });
+}
+
 export const companies: Source = {
   key: "companies",
   paid: true,
@@ -69,14 +119,15 @@ export const companies: Source = {
     const batch = sites.slice((step.batch - 1) * SITES_PER_STEP, step.batch * SITES_PER_STEP);
     const read = await Promise.all(batch.map(async (domain) => {
       const { pages } = await companyPages(tools.db, { domain });
-      const extra = (await Promise.all(teamPageLinks(pages, domain, null).map((url) => readPageCached(tools.db, url)))).flat();
+      const links = [...new Set([...teamPageLinks(pages, domain, null), ...storyLinks(pages, domain)])].slice(0, 2);
+      const extra = (await Promise.all(links.map((url) => readPageCached(tools.db, url)))).flat();
       return { domain, pages: [...extra, ...pages] };
     }));
     const readable = read.filter((item) => item.pages.length);
     if (!readable.length) return { people: [], detail: { read: 0 }, more: step.batch * SITES_PER_STEP < sites.length };
     const answer = await tools.ask("pmf-discovery-people",
-      `For each organisation, using only its own pages: say whether it is this kind of organisation: ${brief.organisation}, with a quote that shows it; where it is based, with a quote (an address or a place name); and list the people who work there as: ${brief.roles.join(", ")}. Copy every quote word for word (at most 30 words). A person's quote must contain their full name and their job. Leave out people from other organisations, customers in testimonials, writers of articles, former staff, and anyone under 18. Never guess a name, a job or a place.`,
-      `${readable.map((item) => `### id: ${item.domain}\n${pagesBlock(item.pages.slice(0, 5), 2_000)}`).join("\n\n")}\n\nReturn {"organisations":[{"id":"","name":"","matches":true,"matchQuote":"","country":"GB","place":"","placeQuote":"","people":[{"firstName":"","lastName":"","title":"","quote":"","sourceUrl":""}]}]}`, 2_800);
+      `For each organisation, using only its own pages: say whether it is this kind of organisation: ${brief.organisation}, with a quote that shows it; where it is based, with a quote (an address or a place name); and list the people who work there as: ${brief.roles.join(", ")}. Copy every quote word for word (at most 30 words). A person's quote must contain their name as written and their job, or the words that say they own, run or founded it. List at most 3 people per organisation, the best match first. When only a first name is given for an owner, leave lastName empty. Leave out people from other organisations, customers in testimonials, writers of articles, former staff, and anyone under 18. Never guess a name, a job or a place.`,
+      `${readable.map((item) => `### id: ${item.domain}\n${pagesBlock(item.pages.slice(0, 5).map((page) => ({ ...page, text: aroundJobs(page.text, brief.roles) })), 2_400)}`).join("\n\n")}\n\nReturn {"organisations":[{"id":"","name":"","matches":true,"matchQuote":"","country":"GB","place":"","placeQuote":"","people":[{"firstName":"","lastName":"","title":"","quote":"","sourceUrl":""}]}]}`, 2_800);
     const entries = Array.isArray(answer.organisations) ? answer.organisations as Array<Record<string, unknown>> : [];
     const people = readable.flatMap((item) => {
       const entry = entries.find((candidate) => normalizeDomain(String(candidate?.id ?? "")) === item.domain);
@@ -101,12 +152,14 @@ export function peopleOf(domain: string, pages: readonly CrawledPage[], entry: R
   const town = text(entry.place, 80);
   const place = town && placePage && placeQuote.toLowerCase().includes(town.split(",")[0].toLowerCase()) ? town : location.country ? countryByCode(location.country)?.name ?? null : null;
   const contact = extractContactRoutes(pages, domain)[0]?.value ?? null;
-  return parseSitePeople({ people: entry.people }, pages, 6).filter((person) => titleFits(person.title, brief.roles, brief.kind)).slice(0, 2).map((person): FoundPerson => {
+  const named = parseSitePeople({ people: entry.people }, pages, 6).map((person) => ({ ...person, name: `${person.firstName} ${person.lastName}` }));
+  const owners = brief.kind === "local_owner" && !named.length ? firstNameOwners(entry.people, pages).map((person) => ({ ...person, name: person.firstName })) : [];
+  return [...named, ...owners].filter((person) => titleFits(person.title, brief.roles, brief.kind)).slice(0, 2).map((person): FoundPerson => {
     const evidence: Evidence[] = [{ kind: "role", quote: person.quote, url: person.sourceUrl }];
     if (matchPage) evidence.push({ kind: "organisation", quote: matchQuote, url: matchPage.url });
     if (placePage) evidence.push({ kind: "place", quote: placeQuote, url: placePage.url });
     return {
-      source: "company", name: `${person.firstName} ${person.lastName}`, role: person.title, company: text(entry.name, 120) || domain, domain, place,
+      source: "company", name: person.name, role: person.title, company: text(entry.name, 120) || domain, domain, place,
       profileUrl: person.sourceUrl, permalink: person.sourceUrl, contactRoute: contact, problemQuote: null, evidence,
       signals: {
         role: true, organisation: Boolean(matchPage), problem: null, workaround: false, ageDays: null, checked: true,

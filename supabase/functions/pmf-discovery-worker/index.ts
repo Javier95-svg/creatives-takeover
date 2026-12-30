@@ -1,7 +1,7 @@
 /**
  * Works through the people-search queue (pmf_discovery_steps). Service role
  * only: called by pmf-customer-discovery, by itself and by the one-minute
- * sweeper. Steps are leased, so a crashed step becomes due again; after two
+ * sweeper. Steps are leased, so a crashed step becomes due again; after three
  * tries a source is left out and the search goes on without it.
  */
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -20,8 +20,9 @@ import type { FinderKey } from "../_shared/discovery/kinds.ts";
 
 const CLAIM_WINDOW_MS = 20_000;
 const LEASE_SECONDS = 130;
-const MAX_ATTEMPTS = 2;
-const RETRY_SECONDS = 10;
+const MAX_ATTEMPTS = 3;
+// The free AI services refuse bursts for up to half a minute.
+const RETRY_SECONDS = 20;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 async function add(db: SupabaseClient, step: Step, next: NonNullable<Outcome["next"]>) {
@@ -47,8 +48,8 @@ async function processStep(db: SupabaseClient, step: Step): Promise<number> {
   const report = (eventName: string, properties: Record<string, unknown>) => emitBusinessEvent({ eventName, userId: run.user_id, properties: { discovery_id: run.id, customer_kind: run.customer_kind, ...properties } })
     .catch((error: unknown) => console.warn("pmf-discovery event not sent", error instanceof Error ? error.message : error));
   try {
-    // A step that crashed the worker twice is not tried a third time.
-    if (step.attempt > MAX_ATTEMPTS) throw new Error("This step stopped twice");
+    // A step that crashed the worker three times is not tried again.
+    if (step.attempt > MAX_ATTEMPTS) throw new Error("This step stopped three times");
     const outcome = await runStep(db, run, step);
     await add(db, step, outcome.next ?? []);
     await end("done", { found: outcome.found ?? 0, detail: { ...step.detail, ...outcome.detail }, error: null });
@@ -108,7 +109,8 @@ serve(withUnknownRegion(async (req: Request) => {
     const waiting = await processStep(db, step);
     processed += 1;
     // This worker takes the next one itself; helpers take the rest.
-    if (waiting > 1) kickDiscoveryWorker(waiting - 1);
+    // One helper only: more at once and the AI services refuse the questions.
+    if (waiting > 1) kickDiscoveryWorker(1);
   }
   if (processed > 0 && Date.now() - started >= CLAIM_WINDOW_MS) kickDiscoveryWorker();
   return json({ processed });

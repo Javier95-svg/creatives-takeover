@@ -169,3 +169,28 @@ test('one opt-out covers people and companies, without hiding a whole company fo
   assert.match(optOut, /from\("pmf_discovery_leads"\)\.delete\(\)\.not\("score_version", "is", null\)/);
   assert.match(read('src/pages/PrivacyPolicy.tsx'), /1\.7 Finding people to interview \(PMF Lab\)/);
 });
+
+test('real sites: story pages are read, long team pages keep the owner, first names count only with proof', async () => {
+  const { aroundJobs, firstNameOwners, storyLinks } = await import('../supabase/functions/_shared/discovery/sources/companies.ts');
+  const links = ['https://deli.co.uk/our-story/', 'https://deli.co.uk/product/about-cheese/', 'https://deli.co.uk/shop', 'https://other.co.uk/our-story/'];
+  assert.deepEqual(storyLinks([{ url: 'https://deli.co.uk/', links }], 'deli.co.uk'), ['https://deli.co.uk/our-story/']);
+  const long = `${'We love cheese. '.repeat(400)}Kelly Lowick Director & Practice Manager. ${'More words. '.repeat(400)}`;
+  const short = aroundJobs(long, ['Practice manager']);
+  assert.ok(short.length < 2_400); assert.match(short, /Kelly Lowick Director & Practice Manager/);
+  const pages = [{ url: 'https://deli.co.uk/', title: '', description: '', text: 'Run by Giorgio and Vicky, we are a small family run business.', links: [] }] as never;
+  const row = { firstName: 'Giorgio', lastName: '', title: 'Owner', quote: 'Run by Giorgio and Vicky, we are a small family run business' };
+  assert.equal(firstNameOwners([row], pages).length, 1);
+  assert.equal(firstNameOwners([{ ...row, firstName: 'Marco' }], pages).length, 0, 'a name the page does not say');
+  assert.equal(firstNameOwners([{ ...row, title: 'Barista' }], pages).length, 0);
+});
+
+test('places link to their own site, not to a page that mentions them', async () => {
+  const { isOwnSite } = await import('../supabase/functions/_shared/discovery/sources/places.ts');
+  assert.equal(isOwnSite('Veterinary Management Group (VMG)', 'https://vetmg.com'), true);
+  assert.equal(isOwnSite('Society of Practising Veterinary Surgeons (SPVS)', 'https://www.spvs.org.uk/about'), true);
+  assert.equal(isOwnSite('Bira - British Independent Retailers Association', 'https://bira.co.uk'), true);
+  assert.equal(isOwnSite('Bira - British Independent Retailers Association', 'https://contactout.com/company/bira-british-independent-retailers-association'), false);
+  assert.equal(isOwnSite('Speciality & Fine Food Fair', 'https://www.specialityandfinefoodfairs.co.uk/'), true);
+  assert.equal(isOwnSite('Speciality & Fine Food Fair', 'https://foodtech.wiki/events'), false);
+  assert.equal(isOwnSite("Nisa Today's", 'https://www.fas.usda.gov/data/report.pdf'), false);
+});
