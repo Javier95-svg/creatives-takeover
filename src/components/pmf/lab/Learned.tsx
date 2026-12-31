@@ -142,8 +142,8 @@ export function Patterns({ lab }: { lab: PmfDecision }) {
               <details className="basis-full"><summary className="cursor-pointer">Inspect sources and alternatives</summary>
                 {lab.eligible.filter(i => pain.itemIds.includes(i.id)).map(i => <div className="my-3" key={i.id}>
                   <strong>{lab.conversations.find(c => c.id === i.interview_id)?.interviewee_name}</strong><Finding item={i}/>
-                  <p>Impact — {i.observation?.consequence || 'unknown'} · Frequency — {i.observation?.frequency || 'unknown'}</p>
-                  <p>Alternative — {i.observation?.alternative || 'unknown'} · Existing spend — {i.observation?.existingSpend || 'unknown'}</p>
+                  <p>Impact: {i.observation?.consequence || 'unknown'} · Frequency: {i.observation?.frequency || 'unknown'}</p>
+                  <p>Alternative: {i.observation?.alternative || 'unknown'} · Existing spend: {i.observation?.existingSpend || 'unknown'}</p>
                 </div>)}
                 <p>Positioning remains untested. Ask what made them keep or replace their current alternative.</p>
               </details></li>)}

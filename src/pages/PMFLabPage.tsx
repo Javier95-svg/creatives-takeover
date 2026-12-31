@@ -46,7 +46,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { ensurePrebuildContext, getPrebuildContext, listPrebuildContexts, type PrebuildValidationContext } from '@/lib/prebuildContext';
 import { evidenceCaseLabels } from '@/lib/evidenceCaseLabels';
 import { consumeJourneyHandoff, findJourneyHandoff, trackPrebuildLineageEvent } from '@/lib/journeyOutcomes';
-import { markDiscoveryLeadsInterviewed, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
+import { leadDisplayHandle, markDiscoveryLeadsInterviewed, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
 import { publishPulseToolState } from '@/lib/pulseToolState';
 import { pmfLabPulseState } from '@/lib/pulseToolStates';
 import { CLAIM_TITLE, problemClaimsOpen } from '../../supabase/functions/_shared/pmf-claims';
@@ -520,11 +520,12 @@ export default function PMFLabPage() {
         </div>
 
         {lab.syncFailed && <p role="alert">Changes saved. Workspace refresh failed. <Button variant="outline" onClick={() => void lab.recordVerdict()}>Retry refresh</Button></p>}
-        {!waiting && !reviewed && <aside className="rounded-xl border border-primary/50 bg-card p-4">
-          <strong>Next experiment</strong>
-          <p>{booked ? 'Prepare for your booked conversation or record what happened.' : due ? 'Follow up with the prospect who is due a reply.' : setup.payment && !view.result.claims.commitment.findingIds.length && tested ? `Test an actual offer at ${setup.payment.currency} ${setup.payment.amount}. Record a payment or refusal and who decided.` : view.result.missing[0] ?? (view.result.verdict === 'build' ? 'Test the smallest paid pilot with a target buyer.' : 'Check your decision against a new customer group.')}</p>
-          <Button type="button" variant="outline" onClick={() => { if (nextLead) setChosenLeadId(nextLead.id); scrollTo('pmf-next'); }}>{booked ? 'Open booked conversation' : due ? 'Open follow-up' : 'Prepare the interview or add notes'}</Button>
-        </aside>}
+        {!waiting && !reviewed && nextLead && nextLead.id !== chosenLeadId && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
+            <p>{booked ? `You agreed to talk with ${leadDisplayHandle(nextLead)}.` : `${leadDisplayHandle(nextLead)} is due a follow-up.`}</p>
+            <Button type="button" variant="outline" onClick={() => { setChosenLeadId(nextLead.id); scrollTo('pmf-next'); }}>{booked ? 'Get ready' : 'Follow up'}</Button>
+          </div>
+        )}
         {waiting && !reviewed && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
             <p>What {waiting.interviewee_name} told you is not counted yet.</p>
@@ -533,14 +534,13 @@ export default function PMFLabPage() {
         )}
         {reviewed && <FindingsReview key={reviewed.id} lab={lab} conversation={reviewed} left={reviewing?.left ?? null} onReadRest={readRest} onClose={() => { setReviewing(null); scrollTo('pmf-standing'); }} />}
 
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-          <NextConversation key={validationContextId} lab={lab} setup={setup} leadsApi={leadsApi} chosenId={chosenLeadId} onChoose={setChosenLeadId}
+        {/* What to do next comes first, across the page. Where it stands sits underneath. */}
+          <NextConversation nextTask={conversations.length ? (setup.payment && !view.result.claims.commitment.findingIds.length && tested ? `Test an actual offer at ${setup.payment.currency} ${setup.payment.amount}. Record a payment or refusal and who decided.` : view.result.missing[0] ?? (view.result.verdict === 'build' ? 'Test the smallest paid pilot with a target buyer.' : 'Check your decision against a new customer group.')) : null} key={validationContextId} lab={lab} setup={setup} leadsApi={leadsApi} chosenId={chosenLeadId} onChoose={setChosenLeadId}
             onFindPeople={() => scrollTo('pmf-people')} onRead={onRead} demoUrl={demoUrl} onOpenChat={(lead) => void openChat(lead)} booking={booking} />
-          <div className="min-w-0 space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
             <Standing lab={lab} setup={setup} contextId={validationContextId} icpAnalysisId={icpDraftId} onRecordOutcome={recordOutcome} />
-            <Learned lab={lab} setup={setup} onReview={openReview} />
           </div>
-        </div>
+          <Learned lab={lab} setup={setup} onReview={openReview} />
 
         <Patterns lab={lab} />
 

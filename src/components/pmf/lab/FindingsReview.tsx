@@ -105,7 +105,7 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
                 {!out && <Button type="button" size="sm" variant="ghost" aria-expanded={editing === item.id} onClick={() => setEditing(editing === item.id ? null : item.id)}>Correct it</Button>}
               </div>
               {!out && <div className="space-y-2 pl-6 text-sm">
-                {test && <p>{test.statement}<br/>Disproof — {test.disproof}</p>}
+                {test && <p>{test.statement}<br/>You are wrong if: {test.disproof}</p>}
                 {shown.claim === 'commitment' && <p>Check buyer ({lab.setup?.buyer || 'unknown'}), timing ({lab.setup?.window || 'unspecified'}) and action ({lab.setup?.behavior || lab.setup?.requiredEvent || 'beyond a meeting'}).</p>}
                 <details open={shown.claim === 'commitment' || undefined}>
                   <summary className="cursor-pointer">Event details and theme</summary>
