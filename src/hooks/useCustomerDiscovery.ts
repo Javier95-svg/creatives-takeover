@@ -26,7 +26,7 @@ export interface PMFDiscovery {
   people: PMFPerson[];
   dmTemplate: string;
   customerKind: CustomerKind | null;
-  plan: { countries?: string[]; group?: string | null; sources?: Array<{ key: FinderKey; why: string }>; sensitive?: boolean; limited?: boolean; missed?: FinderKey[] };
+  plan: { countries?: string[]; group?: string | null; sources?: Array<{ key: FinderKey; why: string }>; sensitive?: boolean; namesAllowed?: boolean; limited?: boolean; missed?: FinderKey[] };
   suggestedCount: number;
   creditsCharged: number;
 }

@@ -55,7 +55,7 @@ export function peopleOf(comments: readonly Comment[], answer: Record<string, un
   const rows = Array.isArray(answer.people) ? answer.people as Array<Record<string, unknown>> : [];
   return rows.flatMap((row): FoundPerson[] => {
     const comment = comments.find((item) => item.id === String(row.id));
-    if (!comment || row.isCustomer !== true || row.sells === true || row.under18 === true || soundsUnder18(comment.text)) return [];
+    if (!comment || row.isCustomer !== true || row.sells === true || row.under18 !== false || soundsUnder18(comment.text)) return [];
     const found = (value: unknown) => (typeof value === "string" && quoteAppearsIn(value, comment.text) ? value.replace(/\s+/g, " ").trim().slice(0, 300) : null);
     const url = `https://news.ycombinator.com/item?id=${comment.id}`, saidOn = new Date(comment.at * 1000).toISOString().slice(0, 10);
     const roleQuote = found(row.roleQuote), problemQuote = found(row.problemQuote), workaroundQuote = found(row.workaroundQuote);

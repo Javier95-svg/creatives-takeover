@@ -95,7 +95,7 @@ test('Hacker News writers count only by their own words', async () => {
     { objectID: '3', author: 'kid', created_at_i: at, comment_text: "I'm 17 years old and I make games after school with a small group of friends online." },
     { objectID: '4', author: 'seller', created_at_i: at, comment_text: 'We built a tool that fixes broken builds for studios, try it for free on our website today.' }]);
   assert.equal(comments.length, 3, 'one comment per writer');
-  const row = (id: string, extra = {}) => ({ id, isCustomer: true, role: 'Studio owner', roleQuote: 'I run a two person game studio', problem: 'example', problemQuote: 'we lost three days to a broken build', sells: false, ...extra });
+  const row = (id: string, extra = {}) => ({ id, isCustomer: true, role: 'Studio owner', roleQuote: 'I run a two person game studio', problem: 'example', problemQuote: 'we lost three days to a broken build', sells: false, under18: false, ...extra });
   const [ana, ...rest] = peopleOf(comments, { people: [row('1'), row('3'), row('4', { sells: true }), row('99')] }, now);
   assert.equal(rest.length, 0); assert.equal(ana.name, 'ana'); assert.equal(ana.signals.ageDays, 10);
   assert.equal(scorePerson(ana.signals).total, 70);
@@ -125,7 +125,7 @@ test('the plan still works when no AI answers, and a failing source rests', asyn
 
 test('a yes from people picked for complaining is not firm', () => {
   const people = (picked: number): Person[] => Array.from({ length: 12 }, (_, order) => ({ id: `p${order}`, group: 'delis', target: 'yes', source: ['network', 'research', 'community'][order % 3], order, pickedForPain: order < picked }));
-  const findings: Finding[] = people(0).flatMap((item) => (['problem', 'priority', 'gap', 'commitment'] as const).map((claim) => ({ id: `${item.id}-${claim}`, personId: item.id, claim, supports: true, strength: 'active' as const, quoted: true })));
+  const findings: Finding[] = people(0).flatMap((item) => (['problem', 'priority', 'gap', 'commitment', 'fit'] as const).map((claim) => ({ id: `${item.id}-${claim}`, personId: item.id, claim, supports: true, strength: 'active' as const, quoted: true })));
   assert.equal(decideVerdict(people(6), findings).firm, true);
   const skewed = decideVerdict(people(8), findings);
   assert.equal(skewed.verdict, 'build'); assert.equal(skewed.firm, false); assert.match(skewed.missing.join(' '), /complained about it\. Talk to 4 more people/);
@@ -166,7 +166,8 @@ test('asking a place: drafts never pitch, and the numbers are estimates until me
 test('one opt-out covers people and companies, without hiding a whole company for one person', () => {
   assert.match(read('supabase/functions/_shared/gtm-research-pipeline.ts'), /from\("gtm_suppressions"\)\.select\("domain"\)\.is\("email", null\)\.is\("profile_url", null\)/);
   const optOut = read('supabase/functions/gtm-research-optout/index.ts');
-  assert.match(optOut, /from\("pmf_discovery_leads"\)\.delete\(\)\.not\("score_version", "is", null\)/);
+  assert.match(optOut, /rpc\("purge_pmf_research_v1"/);
+  assert.match(optOut, /if \(cleanupError\)[\s\S]*?503/);
   assert.match(read('src/pages/PrivacyPolicy.tsx'), /1\.7 Finding people to interview \(PMF Lab\)/);
 });
 

@@ -48,10 +48,15 @@ export const segmentText = (customer: Pick<WinningCustomer, 'group'>, setup: Pmf
   setup.topic === 'this problem' ? `${customer.group}: ${setup.problem}` : `${customer.group} who deal with ${setup.topic}`;
 
 const NOTE = 'From PMF Lab interviews';
-/** Adds the findings to the founder's notes, once: using them again replaces the earlier block. */
+/** Discard legacy automatically appended interview text before a draft is sent. */
+export function withoutLegacyInterviewNotes(notes: string): string {
+  return notes.split(/\n{2,}/).filter(block => !block.startsWith(NOTE + ' (') || !block.includes('):\n- ')).join('\n\n');
+}
+
+/** Adds a count without copying any interview text to the founder's notes, once: using them again replaces the earlier block. */
 export function withInterviewNotes(notes: string, customer: WinningCustomer): string {
   const rest = notes.split(/\n{2,}/).filter((block) => block.trim() && !block.startsWith(NOTE));
-  const block = `${NOTE} (${customer.people} ${customer.people === 1 ? 'person' : 'people'}, ${customer.group}):\n${customer.findings.map((text) => `- ${text}`).join('\n')}`;
+  const block = `${NOTE} (${customer.people} people). Review the supporting findings privately in PMF Lab.`;
   return [...rest, block].join('\n\n');
 }
 

@@ -88,8 +88,9 @@ async function probe(db: SupabaseClient, body: Record<string, unknown>) {
   const setup = cleanSetup(body.setup);
   if (!setup) return json({ error: "setup" }, 400);
   const tools = makeTools(db, null);
-  const { brief, sensitive } = toBrief((body.plan as Record<string, unknown> | undefined) ?? null, setup, null, (body.countries as string[] | undefined) ?? []);
+  const { brief, sensitive, namesAllowed } = toBrief((body.plan as Record<string, unknown> | undefined) ?? null, setup, null, (body.countries as string[] | undefined) ?? []);
   if (body.key === "places") return json({ sensitive, places: await findPlaces(tools, brief, true) });
+  if (!namesAllowed) return json({ sensitive, people: [], placesOnly: true });
   const source = SOURCES[body.key as FinderKey];
   if (!source) return json({ error: "key" }, 400);
   const result = await source.search(tools, brief, { batch: Number(body.batch) || 0, detail: (body.detail as Record<string, unknown> | undefined) ?? {} });

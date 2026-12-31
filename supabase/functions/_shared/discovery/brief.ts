@@ -25,13 +25,28 @@ export const whereText = (brief: Pick<SearchBrief, "countries">) => (brief.count
 const list = (value: unknown, max: number, length: number) => (Array.isArray(value) ? value : [])
   .map((item) => (typeof item === "string" ? item.replace(/\s+/g, " ").trim().slice(0, length) : "")).filter((item) => item.length > 2).slice(0, max);
 
+// Both an explicit model decision and an independent professional signal are
+// required. Unknown languages or ambiguous audiences still get places.
+export function permitsNames(answer: Record<string, unknown> | null, setup: PmfSetup, group: string | null): boolean {
+  if (!answer || answer.sensitive !== false || answer.professionalAdults !== true ||
+      typeof answer.kind !== 'string' || !['job_role', 'software', 'local_owner', 'founder_creator'].includes(answer.kind)) return false;
+  const audience = [setup.customer, group].filter(Boolean).join(' ');
+  const generated = [answer.roles, answer.companyQueries, answer.hnQueries, answer.organisation]
+    .flat().filter((v): v is string => typeof v === 'string');
+  const text = [audience, setup.problem, setup.topic, ...generated].join(' ').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+  if (isSensitive(text) || guessKind(audience) === 'consumer') return false;
+  if (/\b(minors?|children|kids?|teens?|teenagers?|under.?18|students?|high.school|underage|schoolchildren|adolescen\w*|menores?|ninos?|ninas?|estudiantes?|enfants?|mineurs?|schuler|minderjahrig\w*|newlyweds|consumidores?|pacientes?|personas con|diabet\w*|salud|health|medical|religio\w*|sexual\w*|deuda\w*|debt|abuso|violencia|depresion|ansiedad|discapacidad|inmigrantes?)\b|\b(?:[1-9]|1[0-7])[- ](?:year[- ]olds?|years old|anos)\b/.test(text)) return false;
+  return /\b(owners?|managers?|directors?|founders?|developers?|engineers?|programmers?|designers?|operators?|administrators?|consultants?|accountants?|retailers?|entrepreneurs?|freelancers?|marketers?|creators?|professionals?|executives?|ceos?|ctos?|sysadmins?|gerentes?|directores?|fundadores?|empresarios?|desarrolladores?|ingenieros?|propietarios?)\b/i.test(group || setup.customer);
+}
+
 /** The AI's plan with every gap filled by code, so a search runs even when no model answers. */
-export function toBrief(answer: Record<string, unknown> | null, setup: PmfSetup, group: string | null, countries: string[]): { brief: SearchBrief; sensitive: boolean } {
+export function toBrief(answer: Record<string, unknown> | null, setup: PmfSetup, group: string | null, countries: string[]): { brief: SearchBrief; sensitive: boolean; namesAllowed: boolean } {
   const customer = group || setup.customer;
   const kinds = Object.keys(KIND_LABEL) as CustomerKind[];
   const kind = kinds.find((item) => item === answer?.kind) ?? guessKind(customer);
   const roles = list(answer?.roles, 6, 60), companyQueries = list(answer?.companyQueries, 3, 120), placeQueries = list(answer?.placeQueries, 3, 120);
   return {
+    namesAllowed: permitsNames(answer, setup, group),
     // Either one is enough: a wrong "sensitive" costs a few names, a missed one could hurt somebody.
     sensitive: answer?.sensitive === true || isSensitive(customer, setup.problem, setup.topic),
     brief: {

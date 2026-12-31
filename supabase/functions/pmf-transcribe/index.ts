@@ -29,7 +29,7 @@ async function whoSpoke(lines: string[], before: string): Promise<number[] | nul
   if (!lines.length) return [];
   try {
     const answer = await generateJsonText({
-      label: "pmf-who-spoke", feature: "PMF_LAB", fallbacksOnly: true, system: WHO_PROMPT,
+      label: "pmf-who-spoke", feature: "PMF_LAB", fallbacksOnly: true, groqOnly: true, system: WHO_PROMPT,
       prompt: `${before ? `Just before this:\n${before}\n\n` : ""}Lines:\n${lines.map((line, index) => `${index + 1}. ${line}`).join("\n")}`,
       temperature: 0, maxTokens: 900, timeoutMs: 30_000, openaiModel: "gpt-4o-mini",
     });

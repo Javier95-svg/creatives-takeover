@@ -59,21 +59,22 @@ serve(async (req) => {
     console.error("gtm-research-optout insert failed", error.message);
     return json({ error: "We couldn't save that. Email admin@creatives-takeover.com and we'll do it by hand." }, 500);
   }
-  // Only people a search found: names a founder typed in themselves are theirs.
-  const found = db.from("pmf_discovery_leads").delete().not("score_version", "is", null);
-  const removed = await Promise.all(profile
-    ? [found.in("profile_url", [profile.href, profile.href.replace(/\/$/, ""), `${profile.href}/`])]
-    : [
-      db.from("gtm_domain_cache").delete().eq("domain", domain),
-      db.from("gtm_prospect_contacts").delete().ilike("email", `%@${domain}`),
-      found.eq("source", "company").like("normalized_username", `%|${domain}`),
-    ]);
-  const failed = removed.map((result) => result.error?.message).filter(Boolean);
-  if (failed.length) console.error("gtm-research-optout could not remove everything", failed.join("; "));
+  // A duplicate suppression must still repair any previous partial cleanup.
+  const { error: cleanupError } = await db.rpc("purge_pmf_research_v1", {
+    p_domain: domain, p_profile: profile?.href ?? null,
+  });
+  if (cleanupError) {
+    console.error("Research opt-out cleanup pending", cleanupError.code);
+    await sendAdminEmail("Research opt-out needs retry", [
+      "Suppression saved. Retry purge_pmf_research_v1 for this request.",
+      profile?.href ?? domain,
+    ]).catch(() => console.error("Research opt-out retry alert unavailable"));
+    return json({ error: "Future searches are blocked. Removal is still pending. Please retry or contact admin@creatives-takeover.com." }, 503);
+  }
   const who = profile?.href ?? domain;
   await sendAdminEmail(`Research opt-out: ${who}`, [
     profile ? `The person on ${who} asked to be left out. That page is on the suppression list and they are removed from founders' interview lists.` : `${domain} asked to be left out of customer research. It is now on the suppression list, its cached pages are deleted and named contacts at that domain are removed.`,
-    failed.length ? `Some saved rows could NOT be removed: ${failed.join("; ")}. Remove them by hand.` : "Saved rows were removed.",
+    "Saved research results were removed.",
     `Requested by: ${email}`,
     reason ? `Reason: ${reason}` : "No reason given.",
     "Reply to the requester to confirm.",

@@ -1,3 +1,5 @@
+import { RULES_VERSION } from '../../../supabase/functions/_shared/pmf-findings.ts';
+import { publicPmfEvidence } from '../../../supabase/functions/_shared/pmf-public.ts';
 // Journey-context compiler: assembles the founder's validated evidence (ICP
 // draft, PMF readiness analysis, GTM plan) into a build brief for MVP Builder.
 // This is the reason to build here instead of a blank-prompt tool — the MVP's
@@ -28,13 +30,6 @@ const asRecord = (value: unknown): AnyRecord =>
 
 const asText = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null;
-
-const asTextList = (value: unknown, max: number): string[] =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).slice(0, max)
-    : [];
-
-const bulletList = (items: string[]): string => items.map((item) => `- ${item}`).join('\n');
 
 export interface JourneyEvidenceScope {
   validationContextId?: string | null;
@@ -185,36 +180,24 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
 
   // ── PMF: what validation demands ───────────────────────────────────────────
   const pmfData = asRecord(pmf.analysis_data);
-  const missingFeatures = asTextList(pmfData.missingFeatures, 6);
-  const objections = asTextList(pmfData.commonObjections, 4);
-  const buyingSignals = asTextList(pmfData.buyingSignals, 4);
-  const verdictLabel = asText(pmfData.verdictLabel);
-  const decision = asText(pmfData.decision);
-  const evidenceGrade = asText(pmfData.evidenceGrade);
+  const evidence = publicPmfEvidence(pmfData);
+  const decision = evidence.decision;
   const pmfOutcome = readyOutcomes.find((outcome) => outcome.tool === 'pmf_lab');
-  // PMF Lab's rules already ask for enough customers, commitments and sources
-  // before they say Build, so this only checks that it is their verdict.
+  // Only current, firm decisions contribute aggregate evidence to the MVP prompt.
   const buildDecisionEvidence = Boolean(
     ['ready', 'verified'].includes(pmfOutcome?.status ?? '') &&
     pmfOutcome.artifact_id === asText(pmf.id) &&
-    decision === 'build' && asText(pmfData.rulesVersion),
+    decision === 'build' && asText(pmfData.rulesVersion) === RULES_VERSION && evidence.firm === true,
   );
-  if (buildDecisionEvidence && (missingFeatures.length || objections.length || buyingSignals.length)) {
+  if (buildDecisionEvidence) {
     sources.pmf = true;
-    const header = `WHAT VALIDATION SAYS (PMF Lab verdict: ${verdictLabel || 'Build'}, ${evidenceGrade === 'decision_grade' ? 'firm' : 'provisional'}):`;
-    const parts = [
-      missingFeatures.length ? `What today's options fail to do for them:\n${bulletList(missingFeatures)}` : null,
-      objections.length ? `Objections the UX must answer:\n${bulletList(objections)}` : null,
-      buyingSignals.length ? `Demand signals to reinforce:\n${bulletList(buyingSignals)}` : null,
-      decision ? `Product decision: ${decision}` : null,
-    ].filter(Boolean);
-    sections.push(`${header}\n${parts.join('\n')}`);
+    sections.push('PMF Lab supports a small first version. Validate repeat usage before claiming product-market fit. ' + JSON.stringify(evidence));
     manifestSources.push({
       sourceId: asText(pmf.id) || 'latest_pmf',
       sourceType: 'pmf_decision_report',
       version: '1',
-      capturedAt: asText(pmfData.generatedAt) || asText(pmf.created_at) || new Date().toISOString(),
-      confidence: evidenceGrade === 'decision_grade' ? 0.9 : 0.6,
+      capturedAt: asText(pmf.created_at) || new Date().toISOString(),
+      confidence: 0.9,
       provenance: 'pmf_analysis_results',
       label: decision ? `${decision} PMF decision` : 'Latest PMF report',
     });
@@ -252,9 +235,8 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
 
   const manifest = createJourneyEvidenceManifest(manifestSources);
   const coreCustomer = asText(decisionBrief.primarySegment) || roleLine || 'Primary customer from the evidence manifest';
-  const coreJob = painQuote || asText(pmfData.nextExperiment) || 'Complete the workflow that resolves the customer pain';
-  const successEvent = buyingSignals[0] || 'Customer completes the primary workflow';
-  const essentialFeatures = missingFeatures.slice(0, 3);
+  const coreJob = painQuote || 'Complete the workflow that resolves the customer pain';
+  const successEvent = 'Customer completes the primary workflow';
   const brief = [
     sources.pmf ? 'Build my MVP from the selected customer evidence below.' : 'Draft an experimental MVP from the assumptions below. Customer demand has not been validated.',
     ...sections,
@@ -270,7 +252,7 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
       coreCustomer,
       coreJob,
       successEvent,
-      essentialFeatures: essentialFeatures.length > 0 ? essentialFeatures : ['Primary customer workflow'],
+      essentialFeatures: ['Primary customer workflow'],
     },
   };
 }

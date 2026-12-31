@@ -180,7 +180,8 @@ export function peopleOf(domain: string, pages: readonly CrawledPage[], entry: R
   const contact = extractContactRoutes(pages, domain)[0]?.value ?? null;
   const named = parseSitePeople({ people: entry.people }, pages, 6).map((person) => ({ ...person, name: `${person.firstName} ${person.lastName}` }));
   const owners = brief.kind === "local_owner" && !named.length ? firstNameOwners(entry.people, pages).map((person) => ({ ...person, name: person.firstName })) : [];
-  return [...named, ...owners].filter((person) => titleFits(person.title, brief.roles, brief.kind)).slice(0, 2).map((person): FoundPerson => {
+  const ageRisk = /\b(?:minor|under.?18|teenager|teen|high school|menor de edad|adolescente|(?:[5-9]|1[0-7])[- ](?:years?[- ]old|a[nñ]os))\b/i;
+  return [...named, ...owners].filter((person) => !ageRisk.test(person.quote) && titleFits(person.title, brief.roles, brief.kind)).slice(0, 2).map((person): FoundPerson => {
     const evidence: Evidence[] = [{ kind: "role", quote: person.quote, url: person.sourceUrl }];
     if (matchPage) evidence.push({ kind: "organisation", quote: matchQuote, url: matchPage.url });
     if (placePage) evidence.push({ kind: "place", quote: placeQuote, url: placePage.url });

@@ -23,7 +23,7 @@ export interface Run {
 }
 export interface RunPlan {
   setup?: PmfSetup; group?: string | null; countries?: string[]; chosen?: FinderKey[] | null; free?: boolean;
-  brief?: SearchBrief; sensitive?: boolean; sources?: Array<{ key: FinderKey; why: string }>; limited?: boolean;
+  brief?: SearchBrief; sensitive?: boolean; namesAllowed?: boolean; sources?: Array<{ key: FinderKey; why: string }>; limited?: boolean;
   /** Sources that did not answer, so the page never says "nobody fits" when we could not look. */
   missed?: FinderKey[];
 }
@@ -44,14 +44,15 @@ async function plan(db: SupabaseClient, tools: Tools, run: Run): Promise<Outcome
   if (!setup) throw new Error("The search has no customer");
   const group = run.plan.group ?? null, countries = cleanCountryCodes(run.plan.countries ?? []);
   const answer = await tools.ask("pmf-discovery-plan",
-    `You plan how to find people to interview about a problem. kind is one of: ${Object.entries(KIND_LABEL).map(([key, label]) => `${key} (${label})`).join("; ")}. sensitive is true when being on such a list could hurt someone (health, money trouble, religion, sexuality, legal status, abuse) or when they may be under 18. roles: up to 6 job titles this customer uses for themselves on a company website, in the languages of the countries given. organisation: in one phrase, the kind of organisation they work in or own. companyQueries: 3 web searches that lead to single organisations of that kind whose site names its owner or team (for example "independent delicatessen our story owner"), never lists or directories. placeQueries: 3 web searches, one for a professional or trade association, one for a forum or online group, one for an event of this customer. hnQueries: 4 searches of two or three common words that software people would write when talking about the problem. No country names in the queries.`,
-    `Customer: ${group || setup.customer}\nProblem: ${setup.problem}\nTopic: ${setup.topic}\nCountries: ${countries.join(", ") || "any"}\n\nReturn {"kind":"","sensitive":false,"roles":[""],"organisation":"","companyQueries":[""],"placeQueries":[""],"hnQueries":[""]}`, 900)
+    `You plan how to find people to interview about a problem. kind is one of: ${Object.entries(KIND_LABEL).map(([key, label]) => `${key} (${label})`).join("; ")}. professionalAdults is true only for an unambiguous professional audience of adults. Treat consumers, mixed audiences, minors or uncertain ages as false. sensitive is true when being on such a list could hurt someone (health, money trouble, religion, sexuality, legal status, abuse) or when they may be under 18. roles: up to 6 job titles this customer uses for themselves on a company website, in the languages of the countries given. organisation: in one phrase, the kind of organisation they work in or own. companyQueries: 3 web searches that lead to single organisations of that kind whose site names its owner or team (for example "independent delicatessen our story owner"), never lists or directories. placeQueries: 3 web searches, one for a professional or trade association, one for a forum or online group, one for an event of this customer. hnQueries: 4 searches of two or three common words that software people would write when talking about the problem. No country names in the queries.`,
+    `Customer: ${group || setup.customer}\nProblem: ${setup.problem}\nTopic: ${setup.topic}\nCountries: ${countries.join(", ") || "any"}\n\nReturn {"kind":"","sensitive":false,"professionalAdults":false,"roles":[""],"organisation":"","companyQueries":[""],"placeQueries":[""],"hnQueries":[""]}`, 900)
     .catch((error) => { console.warn("pmf-discovery plan: using the fixed plan", error instanceof Error ? error.message : error); return null; });
-  const { brief, sensitive } = toBrief(answer, setup, group, countries);
+  const { brief, sensitive, namesAllowed } = toBrief(answer, setup, group, countries);
   const [{ data: rates }, resting, canSpend] = await Promise.all([db.rpc("pmf_source_reply_rates_v1"), restingSources(db), withinBudget(db)]);
-  const sources = planFinders(brief.kind, { sensitive, rates: (rates ?? []) as ReplyRate[], chosen: run.plan.chosen, resting })
+  const sources = planFinders(brief.kind, { sensitive: !namesAllowed, rates: (rates ?? []) as ReplyRate[], chosen: run.plan.chosen, resting })
     .filter((item) => canSpend || !SOURCES[item.key].paid);
-  await db.from("pmf_customer_discovery").update({ customer_kind: brief.kind, plan: { ...run.plan, brief, sensitive, sources, limited: !canSpend } }).eq("id", run.id);
+  const { error } = await db.from("pmf_customer_discovery").update({ customer_kind: brief.kind, plan: { ...run.plan, brief, sensitive, namesAllowed, sources, limited: !canSpend } }).eq("id", run.id);
+  if (error) throw new Error(error.message);
   return { next: [{ key: "places" }, ...sources.map((item) => ({ key: item.key as StepKey }))] };
 }
 
@@ -77,6 +78,7 @@ async function sitesRead(db: SupabaseClient, run: Run): Promise<string[]> {
 }
 
 async function searchSource(db: SupabaseClient, tools: Tools, run: Run, step: Step & { key: FinderKey }): Promise<Outcome> {
+  if (run.plan.namesAllowed !== true || run.plan.sensitive !== false || !run.plan.sources?.some((source) => source.key === step.key)) return { detail: { skipped: 'places_only' } };
   if (run.suggested_count >= PEOPLE_PER_SEARCH) return { detail: { skipped: "enough" } };
   const brief = step.key === "companies" && step.batch === 0 ? { ...run.plan.brief!, skipSites: await sitesRead(db, run) } : run.plan.brief!;
   const result = await SOURCES[step.key].search(tools, brief, step);

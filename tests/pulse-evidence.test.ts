@@ -20,7 +20,7 @@ test('current ICP and PMF adapters preserve provenance, provisional decisions, z
   const context = await resolvePulseContext(db as never, 'owner', project);
   assert.match(JSON.stringify(context.outcomes.icp.data), /model_inference|Monthly subscription/);
   const pmf = context.outcomes.pmf.data as Record<string, unknown>;
-  assert.equal(pmf.firm, false); assert.equal(pmf.confidence, 'low'); assert.equal(pmf.focus, 'Small orchards'); assert.equal('score' in pmf, false);
+  assert.equal(pmf.firm, false); assert.equal(pmf.confidence, 'low'); assert.equal('focus' in pmf, false); assert.equal('score' in pmf, false);
   assert.equal(pmf.decision, 'narrow');
   assert.match(JSON.stringify(context.outcomes.pmf), /never change it/);
   assert.ok(JSON.stringify(context).length < 15000);

@@ -63,6 +63,7 @@ export interface VerdictResult {
   claims: Record<ClaimKey, ClaimResult>;
   commitments: number;
   targetPeople: number;
+  directPeople?: number;
   decidingFindingIds: string[];
   missing: string[];
 }
@@ -145,9 +146,14 @@ const evaluateAll = (scope: Scope) =>
 
 interface Decision { verdict: Verdict; focus: string | null; scope: Scope; claims: Record<ClaimKey, ClaimResult>; deciding: ClaimKey[]; findingIds: string[] }
 
-function sourcesOf(scope: Scope): number {
-  return new Set(scope.people.filter((person) => (scope.ignoreTarget || person.target !== 'no')
-    && scope.findings.some((item) => item.personId === person.id && STRENGTH[item.strength] > 0)).map((person) => person.source)).size;
+const buildClaims: ClaimKey[] = ['problem', 'priority', 'gap', 'commitment', 'fit'];
+function supportsBuild(claim: ClaimResult): boolean {
+  return claim.share + EPS >= RULES.supportedShare;
+}
+
+function sourcesOf(scope: Scope, keys?: readonly ClaimKey[]): number {
+  return new Set(scope.people.filter((person) => (scope.ignoreTarget || person.target === 'yes')
+    && scope.findings.some((item) => item.personId === person.id && (!keys || keys.some((key) => key === item.claim)) && STRENGTH[item.strength] > 0)).map((person) => person.source)).size;
 }
 
 function decide(people: Person[], findings: Finding[]): Decision {
@@ -160,7 +166,10 @@ function decide(people: Person[], findings: Finding[]): Decision {
   };
 
   const groups = [...new Set(people.map((person) => person.group))].sort().map((name) => {
-    const scope: Scope = { people: people.filter((person) => person.group === name), findings, ignoreTarget: true };
+    const members = people.filter((person) => person.group === name);
+    const targets = members.filter((person) => person.target !== 'no');
+    // A promising adjacent market is exploratory until the founder retests it.
+    const scope: Scope = { people: targets.length ? targets : members, findings, ignoreTarget: !targets.length };
     return { name, scope, claims: evaluateAll(scope) };
   });
   // A group we are still aiming at that says no: the answer is not for everyone.
@@ -169,9 +178,10 @@ function decide(people: Person[], findings: Finding[]): Decision {
     && (saysNo(group.claims.problem.state) || saysNo(group.claims.priority.state)));
 
   if (!divided && ok('problem') && ok('priority') && ok('gap') && countCommitments(whole) >= RULES.commitmentsForBuild
-    && claims.fit.state !== 'rejected' && claims.fit.state !== 'mixed' && claims.commitment.state !== 'rejected'
-    && sourcesOf(whole) >= RULES.sourcesForBuild) {
-    return result('build', ['problem', 'priority', 'gap', 'commitment', ...(claims.fit.state === 'untested' ? [] : ['fit' as const])]);
+    && supportsBuild(claims.commitment)
+    && (!claims.fit.findingIds.length || supportsBuild(claims.fit))
+    && sourcesOf(whole, buildClaims) >= RULES.sourcesForBuild) {
+    return result('build', buildClaims.filter((key) => claims[key].findingIds.length > 0));
   }
 
   if ((divided || !(ok('problem') && ok('priority'))) && groups.length > 1) {
@@ -226,8 +236,9 @@ function whatIsMissing(decision: Decision, commitments: number): string[] {
   }
   const left = Math.ceil(RULES.commitmentsForBuild - commitments);
   if (!missing.length && left > 0) missing.push(`Ask for a real commitment: ${more(left)} to pay, sign, book or introduce the buyer.`);
-  if (!missing.length && sourcesOf(decision.scope) < RULES.sourcesForBuild) missing.push('Everyone came from one place. Find people somewhere else.');
-  if (!missing.length && decision.claims.fit.state === 'mixed') missing.push('People disagree on whether your answer fits. Look at who said no.');
+  if (!missing.length && sourcesOf(decision.scope, buildClaims) < RULES.sourcesForBuild) missing.push('Everyone came from one place. Find people somewhere else.');
+  if (!missing.length && !supportsBuild(decision.claims.commitment)) missing.push('Resolve the conflicting commitments. Ask what stopped people from taking the next step.');
+  if (decision.claims.fit.findingIds.length && !supportsBuild(decision.claims.fit)) missing.push('Test the solution with people who preferred their current option. Find out why.');
   return missing;
 }
 
@@ -236,32 +247,43 @@ export function decideVerdict(allPeople: Person[], findings: Finding[]): Verdict
   const claims = evaluateAll({ people: allPeople, findings });
   const commitments = countCommitments({ people: allPeople, findings });
   const scope = decision.scope;
+  const ids = new Set(decision.findingIds);
+  const deciding = findings.filter((item) => ids.has(item.id));
+  const relevant = decision.verdict === 'none' ? findings : deciding;
   const counted = scope.people.filter((person) => (scope.ignoreTarget || person.target === 'yes')
-    && findings.some((item) => item.personId === person.id && STRENGTH[item.strength] > 0));
-  const base = { focus: decision.focus, claims, commitments, targetPeople: counted.length, decidingFindingIds: decision.findingIds };
+    && relevant.some((item) => item.personId === person.id && STRENGTH[item.strength] > 0));
+  const direct = new Set(relevant.filter(item => item.quoted && STRENGTH[item.strength] > 0).map(item => item.personId));
+  const base = {
+    focus: decision.focus, claims, commitments, targetPeople: counted.length,
+    directPeople: counted.filter(person => direct.has(person.id)).length, decidingFindingIds: decision.findingIds,
+  };
   if (decision.verdict === 'none') {
     return { ...base, verdict: 'none', firm: false, confidence: null, checks: null, missing: whatIsMissing(decision, commitments) };
   }
 
-  const ids = new Set(decision.findingIds);
-  const deciding = findings.filter((item) => ids.has(item.id));
   const quoteShare = deciding.length ? deciding.filter((item) => item.quoted).length / deciding.length : 0;
-  const agreement = Math.min(...decision.deciding.map((key) => Math.max(decision.claims[key].share, 1 - decision.claims[key].share)));
+  const agreement = Math.min(...decision.deciding.map((key) => decision.verdict === 'build' ? decision.claims[key].share : Math.max(decision.claims[key].share, 1 - decision.claims[key].share)));
   const level = (value: number, medium: number, high: number): Level => (value + EPS >= high ? 'high' : value + EPS >= medium ? 'medium' : 'low');
   const checks = {
     people: level(counted.length, 8, 12),
     quotes: level(quoteShare, 0.5, 0.75),
-    sources: level(sourcesOf(scope), 2, 3),
+    sources: level(sourcesOf({ ...scope, findings: deciding }), 2, 3),
     agreement: level(agreement, 0.8, 0.9),
   };
   const confidence = (['low', 'medium', 'high'] as Level[]).find((item) => Object.values(checks).includes(item))!;
 
   // Firm: the answer was already the same before the last three conversations.
-  const recent = new Set([...allPeople].sort((a, b) => b.order - a.order).slice(0, RULES.stableOver).map((person) => person.id));
+  const recent = new Set([...(decision.verdict === 'build' ? counted : allPeople)].sort((a, b) => b.order - a.order).slice(0, RULES.stableOver).map((person) => person.id));
   const before = decide(allPeople.filter((person) => !recent.has(person.id)), findings.filter((item) => !recent.has(item.personId)));
   const stable = before.verdict === decision.verdict && before.focus === decision.focus;
   const needed = decision.verdict === 'build' ? RULES.firmPeopleBuild : RULES.firmPeople;
   const missing: string[] = [];
+  if (scope.ignoreTarget) missing.push('This group was outside your target. Confirm the new audience and interview them before relying on this direction.');
+  if (decision.verdict === 'build') {
+    if (claims.fit.state !== 'supported') missing.push('Test a small prototype first. Check whether customers actually prefer it to their current option.');
+    if (claims.commitment.state !== 'supported') missing.push('Confirm commitments with more customers who take a concrete next step.');
+    if (confidence === 'low') missing.push('Resolve the weak evidence before committing to a build.');
+  }
   if (counted.length < needed) missing.push(`Talk to ${more(needed - counted.length)} to make this firm.`);
   if (quoteShare < RULES.firmQuoteShare) missing.push('Add transcripts: less than half of the deciding evidence has a checked quote.');
   // People picked because they complained will say the problem is real. That cannot settle a yes.

@@ -145,7 +145,7 @@ export async function loadPulseMemory(db: SupabaseClient, userId: string, projec
   const rows = [
     ...((projectRows.data ?? []) as MemoryRow[]).map(row => ({ row, scope: 'project' as const })),
     ...((accountRows.data ?? []) as MemoryRow[]).map(row => ({ row, scope: 'account' as const })),
-  ];
+  ].filter(({ row }) => row.source_tool !== 'pmf_lab' && row.topic !== 'pmf_finding');
   const dueCommitments = rows
     .filter(({ row }) => row.kind === 'commitment' && row.due_on && row.due_on <= today && (!row.last_asked_on || row.last_asked_on < today))
     .sort((a, b) => String(a.row.due_on).localeCompare(String(b.row.due_on)))
@@ -154,12 +154,12 @@ export async function loadPulseMemory(db: SupabaseClient, userId: string, projec
     provenance: MEMORY_PROVENANCE,
     items: rows.map(({ row, scope }) => toItem(row, scope)),
     // Never acted on until the founder chooses; listed so Pulse can ask.
-    pendingReview: pending.error ? [] : ((pending.data ?? []) as MemoryRow[]).map(row => toItem(row, 'project')),
+    pendingReview: pending.error ? [] : ((pending.data ?? []) as MemoryRow[]).filter(row => row.source_tool !== 'pmf_lab' && row.topic !== 'pmf_finding').map(row => toItem(row, 'project')),
     dueCommitments,
     // Assumptions are an enhancement: if that table is unavailable, memory still loads.
     assumptions: assumptions.error ? null : {
       provenance: projectId ? ASSUMPTION_PROVENANCE : ACCOUNT_ASSUMPTION_PROVENANCE,
-      items: ((assumptions.data ?? []) as Data[]).map(row => ({ statement: String(row.statement ?? '').slice(0, 240), status: String(row.status),
+      items: ((assumptions.data ?? []) as Data[]).map(row => ({ statement: row.latest_source_tool === 'pmf_lab' ? 'Private PMF Lab claim' : String(row.statement ?? '').slice(0, 240), status: String(row.status),
         sourceTool: typeof row.latest_source_tool === 'string' ? row.latest_source_tool : null, updatedAt: typeof row.updated_at === 'string' ? row.updated_at : null })),
     },
   };

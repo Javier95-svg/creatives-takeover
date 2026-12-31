@@ -22,12 +22,6 @@ export function parseIcpRevision(value: unknown): IcpRevisionRequest | null {
   return { decision, validationContextId };
 }
 
-const texts = (value: unknown, count: number): string[] =>
-  Array.isArray(value)
-    ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0).map((item) => item.trim().slice(0, 240)).slice(0, count)
-    : [];
-const text = (value: unknown, max = 500) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
-
 const MEANING: Record<IcpRevisionDecision, string> = {
   narrow: 'there is demand, but for a narrower group or problem than the previous draft described',
   pivot: 'the evidence points to a different problem or customer than the previous draft described',
@@ -35,22 +29,12 @@ const MEANING: Record<IcpRevisionDecision, string> = {
 
 /** The prompt block for a PMF result. Pure, for tests. */
 export function formatIcpRevisionBlock(decision: IcpRevisionDecision, analysis: Record<string, unknown>): string {
-  const strongest = texts(analysis.buyingSignals, 3).length ? texts(analysis.buyingSignals, 3) : texts(analysis.strengths, 3);
-  const heldBack = texts(analysis.commonObjections, 3).length ? texts(analysis.commonObjections, 3) : texts(analysis.gaps, 3);
   const lines = [
     'PMF LAB FINDINGS TO APPLY',
     `The founder is revising this ICP because PMF Lab's verdict on their customer conversations was "${decision}"${typeof analysis.firm === 'boolean' ? ` (${analysis.firm ? 'firm' : 'provisional'})` : ''}: ${MEANING[decision]}.`,
   ];
-  const summary = text(analysis.summaryInsight);
-  if (summary) lines.push(`What the evidence showed: ${summary}`);
-  const focus = text(analysis.focus, 120);
-  if (focus) lines.push(`${decision === 'narrow' ? 'The customer group with strong evidence' : 'The other problem people described'}: ${focus}`);
-  if (strongest.length) lines.push(`Where demand was strongest:\n${strongest.map((item) => `- ${item}`).join('\n')}`);
-  if (heldBack.length) lines.push(`What held it back:\n${heldBack.map((item) => `- ${item}`).join('\n')}`);
-  const next = text(analysis.nextExperiment, 300);
-  if (next) lines.push(`Next test PMF Lab suggested: ${next}`);
   lines.push(
-    'Revise the customer and problem so they match where the evidence showed demand, and say in the draft what changed and why.',
+    'Ask the founder to confirm the revised segment or problem. Do not infer private interview details.',
     'These findings come from the founder\'s own logged conversations: treat them as founder_input, never as external_source, and keep confidence capped accordingly.',
   );
   return lines.join('\n');

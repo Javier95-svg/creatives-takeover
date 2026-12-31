@@ -71,9 +71,7 @@ test('revising an ICP from PMF Lab hands the findings to the model', () => {
     focus: 'Orchards under 50 acres',
   });
   assert.match(block, /verdict on their customer conversations was "narrow" \(provisional\)/);
-  assert.match(block, /The customer group with strong evidence: Orchards under 50 acres/);
-  assert.match(block, /Only small orchards felt it weekly/);
-  assert.match(block, /- Large farms already use a fuel card portal/);
+  assert.doesNotMatch(block, /orchards|portal|price twice/i);
   assert.match(block, /treat them as founder_input, never as external_source/);
 
   assert.match(read('src/components/icp/ICPBuilder.tsx'), /\.\.\.\(revision \? \{ revision \} : \{\}\)/);

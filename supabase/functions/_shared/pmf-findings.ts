@@ -5,7 +5,7 @@
  */
 import { decideVerdict, STRENGTH, type ClaimKey, type ClaimState, type Finding, type Person, type Strength, type VerdictResult, CLAIMS } from './pmf-verdict.ts';
 
-export const RULES_VERSION = '2026-12-30';
+export const RULES_VERSION = '2026-12-30.1';
 export type FindingClaim = Finding['claim'];
 export type FindingOrigin = 'they_said' | 'you_reported' | 'ai_reading';
 export type FindingStatus = 'suggested' | 'accepted' | 'rejected';
@@ -212,7 +212,7 @@ export function explainVerdict(result: VerdictResult, customer: string): string 
   const rejected = (keys: ClaimKey[]) => keys.filter((key) => ['rejected', 'mixed'].includes(result.claims[key].state));
   switch (result.verdict) {
     case 'build':
-      return `The problem is real, it matters, and today's options fall short. ${Math.floor(result.commitments)} people gave something up for a better answer. Based on ${people}.`;
+      return `${result.firm ? 'Build a small first version and measure repeat use.' : 'Try a small experiment before committing to a build.'} This does not establish product-market fit. ${Math.floor(result.commitments)} people gave something up for a better answer. Based on ${people}.`;
     case 'narrow':
       return `The evidence is strong for ${result.focus}, but not for everyone you are aiming at. Based on ${people} in that group.`;
     case 'pivot': {
@@ -232,31 +232,22 @@ export function explainVerdict(result: VerdictResult, customer: string): string 
 
 /** Changes when the verdict, its confidence or any claim's state changes. */
 export const verdictSignature = (result: VerdictResult) => JSON.stringify([
-  result.verdict, result.focus, result.firm, result.confidence, CLAIMS.map((key) => result.claims[key].state)]);
+  RULES_VERSION, result.verdict, result.focus ? [...result.decidingFindingIds].sort() : null, result.firm, result.confidence, CLAIMS.map((key) => result.claims[key].state)]);
 
-/**
- * What is stored with a verdict. Short findings only: no names, quotes or
- * transcripts, because other tools and their AI providers read this record.
- */
-export function verdictRecord(result: VerdictResult, items: readonly EvidenceItem[], customer: string, now: string) {
-  const counted = items.filter((item) => item.status === 'accepted' && STRENGTH[item.strength] > 0)
-    .sort((a, b) => STRENGTH[b.strength] - STRENGTH[a.strength]);
-  const pick = (claims: FindingClaim[], supports: boolean, max: number) =>
-    [...new Set(counted.filter((item) => claims.includes(item.claim) && item.supports === supports).map((item) => item.statement))].slice(0, max);
+/** Keep free text and segment labels in the founder's private evidence view. */
+export function verdictRecord(result: VerdictResult, _items: readonly EvidenceItem[], _customer: string, now: string) {
+  const summary = result.verdict === 'narrow' ? 'A narrower group merits a separate test.'
+    : result.focus ? 'Test the alternative problem identified in PMF Lab.'
+    : explainVerdict(result, 'target customers');
   return {
     decision: result.verdict, verdictLabel: verdictWord(result.verdict), rulesVersion: RULES_VERSION,
-    firm: result.firm, confidence: result.confidence, checks: result.checks, focus: result.focus,
+    firm: result.firm, confidence: result.confidence, checks: result.checks, focus: null,
     claims: Object.fromEntries(CLAIMS.map((key) => [key, { state: result.claims[key].state, people: result.claims[key].people, share: Math.round(result.claims[key].share * 100) / 100 }])),
     signature: verdictSignature(result),
-    summaryInsight: explainVerdict(result, customer),
-    buyingSignals: pick(['commitment', 'priority'], true, 4),
-    strengths: pick(['problem', 'gap'], true, 4),
-    commonObjections: pick(['commitment', 'gap', 'fit', 'priority', 'problem'], false, 4),
-    // What today's options fail at is what a first version has to do.
-    missingFeatures: pick(['gap'], true, 5),
+    summaryInsight: summary,
     gaps: result.missing, nextExperiment: result.missing[0] ?? null,
     evidenceGrade: result.firm ? 'decision_grade' : result.verdict === 'none' ? 'insufficient' : 'directional',
-    evidenceSignalCount: result.targetPeople, directEvidenceSignalCount: result.targetPeople,
+    evidenceSignalCount: result.targetPeople, directEvidenceSignalCount: result.directPeople,
     commitments: result.commitments, decidingFindingIds: result.decidingFindingIds, generatedAt: now,
   };
 }

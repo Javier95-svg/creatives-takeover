@@ -85,7 +85,7 @@ export function ThreeWays({ setup, leads, interviews, search, onWrite, onAddPeop
   const person = (lead: PMFDiscoveryLead) => ({ key: lead.id, name: leadDisplayHandle(lead), note: [lead.role, lead.company, lead.place].filter(Boolean).join(', ') || fitReasons(lead, setup.groups)[0] });
   const find = () => void start({ group: setup.groups.length > 1 ? group : null, countries: where, finders: finders ? available.filter((key) => finders.includes(key)) : null });
   const missed = latest?.plan.missed ?? [];
-  const noNames = latest?.plan.sensitive || (latest ? latest.customerKind === 'consumer' : false);
+  const noNames = latest?.plan.namesAllowed === false || latest?.plan.sensitive || (latest ? latest.customerKind === 'consumer' : false);
 
   return (
     <section aria-labelledby="pmf-three-ways" className="space-y-6">
@@ -127,14 +127,14 @@ export function ThreeWays({ setup, leads, interviews, search, onWrite, onAddPeop
           {error && <p className="text-destructive">{error}</p>}
           {latest?.status === 'completed' && !running && (
             noNames
-              ? <p>{latest.plan.sensitive ? 'This is a sensitive subject, so we do not look people up by name.' : 'We do not look up private people by name.'} Use the places below and ask for introductions.</p>
+              ? <p>{latest.plan.sensitive ? 'This is a sensitive subject, so we do not look people up by name.' : 'We could not confirm an adult professional audience, so we searched for places only.'} Use the places below and ask for introductions.</p>
               : latest.suggestedCount === 0
                 ? <p>{missed.length ? `We could not reach ${listed(missed.map(sourceName))}, so this search found nobody. Nothing was charged. Try again in an hour, or start with the places below.` : `We found nobody${strangers.length ? ' new' : ''} who clearly fits, so nothing was charged. Try other countries, or start with the places below.`}</p>
                 : <p>{latest.suggestedCount} {latest.suggestedCount === 1 ? 'person fits' : 'people fit'} your customer.{latest.suggestedCount < 3 ? ' Fewer than three, so nothing was charged.' : ''}</p>
           )}
           {latest?.plan.limited && <p>We reached this month&rsquo;s limit for company searches, so this one only used free sources.</p>}
         </div>
-        {latest && !running && available.length > 0 && !latest.plan.sensitive && (
+        {latest && !running && available.length > 0 && !noNames && (
           <details className="group border-t border-border/70 pt-3">
             <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-medium"><ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />Where we looked, and why</summary>
             <ul className="space-y-1 pt-1">{available.map((key) => {

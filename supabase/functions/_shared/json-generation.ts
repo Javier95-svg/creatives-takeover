@@ -71,6 +71,8 @@ export interface TextGenerationRequest {
   hedgeAfterMs?: number;
   /** For callers that already tried Gemini their own way (a PDF): start at the first fallback. */
   fallbacksOnly?: boolean;
+  /** Third-party interview and discovery text is restricted to Groq. */
+  groqOnly?: boolean;
   /** Images as data URLs (data:image/png;base64,...). Providers without vision are skipped. */
   images?: string[];
 }
@@ -245,9 +247,10 @@ async function generate(request: TextGenerationRequest, json: boolean): Promise<
   const deadline = Date.now() + request.timeoutMs;
   const paused = await paidProvidersPaused();
   if (paused) console.error(`${request.label}: monthly AI budget reached; using the free providers only`);
-  const useGoogle = !request.fallbacksOnly && googleAllowed();
+  const useGoogle = !request.groqOnly && !request.fallbacksOnly && googleAllowed();
   const images = request.images ?? [];
   const fallbacks = chatFallbacks(request.openaiModel, { skipPaid: paused })
+    .filter((provider) => !request.groqOnly || provider.name === 'groq')
     .filter((provider) => !images.length || VISION_PROVIDERS.has(provider.name));
   let lastError: unknown = null;
 

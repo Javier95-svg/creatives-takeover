@@ -34,12 +34,12 @@ export function getPmfDecisionAction(input: PmfDecisionActionInput): PmfDecision
 
   if (input.decision === 'build') {
     return {
-      title: input.firm ? 'Plan your first version' : 'Plan a provisional first version',
+      title: input.firm ? 'Plan your first version' : 'Plan a small experiment',
       description: input.firm
         ? 'Your customer evidence supports building. Keep the first version to what people told you is missing today.'
-        : `The evidence supports building, but it is still provisional. ${next || 'Keep talking to customers while you plan.'}`,
+        : `Test a prototype first. This decision is still provisional. ${next || 'Keep talking to customers while you plan.'}`,
       route: `/mvp-builder?source=${input.firm ? 'pmf-decision' : 'provisional-pmf'}&pmf=${id}${context}`,
-      ctaLabel: input.firm ? 'Plan my first version' : 'Plan a provisional version',
+      ctaLabel: input.firm ? 'Plan my first version' : 'Plan a small experiment',
       destination: 'mvp_builder',
     };
   }

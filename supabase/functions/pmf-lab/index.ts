@@ -32,7 +32,7 @@ const CONVERSATIONS_PER_DAY = 30;
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.trim().slice(0, max) : "");
 const oneOf = <T extends string>(value: unknown, allowed: readonly T[], fallback: T): T =>
   allowed.includes(value as T) ? value as T : fallback;
-const FOUND_THROUGH = ["network", "referral", "demo", "event", "reddit", "hackernews", "platform", "x", "linkedin", "web", "gtm"] as const;
+const FOUND_THROUGH = ["network", "referral", "demo", "event", "reddit", "hackernews", "platform", "x", "linkedin", "web", "company", "gtm"] as const;
 
 // deno-lint-ignore no-explicit-any
 type Db = any;
@@ -149,7 +149,7 @@ async function readText(kind: "transcript" | "notes", body: string, setup: PmfSe
     if (left < 12_000) break;
     try {
       const answer = await generateJsonText({
-        label: "pmf-read-conversation", feature: "PMF_LAB", fallbacksOnly: true, system: readPrompt(setup, themes, kind),
+        label: "pmf-read-conversation", feature: "PMF_LAB", fallbacksOnly: true, groqOnly: true, system: readPrompt(setup, themes, kind),
         prompt: `${kind.toUpperCase()}:\n"""\n${part}\n"""`, temperature: 0.1, maxTokens: 1_800, timeoutMs: Math.min(45_000, left), openaiModel: "gpt-4o-mini",
       });
       const parsed = JSON.parse(answer.text) as { founderSpeaker?: unknown; findings?: unknown };
@@ -317,8 +317,8 @@ async function decide(db: Db, userId: string, context: Context, body: Record<str
     user_id: userId, validation_context_id: context.id, project_id: context.project_id, icp_analysis_id: context.icp_analysis_id,
     originating_handoff_id: handoff, demo_project_id: demoProject, demo_id: demo, survey_id: survey,
     verdict: result.verdict, confidence_level: result.confidence, is_firm: result.verdict === "none" ? null : result.firm,
-    rules_version: RULES_VERSION, cause_interview_id: cause, pmf_score: null, target_market: customer,
-    business_description: context.pmf_setup?.problem ?? null, analysis_data: record,
+    rules_version: RULES_VERSION, cause_interview_id: cause, pmf_score: null, target_market: null,
+    business_description: 'PMF Lab interview decision', analysis_data: record,
     // Only a real verdict gets the "what happened?" email a month later.
     saved_at: result.verdict === "none" ? null : now,
   }).select("id,created_at,verdict,confidence_level,is_firm,cause_interview_id,analysis_data").single();

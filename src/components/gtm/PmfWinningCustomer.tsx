@@ -23,7 +23,7 @@ export function PmfWinningCustomer({ customer, setup, contextId, used, onUse }: 
         <div className="space-y-2">
           <p className="text-sm font-medium">Their words, for your messages</p>
           <ul className="space-y-1.5">{customer.quotes.map((quote) => <li key={quote} className="break-words">“{quote}”</li>)}</ul>
-          <p className="text-sm text-muted-foreground">Quotes stay on this page. Only short findings, without names, go into your plan.</p>
+          <p className="text-sm text-muted-foreground">Quotes stay on this page. Your plan gets the customer segment, problem and participant count.</p>
         </div>
       )}
       <Link to={`/pmf-lab?context=${contextId}`} className="inline-flex min-h-11 items-center text-sm text-primary underline underline-offset-4">See the evidence</Link>

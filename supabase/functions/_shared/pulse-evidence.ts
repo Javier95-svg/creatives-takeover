@@ -1,3 +1,5 @@
+import { publicPmfEvidence } from './pmf-public.ts';
+
 type Data = Record<string, unknown>;
 const object = (value: unknown): Data => value && typeof value === 'object' && !Array.isArray(value) ? value as Data : {};
 const get = (value: unknown, path: string): unknown => path.split('.').reduce<unknown>((part, key) => object(part)[key], value);
@@ -17,13 +19,7 @@ export function stageEvidence(stage: string, row: Data): { basis: string; fields
     pricing: draft.pricing, risks: draft.risks, experiment: draft.experiment, confidence: draft.confidence,
     legacyFindings: Object.keys(draft).length ? undefined : pick(analysis, ['nicheProfile', 'positioningStrategy', 'customerPersona', 'corePainPoint', 'valueProposition', 'recommendations', 'confidence']),
   } };
-  if (stage === 'pmf') return { basis: 'The verdict comes from fixed rules over the findings the founder kept from customer conversations. Explain it; never change it, and never call a provisional verdict proven.', fields: {
-    decision: first(analysis.decision, row.verdict, analysis.verdictLabel, analysis.verdict, get(analysis, 'pmfScore.verdict')), firm: analysis.firm, confidence: analysis.confidence, confidenceChecks: analysis.checks, claims: analysis.claims, focus: analysis.focus, missing: analysis.gaps, targetMarket: row.target_market,
-    buyingSignals: analysis.buyingSignals,
-    signalCounts: pick(analysis, ['evidenceSignalCount', 'commitments']),
-    diagnosis: first(analysis.summaryInsight, analysis.diagnosis), evidence: first(analysis.evidenceAssessment, analysis.evidenceSummary, analysis.evidence),
-    strengths: analysis.strengths, objections: first(analysis.commonObjections, analysis.objections), unresolved: first(analysis.improvementsBeforeRetest, analysis.assumptions), recommendations: first(analysis.nextExperiment, analysis.recommendedAction, analysis.recommendations),
-  } };
+  if (stage === 'pmf') return { basis: 'The verdict comes from fixed rules over the findings the founder kept from customer conversations. Explain it; never change it, and never call a provisional verdict proven.', fields: publicPmfEvidence(analysis, row.verdict) };
   if (stage === 'gtm') {
     const plan = object(row.plan_content);
     return { basis: 'Acquisition plan and targets, not proof of execution or acquired customers.', fields: {

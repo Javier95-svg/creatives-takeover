@@ -15,7 +15,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import type { GTMMVPProjectOption } from '@/hooks/useGTMStrategist';
 import { usePmfHandover } from '@/hooks/usePmfHandover';
 import { captureEvent } from '@/lib/analytics';
-import { segmentText, winningCustomer, withInterviewNotes } from '@/lib/pmfHandover';
+import { segmentText, winningCustomer, withInterviewNotes, withoutLegacyInterviewNotes } from '@/lib/pmfHandover';
 import { cn } from '@/lib/utils';
 import type { GTMBusinessModel, GTMIntakeV2 } from '@/lib/gtmV2';
 import { icpCoversGtmMarket } from '@/lib/icpToGtmIntake';
@@ -184,7 +184,7 @@ export default function GTMWorkspaceIntake({
   const [step, setStep] = useState(0);
   const [intake, setIntake] = useState<GTMIntakeFormState>({ ...defaults, ...effectivePrefill });
   const [competitors, setCompetitors] = useState((effectivePrefill.knownCompetitors ?? []).join(', '));
-  const [evidenceNotes, setEvidenceNotes] = useState(savedDraft?.evidenceNotes ?? (effectivePrefill.firstPartyEvidence ?? []).find((item) => item.id === 'founder-research-notes')?.content ?? '');
+  const [evidenceNotes, setEvidenceNotes] = useState(() => withoutLegacyInterviewNotes(savedDraft?.evidenceNotes ?? (effectivePrefill.firstPartyEvidence ?? []).find((item) => item.id === 'founder-research-notes')?.content ?? ''));
   const activeSteps = useMemo<IntakeStep[]>(() => {
     const missing = missingForModel(effectivePrefill, effectivePrefill.businessModel ?? defaults.businessModel);
     // With the customer, problem, solution and trigger from the ICP, everything
