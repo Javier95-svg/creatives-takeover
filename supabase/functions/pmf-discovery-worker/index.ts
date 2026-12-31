@@ -23,6 +23,9 @@ const LEASE_SECONDS = 130;
 const MAX_ATTEMPTS = 3;
 // The free AI services refuse bursts for up to half a minute.
 const RETRY_SECONDS = 35;
+// "Busy" is not "broken": on the free plan every second question may have to wait its turn.
+const MAX_BUSY_ATTEMPTS = 7;
+const isBusy = (message: string) => /\b429\b|rate.?limit/i.test(message);
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 async function add(db: SupabaseClient, step: Step, next: NonNullable<Outcome["next"]>) {
@@ -49,7 +52,7 @@ async function processStep(db: SupabaseClient, step: Step): Promise<number> {
     .catch((error: unknown) => console.warn("pmf-discovery event not sent", error instanceof Error ? error.message : error));
   try {
     // A step that crashed the worker three times is not tried again.
-    if (step.attempt > MAX_ATTEMPTS) throw new Error("This step stopped three times");
+    if (step.attempt > MAX_BUSY_ATTEMPTS) throw new Error("This step stopped too many times");
     const outcome = await runStep(db, run, step);
     await add(db, step, outcome.next ?? []);
     await end("done", { found: outcome.found ?? 0, detail: { ...step.detail, ...outcome.detail }, error: null });
@@ -62,7 +65,7 @@ async function processStep(db: SupabaseClient, step: Step): Promise<number> {
   } catch (error) {
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
     console.error("pmf-discovery step failed", { run: run.id, key: step.key, batch: step.batch, attempt: step.attempt, message });
-    if (step.attempt < MAX_ATTEMPTS) {
+    if (step.attempt < (isBusy(message) ? MAX_BUSY_ATTEMPTS : MAX_ATTEMPTS)) {
       await db.from("pmf_discovery_steps").update({ status: "queued", lease_until: null, error: message, next_attempt_at: new Date(Date.now() + RETRY_SECONDS * 1000).toISOString() }).eq("id", step.id);
       return 0;
     }
