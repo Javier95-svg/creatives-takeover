@@ -37,7 +37,7 @@ export function Learned({ lab, setup, onReview }: { lab: PmfDecision; setup: Pmf
         {rows.slice(0, all ? undefined : 5).map((row) => {
           const own = lab.items.filter((item) => item.interview_id === row.id);
           const waiting = own.filter((item) => item.status === 'suggested').length;
-          const best = own.filter((item) => item.status === 'accepted').sort((a, b) => STRENGTH[b.strength] - STRENGTH[a.strength] || Number(Boolean(b.quote)) - Number(Boolean(a.quote)))[0];
+          const best = own.filter((item) => lab.eligible.includes(item)).sort((a, b) => STRENGTH[b.strength] - STRENGTH[a.strength] || Number(Boolean(b.quote)) - Number(Boolean(a.quote)))[0];
           return (
             <li key={row.id} className="grid gap-x-4 border-t border-border/70 grid-cols-[minmax(0,1fr)_auto] py-4 sm:grid-cols-[3.5rem_minmax(0,1fr)_auto]">
               <span className="text-sm leading-7 text-muted-foreground">{dayLabel(row.talked_on ?? row.created_at)}</span>
@@ -113,7 +113,7 @@ export function VerdictHistory({ lab }: { lab: PmfDecision }) {
               <div className="space-y-1">
                 <p className="font-semibold">{entry.verdict === 'narrow' && record.focus ? `Narrow to ${record.focus}` : verdictWord(entry.verdict)}
                   {entry.confidence_level && <span className="font-normal text-muted-foreground"> · {entry.is_firm ? 'Firm' : 'Provisional'}, {entry.confidence_level} confidence</span>}</p>
-                <p className="text-muted-foreground">{record.summaryInsight}{cause ? ` Last conversation: ${cause}.` : ''}</p>
+                <p className="text-muted-foreground">{record.original?.summaryInsight ?? record.summaryInsight}{cause ? ` Last conversation: ${cause}.` : ''}</p>
               </div>
             </li>
           );
@@ -138,7 +138,15 @@ export function Patterns({ lab }: { lab: PmfDecision }) {
           <ul className="mt-2 divide-y divide-border/70 border-t border-border/70">
             {pains.map((pain) => <li key={pain.theme} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
               <span>{pain.theme.charAt(0).toUpperCase()}{pain.theme.slice(1)}{pain.other ? <span className="text-muted-foreground"> · not the problem you are testing</span> : null}</span>
-              <span className="text-muted-foreground">{pain.people} people{pain.groups.length ? `, ${pain.groups.join(' and ')}` : ''}</span></li>)}
+              <span className="text-muted-foreground">{pain.people} people{pain.groups.length ? `, ${pain.groups.join(' and ')}` : ''}</span>
+              <details className="basis-full"><summary className="cursor-pointer">Inspect sources and alternatives</summary>
+                {lab.eligible.filter(i => pain.itemIds.includes(i.id)).map(i => <div className="my-3" key={i.id}>
+                  <strong>{lab.conversations.find(c => c.id === i.interview_id)?.interviewee_name}</strong><Finding item={i}/>
+                  <p>Impact — {i.observation?.consequence || 'unknown'} · Frequency — {i.observation?.frequency || 'unknown'}</p>
+                  <p>Alternative — {i.observation?.alternative || 'unknown'} · Existing spend — {i.observation?.existingSpend || 'unknown'}</p>
+                </div>)}
+                <p>Positioning remains untested. Ask what made them keep or replace their current alternative.</p>
+              </details></li>)}
           </ul>
         </div>
       )}

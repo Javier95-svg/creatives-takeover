@@ -96,11 +96,11 @@ export function ThreeWays({ setup, leads, interviews, search, onWrite, onAddPeop
 
       <div className="grid items-center gap-5 rounded-2xl border border-border/70 bg-card p-6 sm:p-7 lg:grid-cols-[minmax(0,1fr)_auto]">
         <div className="space-y-1.5">
-          <h3 className="font-space-grotesk text-xl font-semibold">{missing ? `${interviews} of ${FIRST_READ_INTERVIEWS} interviews done` : `${interviews} interviews done`}</h3>
+          <h3 className="font-space-grotesk text-xl font-semibold">{missing ? `${interviews} of ${FIRST_READ_INTERVIEWS} relevant people counted` : `${interviews} relevant people counted`}</h3>
           <p className="text-muted-foreground">
             {missing
-              ? `${words[missing]} more and you can get a first verdict. ${need.measured ? 'From how often people say yes on PMF Lab, plan' : 'Plan'} on about ${need.warm} introductions, or about ${need.cold} messages to strangers.`
-              : 'You have enough for a first verdict. The section above says what would make it firmer.'}
+              ? `${words[missing]} more for your initial research goal. ${need.measured ? 'From how often people say yes on PMF Lab, plan' : 'Plan'} on about ${need.warm} introductions, or about ${need.cold} messages to strangers.`
+              : 'Initial research goal reached. Evidence quality and agreement determine your verdict.'}
           </p>
         </div>
         <div className="flex gap-2.5" aria-hidden="true">

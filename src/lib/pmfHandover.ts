@@ -3,7 +3,7 @@
  * the winning group and the objection come from the same rules as the verdict.
  */
 import type { PmfSetup } from '../../supabase/functions/_shared/pmf-claims.ts';
-import { compareGroups, personKey, toVerdictInput, type ConversationRow, type EvidenceItem } from '../../supabase/functions/_shared/pmf-findings.ts';
+import { reviewed, compareGroups, personKey, toVerdictInput, type ConversationRow, type EvidenceItem } from '../../supabase/functions/_shared/pmf-findings.ts';
 import { decideVerdict, STRENGTH, type ClaimKey, type Verdict } from '../../supabase/functions/_shared/pmf-verdict.ts';
 
 export interface HandoverInput { setup: PmfSetup; conversations: ConversationRow[]; items: EvidenceItem[] }
@@ -24,6 +24,7 @@ export interface WinningCustomer {
 
 /** The customer the evidence is strongest for, or null while the problem is not proven for anyone. */
 export function winningCustomer({ setup, conversations, items }: HandoverInput): WinningCustomer | null {
+  items = reviewed(items, setup);
   const main = setup.groups[0] ?? setup.customer;
   const { people, findings } = toVerdictInput(conversations, items, main);
   const result = decideVerdict(people, findings);

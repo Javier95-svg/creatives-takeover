@@ -47,17 +47,20 @@ export function PmfSuccessCard() {
         {data && <>
           <p><strong className="text-2xl tabular-nums">{data.decided}</strong> {data.decided === 1 ? 'founder has' : 'founders have'} made a decision based on at least five target-customer conversations.</p>
           <Measures rows={pmfSuccessRows(data)} />
+          {data.outcomes && <p className="text-sm">For decisions at least 30 days old, founders reported a known outcome for {data.outcomes.reported} of {data.outcomes.eligible}. {data.outcomes.launched} launched, {data.outcomes.pivoted} pivoted and {data.outcomes.abandoned} stopped. Missing reports remain unknown.</p>}
         </>}
         {people.isError && <p className="text-sm text-muted-foreground">The people search report could not load. Reload the page to try again.</p>}
         {people.data && <div className="space-y-4 border-t border-border/60 pt-4">
           <h3 className="font-semibold">Does finding people work?</h3>
-          <p className="text-sm text-muted-foreground">{people.data.founders} {people.data.founders === 1 ? 'founder has' : 'founders have'} searched. ${Number(people.data.spentUsd).toFixed(2)} spent on searches{people.data.kept.done > 0 ? `, $${(Number(people.data.spentUsd) / people.data.kept.done).toFixed(2)} per person kept (target: under $0.10)` : ''}. {people.data.introductions.done} of {people.data.introductions.of} organisers asked made an introduction.</p>
+          <p className="text-sm text-muted-foreground">{people.data.founders} {people.data.founders === 1 ? 'founder has' : 'founders have'} completed a 21-day observation window. All-time search spend is ${Number(people.data.spentUsd).toFixed(2)}. {people.data.introductions.done} of {people.data.introductions.of} organisers asked made an introduction.</p>
+          <p className="text-sm">Each person counts once per idea. Talked requires a linked target interview and reviewed evidence. Rates describe observed results. Incremental impact is unknown.</p>
           <Measures rows={peopleSearchRows(people.data)} />
           {people.data.bySource.length > 0 && <Table>
-            <TableHeader><TableRow><TableHead>Found on, for</TableHead><TableHead className="text-right">Suggested</TableHead><TableHead className="text-right">Kept</TableHead><TableHead className="text-right">Contacted</TableHead><TableHead className="text-right">Said yes</TableHead><TableHead className="text-right">Talked</TableHead></TableRow></TableHeader>
+            <TableHeader><TableRow><TableHead>Found on, for</TableHead><TableHead className="text-right">Suggested</TableHead><TableHead className="text-right">Kept</TableHead><TableHead className="text-right">Contacted</TableHead><TableHead className="text-right">Said yes</TableHead><TableHead className="text-right">Talked</TableHead><TableHead className="text-right">Talked / suggested</TableHead></TableRow></TableHeader>
             <TableBody>{people.data.bySource.map((row) => <TableRow key={`${row.source}-${row.kind}`}>
               <TableCell>{LEAD_SOURCE_LABEL[row.source as PMFDiscoveryLeadSource] ?? row.source}, {KIND_LABEL[row.kind as CustomerKind] ?? 'unknown customers'}</TableCell>
               {[row.suggested, row.kept, row.contacted, row.agreed, row.held].map((value, index) => <TableCell key={index} className="text-right tabular-nums">{value}</TableCell>)}
+              <TableCell className="text-right">{row.suggested ? Math.round(100 * row.held / row.suggested) + '%' : '—'}</TableCell>
             </TableRow>)}</TableBody>
           </Table>}
         </div>}

@@ -35,14 +35,18 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
   const [ownQuestions, setOwnQuestions] = useState<string[]>([]);
   const [question, setQuestion] = useState('');
   const { wanted, result } = lab.view;
-  const ranked = useMemo(() => rankPeople(leadsApi.leads, setup.groups, setup.groups.length > 1 ? wanted : null), [leadsApi.leads, setup.groups, wanted]);
+  const challenge = lab.conversations.some(row => row.picked_for_pain || row.incentivized || row.relationship === 'friend_family')
+    || lab.view.result.verdict === 'build';
+  const ranked = useMemo(() => rankPeople(leadsApi.leads, setup.groups, setup.groups.length > 1 ? wanted : null, new Date(), challenge), [leadsApi.leads, setup.groups, wanted, challenge]);
   const chosen = leadsApi.leads.find((lead) => lead.id === chosenId && lead.status !== 'dismissed') ?? ranked[0] ?? null;
   const bookedAt = booking.page?.slots.find((slot) => slot.lead_id === chosen?.id && new Date(slot.starts_at).getTime() > Date.now())?.starts_at;
   const others = ranked.filter((lead) => lead.id !== chosen?.id).slice(0, 3);
   const advice = outreachAdvice(leadsApi.leads);
   const states = Object.fromEntries(CLAIMS.map((key) => [key, result.claims[key].state])) as Record<ClaimKey, ClaimState>;
   const early = problemClaimsOpen(states);
-  const guide = interviewGuide(setup.topic, states);
+  const guide = interviewGuide(setup.topic, states, setup.focus);
+  const risk = lab.claims.find(c => c.key === setup.focus);
+  if (setup.payment) guide.splice(1, 0, { claim: 'commitment', text: 'Walk me through the last purchase for this. Who approved it, what did you pay, and what made you decide?', provesWrong: true });
   const open = CLAIMS.find((key) => !['supported', 'rejected'].includes(states[key]));
   const questionIssue = question.trim().length >= 8 ? questionProblem(question) : null;
 
@@ -103,7 +107,11 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
           <Button type="button" size="sm" variant="ghost" className="text-[#6d36b8] hover:bg-[#f1eafb] hover:text-[#4c2389]" onClick={() => void copyGuide()}><Copy className="mr-1.5 h-4 w-4" aria-hidden="true" />Copy</Button>
         </div>
         <p className="text-[#4a5363]">{open ? `Still open: ${CLAIM_TITLE[open].charAt(0).toLowerCase()}${CLAIM_TITLE[open].slice(1)}. ` : ''}{early ? 'Do not describe your idea until the end.' : 'Ask about the problem first, then show what you made.'}</p>
-        <ol className="list-decimal space-y-3 pl-5">
+        {challenge && <p>Seek a counterexample. Invite a target customer outside your network who has not publicly complained. Ask what works well today.</p>}
+          {risk && <aside className="my-3 rounded border p-3">Private test · {risk.statement}<br/>Look for evidence against it — {risk.disproof}
+            <p>Buyer — {setup.buyer || 'unknown'} · Window — {setup.window || 'unspecified'} · Action — {setup.behavior || setup.requiredEvent || 'concrete commitment beyond a meeting'}</p>
+            {setup.payment && <p>Only payments of {setup.payment.currency} {setup.payment.amount} or more count toward the price test.</p>}</aside>}
+          <ol className="list-decimal space-y-3 pl-5">
           {guide.map((item) => <li key={item.text}>{item.text}{item.provesWrong && <span className="block text-sm text-[#8f4a05]">This one could prove you wrong.</span>}</li>)}
           {ownQuestions.map((text) => <li key={text}>{text}</li>)}
         </ol>

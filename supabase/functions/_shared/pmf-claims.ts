@@ -6,6 +6,14 @@
 import { CLAIMS, type ClaimKey, type ClaimState } from './pmf-verdict.ts';
 
 export interface PmfSetup {
+  revision?: number;
+  hypotheses?: Claim[];
+  focus?: ClaimKey;
+  buyer?: string;
+  window?: string;
+  behavior?: string;
+  requiredEvent?: 'paid' | 'pilot' | 'other';
+  payment?: { amount: number; currency: string };
   /** Plural, e.g. "salon owners". */
   customer: string;
   /** One sentence. */
@@ -43,6 +51,11 @@ export function cleanSetup(value: unknown): PmfSetup | null {
     : [];
   const bookingUrl = text(raw.bookingUrl, 300);
   return {
+    ...(text(raw.buyer,90) ? { buyer:text(raw.buyer,90) } : {}),
+    ...(text(raw.window,80) ? { window:text(raw.window,80) } : {}),
+    ...(text(raw.behavior,160) ? { behavior:text(raw.behavior,160) } : {}),
+    ...(raw.requiredEvent === 'paid' || raw.requiredEvent === 'pilot' || raw.requiredEvent === 'other' ? {requiredEvent:raw.requiredEvent} : {}),
+    ...(CLAIMS.includes(raw.focus as ClaimKey) ? { focus: raw.focus as ClaimKey } : {}),
     customer, problem, topic: topic.length >= 3 ? topic : 'this problem', groups: groups.length ? groups : [customer],
     ...(/^https:\/\/[^\s/]+\.[^\s]+$/i.test(bookingUrl) ? { bookingUrl } : {}),
     ...(typeof raw.confirmedAt === 'string' ? { confirmedAt: raw.confirmedAt } : {}),
@@ -60,6 +73,10 @@ export function buildClaims({ customer, topic }: Pick<PmfSetup, 'customer' | 'to
     { key: 'fit', statement: `Your answer to ${topic} works for ${customer}.`, disproof: 'They see it and still prefer what they do today.' },
   ];
 }
+
+/** A price written in a commercial claim requires an explicit checkout test. */
+export const mentionsPrice = (claim: string) =>
+  /(?:[$€\u00a3¥]|\b(?:USD|PEN|EUR|GBP|S\/))\s*\d|\d\s*(?:USD|PEN|EUR|GBP|dollars?|soles|euros?)\b/i.test(claim);
 
 export function cleanClaims(value: unknown, setup: PmfSetup): Claim[] {
   const given = Array.isArray(value) ? value as Array<Record<string, unknown>> : [];
@@ -103,23 +120,23 @@ export const CLOSING_QUESTION: Question = { claim: 'close', text: 'Who else shou
 
 /** The two claims a founder must learn about before showing the idea. */
 export const problemClaimsOpen = (states: Partial<Record<ClaimKey, ClaimState>>) =>
-  (['problem', 'priority'] as ClaimKey[]).some((key) => ['untested', 'leaning_yes', 'leaning_no', undefined].includes(states[key]));
+  (['problem', 'priority'] as ClaimKey[]).some((key) => states[key] !== 'supported');
 
 /** Five questions for the next conversation: the open claims, one that could prove the founder wrong, and a referral. */
-export function interviewGuide(topic: string, states: Partial<Record<ClaimKey, ClaimState>> = {}): Question[] {
+export function interviewGuide(topic: string, states: Partial<Record<ClaimKey, ClaimState>> = {}, priority?: ClaimKey): Question[] {
   const bank = questionBank(topic);
   const settled = (key: ClaimKey) => states[key] === 'supported' || states[key] === 'rejected';
   const early = problemClaimsOpen(states);
   // The idea stays out of the conversation until the problem is understood.
   const allowed = CLAIMS.filter((key) => key !== 'fit' || !early);
-  const open = allowed.filter((key) => !settled(key));
+  const open = allowed.filter((key) => !settled(key)).sort((a,b) => Number(b === priority) - Number(a === priority));
   const chosen = [...open, ...allowed.filter(settled)].slice(0, 3).sort((a, b) => CLAIMS.indexOf(a) - CLAIMS.indexOf(b));
   const focus = open[0] ?? chosen[0];
   return [...chosen.map((key) => bank[key][0]), bank[focus][1], CLOSING_QUESTION];
 }
 
 const BAD_QUESTION: Array<[RegExp, string]> = [
-  [/\b(would|could|might|will) (you|they|your)\b/i, 'It asks them to guess the future. Ask what they did last time.'],
+  [/\b(comprar[ií]as|pagar[ií]as|usar[ií]as)\b|\b(would|could|might|will) (you|they|your)\b/i, 'It asks them to guess the future. Ask what they did last time.'],
   [/\bhow much would\b|\bwould (it|this|that)\b/i, 'It asks them to guess the future. Ask what they paid last time.'],
   [/\bif (i|we|there|someone|somebody|you) (built|made|had|were|was|could|offered)\b|\bimagine\b/i, 'It describes something that does not exist yet. Ask about today.'],
   [/\b(don['’]?t|wouldn['’]?t|isn['’]?t|doesn['’]?t|aren['’]?t) (you|it|this|that|they)\b|\b(right|correct|agree)\?/i, 'It pushes them to agree. Ask it without the answer inside.'],

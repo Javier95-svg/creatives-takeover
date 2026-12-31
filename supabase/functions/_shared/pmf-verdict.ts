@@ -156,6 +156,14 @@ function sourcesOf(scope: Scope, keys?: readonly ClaimKey[]): number {
     && scope.findings.some((item) => item.personId === person.id && (!keys || keys.some((key) => key === item.claim)) && STRENGTH[item.strength] > 0)).map((person) => person.source)).size;
 }
 
+function corroboratingSources(scope: Scope) {
+  return new Set(scope.people.filter(p => p.target === 'yes' && p.source && p.source !== 'unknown'
+    && ['problem','priority'].every(key => {
+      const votes = scope.findings.filter(f => f.personId === p.id && f.claim === key && STRENGTH[f.strength] > 0);
+      return votes.some(f => f.supports) && !votes.some(f => !f.supports);
+    })).map(p => p.source)).size;
+}
+
 function decide(people: Person[], findings: Finding[]): Decision {
   const whole: Scope = { people, findings };
   const claims = evaluateAll(whole);
@@ -173,14 +181,14 @@ function decide(people: Person[], findings: Finding[]): Decision {
     return { name, scope, claims: evaluateAll(scope) };
   });
   // A group we are still aiming at that says no: the answer is not for everyone.
-  const saysNo = (state: ClaimState) => state === 'leaning_no' || state === 'rejected';
+  const saysNo = (state: ClaimState) => state === 'leaning_no' || state === 'rejected' || state === 'mixed';
   const divided = groups.some((group) => group.scope.people.some((person) => person.target !== 'no')
     && (saysNo(group.claims.problem.state) || saysNo(group.claims.priority.state)));
 
   if (!divided && ok('problem') && ok('priority') && ok('gap') && countCommitments(whole) >= RULES.commitmentsForBuild
     && supportsBuild(claims.commitment)
     && (!claims.fit.findingIds.length || supportsBuild(claims.fit))
-    && sourcesOf(whole, buildClaims) >= RULES.sourcesForBuild) {
+    && corroboratingSources(whole) >= RULES.sourcesForBuild) {
     return result('build', buildClaims.filter((key) => claims[key].findingIds.length > 0));
   }
 
@@ -236,7 +244,7 @@ function whatIsMissing(decision: Decision, commitments: number): string[] {
   }
   const left = Math.ceil(RULES.commitmentsForBuild - commitments);
   if (!missing.length && left > 0) missing.push(`Ask for a real commitment: ${more(left)} to pay, sign, book or introduce the buyer.`);
-  if (!missing.length && sourcesOf(decision.scope, buildClaims) < RULES.sourcesForBuild) missing.push('Everyone came from one place. Find people somewhere else.');
+  if (!missing.length && corroboratingSources(decision.scope) < RULES.sourcesForBuild) missing.push('Confirm both problem and priority with target customers from two different channels.');
   if (!missing.length && !supportsBuild(decision.claims.commitment)) missing.push('Resolve the conflicting commitments. Ask what stopped people from taking the next step.');
   if (decision.claims.fit.findingIds.length && !supportsBuild(decision.claims.fit)) missing.push('Test the solution with people who preferred their current option. Find out why.');
   return missing;
@@ -267,7 +275,7 @@ export function decideVerdict(allPeople: Person[], findings: Finding[]): Verdict
   const checks = {
     people: level(counted.length, 8, 12),
     quotes: level(quoteShare, 0.5, 0.75),
-    sources: level(sourcesOf({ ...scope, findings: deciding }), 2, 3),
+    sources: level(decision.verdict === 'build' ? corroboratingSources(scope) : sourcesOf({ ...scope, findings: deciding }), 2, 3),
     agreement: level(agreement, 0.8, 0.9),
   };
   const confidence = (['low', 'medium', 'high'] as Level[]).find((item) => Object.values(checks).includes(item))!;
@@ -278,11 +286,17 @@ export function decideVerdict(allPeople: Person[], findings: Finding[]): Verdict
   const stable = before.verdict === decision.verdict && before.focus === decision.focus;
   const needed = decision.verdict === 'build' ? RULES.firmPeopleBuild : RULES.firmPeople;
   const missing: string[] = [];
+  const independent = allPeople.filter(p => !p.friendOrFamily && !p.paidToTalk);
+  if (independent.length !== allPeople.length) {
+    const check = decide(independent, findings);
+    if (check.verdict !== decision.verdict || check.focus !== decision.focus)
+      missing.push('Confirm this direction without friends, family or paid participants.');
+  }
   if (scope.ignoreTarget) missing.push('This group was outside your target. Confirm the new audience and interview them before relying on this direction.');
+  if (confidence === 'low') missing.push('Resolve the weak evidence before relying on this direction.');
   if (decision.verdict === 'build') {
     if (claims.fit.state !== 'supported') missing.push('Test a small prototype first. Check whether customers actually prefer it to their current option.');
     if (claims.commitment.state !== 'supported') missing.push('Confirm commitments with more customers who take a concrete next step.');
-    if (confidence === 'low') missing.push('Resolve the weak evidence before committing to a build.');
   }
   if (counted.length < needed) missing.push(`Talk to ${more(needed - counted.length)} to make this firm.`);
   if (quoteShare < RULES.firmQuoteShare) missing.push('Add transcripts: less than half of the deciding evidence has a checked quote.');
@@ -297,25 +311,25 @@ export function decideVerdict(allPeople: Person[], findings: Finding[]): Verdict
   return { ...base, verdict: decision.verdict, firm: missing.length === 0, confidence, checks, missing };
 }
 
-export interface WhatIf { people: number; answer: 'yes' | 'no'; group: string; verdict: Verdict; focus: string | null }
+export interface WhatIf { claim: ClaimKey; source: string; firm: boolean; people: number; answer: 'yes' | 'no'; group: string; verdict: Verdict; focus: string | null }
 
 /** Re-runs the rules with imagined next conversations: the fewest that change the verdict. */
 export function whatWouldChange(allPeople: Person[], findings: Finding[], group: string, max = 5): WhatIf[] {
   const current = decideVerdict(allPeople, findings);
   const last = Math.max(0, ...allPeople.map((person) => person.order));
   const changes: WhatIf[] = [];
+  const source = allPeople.find(p => p.target === 'yes')?.source || 'community';
+  for (const claim of ['commitment','problem','priority','gap','fit'] as ClaimKey[])
   for (const answer of ['yes', 'no'] as const) {
     const extraPeople: Person[] = [];
     const extraFindings: Finding[] = [];
     for (let index = 1; index <= max; index += 1) {
       const id = `what-if-${index}`;
-      extraPeople.push({ id, group, target: 'yes', source: `what-if-${index}`, order: last + index });
-      for (const claim of ['problem', 'priority', 'gap', 'commitment'] as ClaimKey[]) {
-        extraFindings.push({ id: `${id}-${claim}`, personId: id, claim, supports: answer === 'yes', strength: 'active', quoted: true });
-      }
+      extraPeople.push({ id, group, target: 'yes', source, order: last + index });
+      extraFindings.push({ id: `${id}-${claim}`, personId: id, claim, supports: answer === 'yes', strength: 'active', quoted: true });
       const next = decideVerdict([...allPeople, ...extraPeople], [...findings, ...extraFindings]);
-      if (next.verdict !== current.verdict || next.focus !== current.focus) {
-        changes.push({ people: index, answer, group, verdict: next.verdict, focus: next.focus });
+      if (next.verdict !== current.verdict || next.focus !== current.focus || next.firm !== current.firm) {
+        changes.push({ claim, source, firm: next.firm, people: index, answer, group, verdict: next.verdict, focus: next.focus });
         break;
       }
     }

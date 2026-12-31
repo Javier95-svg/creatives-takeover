@@ -3,9 +3,10 @@
  * tidying what the AI suggested, and turning saved rows into verdict input.
  * Pure code, no network, shared by the page and the server.
  */
+import { mentionsPrice } from './pmf-claims.ts';
 import { decideVerdict, STRENGTH, type ClaimKey, type ClaimState, type Finding, type Person, type Strength, type VerdictResult, CLAIMS } from './pmf-verdict.ts';
 
-export const RULES_VERSION = '2026-12-30.1';
+export const RULES_VERSION = '2026-12-31.1';
 export type FindingClaim = Finding['claim'];
 export type FindingOrigin = 'they_said' | 'you_reported' | 'ai_reading';
 export type FindingStatus = 'suggested' | 'accepted' | 'rejected';
@@ -14,7 +15,21 @@ export const ORIGIN_LABEL: Record<FindingOrigin, string> = {
   they_said: 'They said it', you_reported: 'You reported it', ai_reading: 'AI reading',
 };
 
+export interface Observation {
+  revision?: number;
+  verified?: boolean;
+  event?: 'paid' | 'declined' | 'booked' | 'pilot' | 'intention' | 'other';
+  amount?: number;
+  currency?: string;
+  consequence?: string;
+  frequency?: string;
+  alternative?: string;
+  existingSpend?: string;
+  buyer?: string;
+}
+
 export interface EvidenceItem {
+  observation?: Observation;
   id: string;
   interview_id: string;
   source_id: string | null;
@@ -89,14 +104,16 @@ export function quoteIsInTranscript(quote: string, transcript: string, founderSp
   return turns.some((turn) => {
     if (turn.speaker && (turn.speaker === founder || ASKING.test(turn.speaker))) return false;
     // "The thing is: we lose a day" is a sentence, not a speaker.
-    return normalizeForQuote(turn.speaker ? `${turn.speaker}: ${turn.text}` : turn.text).includes(wanted);
+    const line = normalizeForQuote(turn.speaker ? `${turn.speaker}: ${turn.text}` : turn.text);
+    const at = line.indexOf(wanted);
+    return at >= 0 && !/\b(false that|not true that|never said|did not say|no es cierto que)\b[^.!?]*$/i.test(line.slice(0, at));
   });
 }
 
 // ── What the AI suggested ──────────────────────────────────────────────────
 
 /** "I would use it", "sounds great": a guess or a compliment, whatever the AI called it. */
-const HYPOTHETICAL = /\b(i|we|they|he|she)(['’]d| would| could| might| may)( \w+)? (use|buy|pay|try|like|love|consider|be|want|recommend)\b|\bsounds (good|great|interesting|useful)\b|\b(great|good|cool|nice|amazing) idea\b|\blet me know when\b/i;
+const HYPOTHETICAL = /\b(comprar|pagar|usar)[ií]a(s|mos|n)?\b|\b(i|we|they|he|she)(['’]d| would| could| might| may)( \w+)? (use|buy|pay|try|like|love|consider|be|want|recommend)\b|\bsounds (good|great|interesting|useful)\b|\b(great|good|cool|nice|amazing) idea\b|\blet me know when\b/i;
 export const soundsHypothetical = (value: string) => HYPOTHETICAL.test(value);
 
 export interface SuggestedFinding {
@@ -177,8 +194,36 @@ export const inOrder = <T extends Pick<ConversationRow, 'talked_on' | 'created_a
   [...rows].sort((a, b) => (a.talked_on ?? a.created_at.slice(0, 10)).localeCompare(b.talked_on ?? b.created_at.slice(0, 10))
     || a.created_at.localeCompare(b.created_at));
 
+export function exclusion(item: EvidenceItem, setup?: import('./pmf-claims.ts').PmfSetup | null): string | null {
+  const o = item.observation;
+  if ((o?.revision ?? 1) !== (setup?.revision ?? 1)) return 'From another test. Recheck the source for this claim.';
+  if ((item.origin === 'ai_reading' || (setup?.revision ?? 1) > 1) && !o?.verified) return 'Check the speaker, context and exact claim.';
+  if (o?.event === 'intention') return 'Intent alone is insufficient.';
+  if (item.claim === 'commitment') {
+    if (o?.event === 'booked') return 'Booking an interview demonstrates engagement only.';
+    if (o?.verified && !o.event) return 'Select the observed action or refusal.';
+    if (!item.supports && o?.event && o.event !== 'declined') return 'Check whether the offer was explicitly refused.';
+    if (item.supports && o?.event === 'declined') return 'A refusal cannot support commitment.';
+    if (setup?.requiredEvent && o?.event !== (item.supports ? setup.requiredEvent : 'declined'))
+      return 'Check the required action or record an explicit refusal.';
+  }
+  if (item.claim === 'commitment' && !setup?.payment && setup?.hypotheses?.some(c => c.key === 'commitment' && mentionsPrice(c.statement)))
+    return 'Set a minimum payment and currency in setup.';
+  if (item.claim === 'commitment' && setup?.payment) {
+    const { amount, currency } = setup.payment;
+    if (!o?.verified || o.currency !== currency || !Number.isFinite(o.amount) || (o.amount ?? 0) < amount
+        || o.event !== (item.supports ? 'paid' : 'declined'))
+      return 'Requires an actual payment or explicit refusal at ' + currency + ' ' + amount + ' or higher.';
+  }
+  return null;
+}
+
+export function reviewed(items: readonly EvidenceItem[], setup?: import('./pmf-claims.ts').PmfSetup | null) {
+  return items.filter(i => i.status === 'accepted' && !exclusion(i, setup));
+}
+
 export function toVerdictInput(conversations: readonly ConversationRow[], items: readonly EvidenceItem[], defaultGroup: string): { people: Person[]; findings: Finding[] } {
-  const accepted = items.filter((item) => item.status === 'accepted');
+  const accepted = items.filter((item) => item.status === 'accepted' && (item.origin !== 'ai_reading' || item.observation?.verified));
   const people = new Map<string, Person>();
   const keyOf = new Map<string, string>();
   inOrder(conversations).forEach((row, order) => {
@@ -187,7 +232,8 @@ export function toVerdictInput(conversations: readonly ConversationRow[], items:
     const known = people.get(key);
     // A second conversation can only make a person less reliable, never more.
     people.set(key, {
-      id: key, group: known?.group ?? (row.segment.trim() || defaultGroup), target: row.target_match,
+      id: key, group: known?.group ?? (row.segment.trim() || defaultGroup), target: known?.target === 'no' || row.target_match === 'no' ? 'no'
+        : known?.target === 'unsure' ? 'unsure' : row.target_match,
       source: known?.source ?? sourceKind(row.found_through), order,
       friendOrFamily: known?.friendOrFamily || row.relationship === 'friend_family',
       paidToTalk: known?.paidToTalk || row.incentivized,
@@ -232,7 +278,7 @@ export function explainVerdict(result: VerdictResult, customer: string): string 
 
 /** Changes when the verdict, its confidence or any claim's state changes. */
 export const verdictSignature = (result: VerdictResult) => JSON.stringify([
-  RULES_VERSION, result.verdict, result.focus ? [...result.decidingFindingIds].sort() : null, result.firm, result.confidence, CLAIMS.map((key) => result.claims[key].state)]);
+  RULES_VERSION, result.verdict, Boolean(result.focus), result.firm, result.confidence, CLAIMS.map((key) => result.claims[key].state)]);
 
 /** Keep free text and segment labels in the founder's private evidence view. */
 export function verdictRecord(result: VerdictResult, _items: readonly EvidenceItem[], _customer: string, now: string) {
@@ -306,8 +352,8 @@ export interface GroupResult { group: string; people: number; claims: Record<Cla
 export function compareGroups(conversations: readonly ConversationRow[], items: readonly EvidenceItem[], defaultGroup: string): GroupResult[] {
   const { people, findings } = toVerdictInput(conversations, items, defaultGroup);
   return [...new Set(people.map((person) => person.group))].map((group) => {
-    // Inside its own group everyone counts, as in the Narrow rule.
-    const mine = people.filter((person) => person.group === group).map((person) => ({ ...person, target: 'yes' as const }));
+    const members = people.filter((person) => person.group === group);
+    const mine = members.some(p => p.target !== 'no') ? members.filter(p => p.target !== 'no') : members.map((person) => ({ ...person, target: 'yes' as const }));
     const ids = new Set(mine.map((person) => person.id));
     const result = decideVerdict(mine, findings.filter((item) => ids.has(item.personId)));
     return { group, people: result.targetPeople, claims: Object.fromEntries(CLAIMS.map((key) => [key, result.claims[key].state])) as Record<ClaimKey, ClaimState> };
@@ -315,12 +361,14 @@ export function compareGroups(conversations: readonly ConversationRow[], items: 
 }
 
 /** Claims where two people both gave real evidence and said opposite things. */
-export function contradictions(items: readonly EvidenceItem[]): Array<{ claim: ClaimKey; yes: EvidenceItem; no: EvidenceItem }> {
-  const strong = items.filter((item) => item.status === 'accepted' && STRENGTH[item.strength] >= STRENGTH.example)
+export function contradictions(items: readonly EvidenceItem[], rows: readonly ConversationRow[] = []): Array<{ claim: ClaimKey; yes: EvidenceItem; no: EvidenceItem }> {
+  const keys = new Map(rows.map(row => [row.id, personKey(row)]));
+  if (keys.size < 2) return [];
+  const strong = items.filter((item) => keys.has(item.interview_id) && item.status === 'accepted' && STRENGTH[item.strength] >= STRENGTH.example)
     .sort((a, b) => STRENGTH[b.strength] - STRENGTH[a.strength] || Number(b.origin === 'they_said') - Number(a.origin === 'they_said'));
   return CLAIMS.flatMap((claim) => {
     const yes = strong.find((item) => item.claim === claim && item.supports);
-    const no = strong.find((item) => item.claim === claim && !item.supports && item.interview_id !== yes?.interview_id);
+    const no = strong.find((item) => item.claim === claim && !item.supports && (keys.get(item.interview_id) ?? item.interview_id) !== (yes && (keys.get(yes.interview_id) ?? yes.interview_id)));
     return yes && no ? [{ claim, yes, no }] : [];
   });
 }

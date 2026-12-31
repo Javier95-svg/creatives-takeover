@@ -1,3 +1,4 @@
+import { isReachable } from '@/lib/pmfPeople';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, ExternalLink } from 'lucide-react';
@@ -30,7 +31,9 @@ export function WhyThisPerson({ lead }: { lead: PMFDiscoveryLead }) {
           </figure>
         ))}
         {unknown.length > 0 && <p><span className="font-medium">We do not know</span> {unknown.length > 1 ? `${unknown.slice(0, -1).join(', ')} or ${unknown[unknown.length - 1]}` : unknown[0]}.</p>}
-        {lead.likelihood && <p>{lead.likelihood === 'possible' && Number(lead.score_parts?.recent) >= 10 ? 'May reply: they wrote about this recently.' : REPLY[lead.likelihood]}</p>}
+        {!lead.place && <p>Location unknown</p>}
+        {!isReachable(lead) && <p>Contact route unknown</p>}
+        {isReachable(lead) && lead.likelihood && <p>{lead.likelihood === 'possible' && Number(lead.score_parts?.recent) >= 10 ? 'May reply: they wrote about this recently.' : REPLY[lead.likelihood]}</p>}
       </div>
     </details>
   );

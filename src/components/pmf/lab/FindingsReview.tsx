@@ -1,3 +1,4 @@
+import { exclusion, type Observation } from '../../../../supabase/functions/_shared/pmf-findings';
 import { useEffect, useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -38,23 +39,28 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
   onReadRest: () => Promise<void>; onClose: () => void;
 }) {
   const items = lab.items.filter((item) => item.interview_id === conversation.id && item.status !== 'rejected');
-  const [drafts, setDrafts] = useState<Record<string, Pick<EvidenceItem, 'claim' | 'supports' | 'strength'>>>({});
+  const [drafts, setDrafts] = useState<Record<string, Partial<Pick<EvidenceItem, 'claim' | 'supports' | 'strength' | 'observation' | 'theme'>>>>({});
   const [dropped, setDropped] = useState<Set<string>>(new Set());
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [own, setOwn] = useState<Pick<EvidenceItem, 'claim' | 'supports' | 'strength'>>({ claim: 'problem', supports: true, strength: 'example' });
   const [statement, setStatement] = useState('');
+  const [source, setSource] = useState<string | null>(null);
   const [busy, setBusy] = useState<'save' | 'add' | 'read' | null>(null);
-  useEffect(() => { setDrafts({}); setDropped(new Set()); setEditing(null); setAdding(false); }, [conversation.id]);
+  useEffect(() => { setSource(null); setDrafts({}); setDropped(new Set()); setEditing(null); setAdding(false); }, [conversation.id]);
 
   const run = async (what: 'save' | 'add' | 'read', work: () => Promise<void>) => {
     setBusy(what);
     try { await work(); } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save. Try again.'); } finally { setBusy(null); }
   };
+  const revision = lab.setup?.revision ?? 1;
+  const pending = items.some(i => !dropped.has(i.id) && (i.status === 'suggested' || drafts[i.id] || (i.observation?.revision ?? 1) !== revision || (i.origin === 'ai_reading' && !i.observation?.verified))
+    && !drafts[i.id]?.observation?.verified);
   const save = () => run('save', async () => {
     const before = lab.view.result.verdict;
     const answer = await lab.reviewItems(conversation.id, items.map((item) => ({ id: item.id, ...drafts[item.id], status: dropped.has(item.id) ? 'rejected' : 'accepted' })));
-    toast.success(answer && answer.result.verdict !== before ? `The verdict is now: ${verdictWord(answer.result.verdict)}.` : 'Saved. Your evidence is up to date.');
+    if (!answer) { toast.error('Findings saved. Retry the workspace refresh.'); onClose(); return; }
+    toast.success(answer.result.verdict !== before ? `The verdict is now: ${verdictWord(answer.result.verdict)}.` : 'Saved. Your evidence is up to date.');
     onClose();
   });
   const add = () => run('add', async () => {
@@ -66,11 +72,25 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
     <Card id="pmf-review" className="border-primary/50">
       <Heading>Check what {conversation.interviewee_name} told you</Heading>
       <p className="mt-2 text-muted-foreground">Keep what is right, correct what is not. Only what you keep counts.</p>
+      {lab.readable.has(conversation.id) && <details className="my-4" onToggle={e => {
+        if (e.currentTarget.open) void lab.loadTranscript(conversation.id).then(setSource).catch(() => toast.error('Could not load the source.'));
+        else setSource(null);
+      }}>
+        <summary className="cursor-pointer">Check the full source before confirming</summary>
+        <p className="max-h-72 overflow-auto whitespace-pre-wrap break-words p-2 text-sm">{source ?? 'Loading source…'}</p>
+      </details>}
+      {pending && <p role="status">Check each new or changed finding, or leave it out, before saving.</p>}
       {items.length === 0 && <p className="mt-5 rounded-lg border border-dashed border-border p-4">Nothing in this conversation speaks for or against your claims yet. Add what you heard, or ask more specific questions next time.</p>}
       <ul className="mt-5 divide-y divide-border/70 border-y border-border/70">
         {items.map((item) => {
           const shown = { ...item, ...drafts[item.id] };
           const out = dropped.has(item.id);
+          const obs = shown.observation ?? {};
+          const patch = (fields: Partial<EvidenceItem>, extra: Observation = {}) => setDrafts(current => ({
+            ...current, [item.id]: { ...current[item.id], ...fields, observation: { ...obs, verified: false, revision, ...extra } }
+          }));
+          const test = lab.claims.find(c => c.key === shown.claim);
+          const reason = exclusion(shown, lab.setup);
           return (
             <li key={item.id} className="space-y-3 py-5">
               <div className={out ? 'opacity-50' : undefined}>
@@ -82,7 +102,32 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
                 <Button type="button" size="sm" variant="outline" aria-pressed={out} onClick={() => setDropped((ids) => { const next = new Set(ids); if (!next.delete(item.id)) next.add(item.id); return next; })}>{out ? 'Keep it' : 'Leave it out'}</Button>
                 {!out && <Button type="button" size="sm" variant="ghost" aria-expanded={editing === item.id} onClick={() => setEditing(editing === item.id ? null : item.id)}>Correct it</Button>}
               </div>
-              {editing === item.id && !out && <div className="pl-6"><ClaimFields id={`pmf-item-${item.id}`} value={shown} onChange={(value) => setDrafts((current) => ({ ...current, [item.id]: value }))} /></div>}
+              {!out && <div className="space-y-2 pl-6 text-sm">
+                {test && <p>{test.statement}<br/>Disproof — {test.disproof}</p>}
+                {shown.claim === 'commitment' && <p>Check buyer ({lab.setup?.buyer || 'unknown'}), timing ({lab.setup?.window || 'unspecified'}) and action ({lab.setup?.behavior || lab.setup?.requiredEvent || 'beyond a meeting'}).</p>}
+                <details open={shown.claim === 'commitment' || undefined}>
+                  <summary className="cursor-pointer">Event details and theme</summary>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                    <label>What happened?
+                      <select className="block w-full rounded border bg-background p-2" value={obs.event ?? ''} onChange={e => patch({}, {event:e.target.value as Observation['event']})}>
+                        <option value="">Unknown</option><option value="paid">Paid for this offer</option><option value="declined">Refused this offer</option>
+                        <option value="booked">Booked meeting</option><option value="pilot">Started pilot</option><option value="intention">Expressed interest only</option><option value="other">Other action</option>
+                      </select>
+                    </label>
+                    <label>Theme · use the same name to merge<Input maxLength={60} value={shown.theme ?? ''} onChange={e => patch({theme:e.target.value.toLowerCase() || null})}/></label>
+                    {(obs.event === 'paid' || obs.event === 'declined') && <>
+                      <label>Amount paid or refused<Input type="number" min={0} step="0.01" value={obs.amount ?? ''} onChange={e => patch({}, {amount:e.target.value ? Number(e.target.value) : undefined})}/></label>
+                      <label>Currency<Input maxLength={3} value={obs.currency ?? ''} onChange={e => patch({}, {currency:e.target.value.toUpperCase()})}/></label>
+                    </>}
+                    {([['consequence','Impact or severity'],['frequency','Frequency and time window'],['alternative','Current alternative'],['existingSpend','Current cost or time'],['buyer','Buyer and approval process']] as const).map(([key,label]) =>
+                      <label key={key}>{label}<Input placeholder="Unknown" maxLength={180} value={obs[key] ?? ''} onChange={e => patch({}, {[key]:e.target.value})}/></label>)}
+                  </div>
+                </details>
+                {reason && <p className="font-medium">Excluded · {reason}</p>}
+                <label className="flex gap-2"><input type="checkbox" checked={obs.revision === revision && !!obs.verified} onChange={e => patch({}, {verified:e.target.checked})}/>
+                  I checked the speaker, meaning and event against this test. Unmet criteria stay excluded.</label>
+              </div>}
+              {editing === item.id && !out && <div className="pl-6"><ClaimFields id={`pmf-item-${item.id}`} value={shown} onChange={value => patch({claim:value.claim, strength:value.strength, supports:value.supports})} /></div>}
             </li>
           );
         })}
@@ -96,7 +141,7 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
         </div>
       ) : null}
       <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Button type="button" size="lg" disabled={busy !== null} onClick={() => void save()}>{busy === 'save' && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Save what I learned</Button>
+        <Button type="button" size="lg" disabled={pending || busy !== null} onClick={() => void save()}>{busy === 'save' && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Save what I learned</Button>
         {!adding && <Button type="button" size="lg" variant="outline" onClick={() => setAdding(true)}><Plus className="mr-1.5 h-4 w-4" aria-hidden="true" />Add something I heard</Button>}
         {left && <Button type="button" size="lg" variant="outline" disabled={busy !== null} onClick={() => void run('read', onReadRest)}>{busy === 'read' && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Read the rest</Button>}
       </div>

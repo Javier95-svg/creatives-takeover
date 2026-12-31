@@ -37,7 +37,10 @@ function Claim({ claimKey, statement, disproof, items, result, names }: {
           {sides.map((side, index) => (
             <div key={index} className="space-y-4">
               <h4 className="text-sm font-semibold text-foreground">{index ? 'Against' : 'For'} ({side.length})</h4>
-              {side.slice(0, all ? undefined : 2).map((item) => <Finding key={item.id} item={item} name={names.get(item.interview_id)} />)}
+              {side.slice(0, all ? undefined : 2).map((item) => <div key={item.id}><Finding item={item} name={names.get(item.interview_id)} />
+                <small>{result.decidingFindingIds.includes(item.id) ? 'Used in the verdict' : result.claims[claimKey].findingIds.includes(item.id) ? 'Claim evidence' : 'Outside this decision or too weak'}
+                  {item.observation?.event && <> · {item.observation.event} {['paid','declined'].includes(item.observation.event) && [item.observation.currency,item.observation.amount].join(' ')}</>}
+                </small></div>)}
               {!side.length && <p className="text-muted-foreground">{index ? own.length ? 'Nothing against it so far. Ask a question that could prove it wrong.' : 'Nothing yet.' : claimKey === 'fit' ? 'Not tested. Show your demo once the first claims hold.' : 'Nobody has said so yet.'}</p>}
             </div>
           ))}
@@ -50,9 +53,7 @@ function Claim({ claimKey, statement, disproof, items, result, names }: {
 
 const whatIfText = (change: WhatIf, several: boolean) => {
   const who = several ? change.group : 'customers';
-  if (change.people > 1) return change.answer === 'yes' ? `The next ${change.people} ${who} already pay or act on this, and commit` : `The next ${change.people} ${who} say they do not have this problem`;
-  const one = several ? `The next person from ${change.group}` : 'The next customer';
-  return change.answer === 'yes' ? `${one} already pays or acts on this, and commits` : `${one} says they do not have this problem`;
+  return `${change.people} additional ${who} via ${change.source} give strong, quoted evidence ${change.answer === 'yes' ? 'for' : 'against'} ${change.claim} alone`;
 };
 
 /** The verdict, why, and what would change it. All of it follows from the saved findings. */
@@ -76,6 +77,7 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
       <Card id="pmf-standing">
         <p className="text-muted-foreground">Where you stand · {status}</p>
         <h2 className="mt-2 break-words font-space-grotesk text-3xl font-semibold tracking-tight text-primary sm:text-4xl">{headline(result)}</h2>
+        {setup.payment && <p className="mt-2">Price test · {setup.payment.currency} {setup.payment.amount} minimum · {result.claims.commitment.findingIds.length ? STATE_LABEL[result.claims.commitment.state] : 'Untested'}</p>}
         <p className="mt-3 text-foreground">{explainVerdict(result, setup.customer)}</p>
         {result.confidence && result.confidence !== 'high' && <p className="mt-2 text-sm text-muted-foreground">Confidence is {result.confidence} because of the {weakest.map((key) => CHECK[key]).join(' and the ')}.</p>}
         {(action || (result.verdict === 'narrow' && result.focus)) && (
@@ -93,7 +95,7 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
         <div className="mt-6">
           {CLAIMS.map((key) => {
             const claim = lab.claims.find((item) => item.key === key);
-            return <Claim key={key} claimKey={key} statement={claim?.statement ?? ''} disproof={claim?.disproof ?? ''} items={lab.items} result={result} names={names} />;
+            return <Claim key={key} claimKey={key} statement={claim?.statement ?? ''} disproof={claim?.disproof ?? ''} items={lab.eligible} result={result} names={names} />;
           })}
         </div>
       </Card>
@@ -103,9 +105,9 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
         {lab.conversations.length > 0 && changes.length > 0 && (
           <dl className="mt-5 divide-y divide-border/70 border-t border-border/70">
             {changes.slice(0, 4).map((change) => (
-              <div key={`${change.group}-${change.answer}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
+              <div key={`${change.group}-${change.claim}-${change.answer}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
                 <dt className="text-muted-foreground">{whatIfText(change, groups.length > 1)}</dt>
-                <dd className="font-semibold text-foreground">{change.verdict === 'narrow' && change.focus ? `Narrow to ${change.focus}` : verdictWord(change.verdict)}</dd>
+                <dd className="font-semibold text-foreground">{change.verdict === 'narrow' && change.focus ? `Narrow to ${change.focus}` : verdictWord(change.verdict)} {change.firm ? '(firm)' : '(provisional)'}</dd>
               </div>
             ))}
           </dl>

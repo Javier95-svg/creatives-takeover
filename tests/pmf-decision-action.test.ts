@@ -39,10 +39,10 @@ test('decision action migration is owner-scoped, idempotent, and hardens rate-li
   assert.match(migration, /TO authenticated/);
 });
 
-test('MVP Builder only takes over a Build verdict that came from the rules', () => {
+test('MVP Builder only takes over a firm Build verdict that came from the rules', () => {
   const hook = readFileSync(new URL('../src/hooks/usePmfDecision.ts', import.meta.url), 'utf8');
   const mvpEvidence = readFileSync(new URL('../src/lib/mvp-builder/journeyEvidence.ts', import.meta.url), 'utf8');
-  assert.match(hook, /entry\.verdict === 'build' && outcomeId && \['ready', 'verified'\]\.includes\(saved\.evaluation\.status\)/);
+  assert.match(hook, /entry\.verdict === 'build' && entry\.is_firm && outcomeId && \['ready', 'verified'\]\.includes\(saved\.evaluation\.status\)/);
   assert.match(mvpEvidence, /\['ready', 'verified'\]\.includes\(pmfOutcome\?\.status/);
   assert.match(mvpEvidence, /decision === 'build' && asText\(pmfData\.rulesVersion\)/);
 });

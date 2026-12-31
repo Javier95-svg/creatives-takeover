@@ -36,7 +36,7 @@ const PUBLIC = new Set(['reddit', 'hackernews', 'platform', 'x', 'linkedin', 'we
 const matchesGroup = (lead: PersonLead, groups: readonly string[]) => groups.some((group) => same(group, lead.customer_group));
 const showsSigns = (lead: PersonLead) => lead.source === 'demo' || (PUBLIC.has(lead.source) && Boolean(lead.latest_pain_quote));
 export const isWarm = (lead: PersonLead) => ['network', 'referral', 'demo'].includes(lead.source) || ['introduced', 'friend_family'].includes(lead.relationship ?? '');
-const isReachable = (lead: PersonLead) => isWarm(lead) || Boolean(lead.platform_user_id || lead.profile_url || lead.latest_permalink || lead.contact_route);
+export const isReachable = (lead: PersonLead) => isWarm(lead) || Boolean(lead.platform_user_id || lead.profile_url || lead.latest_permalink || lead.contact_route);
 
 /** Why this person is on the list, best reason first. */
 export function fitReasons(lead: PersonLead, groups: readonly string[], wanted?: string | null): string[] {
@@ -59,13 +59,13 @@ export function fitReasons(lead: PersonLead, groups: readonly string[], wanted?:
 const readiness: Partial<Record<ConversationStatus, number>> = { interview_scheduled: 4, replied: 3, new: 1, saved: 1 };
 
 /** People ready for a next step, best first: agreed calls, replies, then new people by fit. */
-export function rankPeople<T extends PersonLead>(leads: readonly T[], groups: readonly string[], wanted?: string | null, now = new Date()): T[] {
+export function rankPeople<T extends PersonLead>(leads: readonly T[], groups: readonly string[], wanted?: string | null, now = new Date(), challenge = false): T[] {
   const key = (lead: T): number[] => {
     const due = followUpState(lead, now);
     return [
       readiness[lead.status] ?? (due === 'today' || due === 'overdue' ? 2 : 0),
       wanted && same(wanted, lead.customer_group) ? 2 : matchesGroup(lead, groups) ? 1 : 0,
-      showsSigns(lead) ? 1 : 0, isWarm(lead) ? 1 : 0, isReachable(lead) ? 1 : 0, lead.rank_score,
+      challenge ? Number(!showsSigns(lead) && !isWarm(lead) && isReachable(lead)) : Number(showsSigns(lead)), isWarm(lead) ? 1 : 0, isReachable(lead) ? 1 : 0, lead.rank_score,
     ];
   };
   return leads.map((lead) => ({ lead, key: key(lead) })).filter((item) => item.key[0] > 0)

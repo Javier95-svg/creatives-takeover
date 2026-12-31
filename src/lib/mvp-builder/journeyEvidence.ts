@@ -69,7 +69,13 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
     .from('pmf_analysis_results' as never)
     .select('id, pmf_score, analysis_data, validation_context_id, created_at')
     .eq('user_id', userId);
-  if (scope.pmfAnalysisId) pmfQuery = pmfQuery.eq('id', scope.pmfAnalysisId);
+  if (!scope.validationContextId && scope.pmfAnalysisId) {
+    const { data } = await supabase.from('pmf_analysis_results' as never).select('validation_context_id')
+      .filter('user_id','eq',userId).filter('id','eq',scope.pmfAnalysisId).maybeSingle();
+    const linkedContext = asText(asRecord(data).validation_context_id);
+    if (!linkedContext) return null;
+    pmfQuery = pmfQuery.filter('validation_context_id','eq',linkedContext);
+  }
   if (scope.validationContextId) pmfQuery = pmfQuery.eq('validation_context_id', scope.validationContextId);
 
   // GTM plans are not tied to an evidence case: use the current plan of the
@@ -186,7 +192,8 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
   // Only current, firm decisions contribute aggregate evidence to the MVP prompt.
   const buildDecisionEvidence = Boolean(
     ['ready', 'verified'].includes(pmfOutcome?.status ?? '') &&
-    pmfOutcome.artifact_id === asText(pmf.id) &&
+    (!scope.pmfAnalysisId || scope.pmfAnalysisId === asText(pmf.id)) &&
+    pmfOutcome?.artifact_id === asText(pmf.id) &&
     decision === 'build' && asText(pmfData.rulesVersion) === RULES_VERSION && evidence.firm === true,
   );
   if (buildDecisionEvidence) {

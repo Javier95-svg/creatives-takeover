@@ -1,3 +1,4 @@
+import { pmfPages } from '../../supabase/functions/_shared/pmf-pages.ts';
 import { supabase } from '@/integrations/supabase/client';
 import type { Claim, PmfSetup } from '../../supabase/functions/_shared/pmf-claims';
 import type { ConversationRow, EvidenceItem } from '../../supabase/functions/_shared/pmf-findings';
@@ -60,14 +61,16 @@ export async function loadPmfLab(userId: string, contextId: string) {
   const [context, claims, conversations, items, history, sources] = await Promise.all([
     db.from('prebuild_validation_contexts').select('pmf_setup').eq('user_id', userId).eq('id', contextId).maybeSingle(),
     scoped('journey_assumptions', 'claim_key,statement,disproof').not('claim_key', 'is', null),
-    scoped('pmf_interviews', '*').order('created_at', { ascending: true }).limit(500),
-    scoped('pmf_evidence_items', '*').order('created_at', { ascending: true }).limit(2000),
+    pmfPages(() => scoped('pmf_interviews', '*').order('created_at', { ascending: true })),
+    pmfPages(() => scoped('pmf_evidence_items', '*').order('created_at', { ascending: true })),
     scoped('pmf_analysis_results', 'id,created_at,verdict,confidence_level,is_firm,cause_interview_id,analysis_data').order('created_at', { ascending: false }).limit(50),
-    scoped('pmf_interview_sources', 'interview_id,kind').limit(500),
+    pmfPages(() => scoped('pmf_interview_sources', 'interview_id,kind')),
   ]);
+  const setup = (must<any>(context)?.pmf_setup ?? null) as PmfSetup | null;
+  const hypotheses = (must<any[]>(claims) ?? []).map((row): Claim => ({ key: row.claim_key as ClaimKey, statement: row.statement, disproof: row.disproof ?? '' }));
   return {
-    setup: (must<any>(context)?.pmf_setup ?? null) as PmfSetup | null,
-    claims: (must<any[]>(claims) ?? []).map((row): Claim => ({ key: row.claim_key as ClaimKey, statement: row.statement, disproof: row.disproof ?? '' })),
+    setup: setup && { ...setup, hypotheses: setup.hypotheses ?? hypotheses },
+    claims: hypotheses,
     conversations: (must<any[]>(conversations) ?? []) as ConversationRow[],
     items: (must<any[]>(items) ?? []) as EvidenceItem[],
     history: (must<any[]>(history) ?? []) as VerdictEntry[],
@@ -75,17 +78,17 @@ export async function loadPmfLab(userId: string, contextId: string) {
   };
 }
 
-export type ItemEdit = Pick<EvidenceItem, 'id'> & Partial<Pick<EvidenceItem, 'claim' | 'supports' | 'strength' | 'status' | 'theme'>>;
+export type ItemEdit = Pick<EvidenceItem, 'id'> & Partial<Pick<EvidenceItem, 'claim' | 'supports' | 'strength' | 'status' | 'theme' | 'observation'>>;
 
 export async function updateItems(userId: string, edits: ItemEdit[]): Promise<EvidenceItem[]> {
-  return Promise.all(edits.map(async ({ id, ...values }) =>
-    must<EvidenceItem>(await db.from('pmf_evidence_items').update(values).eq('id', id).eq('user_id', userId).select('*').single())));
+  if (!edits.length) return [];
+  return must<EvidenceItem[]>(await db.rpc('pmf_review_findings', { edits, owner_id: userId }));
 }
 
 export async function addItem(userId: string, contextId: string, interviewId: string, item: Pick<EvidenceItem, 'claim' | 'supports' | 'strength' | 'statement'>): Promise<EvidenceItem> {
   return must(await db.from('pmf_evidence_items').insert({
     ...item, theme: item.claim === 'other_problem' ? item.statement.toLowerCase().slice(0, 60) : null,
-    user_id: userId, validation_context_id: contextId, interview_id: interviewId, status: 'accepted',
+    user_id: userId, validation_context_id: contextId, interview_id: interviewId, status: 'suggested',
   }).select('*').single());
 }
 

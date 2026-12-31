@@ -160,7 +160,7 @@ test('patterns: repeated pains, groups and contradictions', () => {
   assert.deepEqual(pains.map((pain) => [pain.theme, pain.people]), [['no-shows', 2], ['finding staff', 1]]);
   assert.deepEqual(pains[0].groups, ['clinics', 'salons']);
   assert.deepEqual(compareGroups(rows, items, 'salons').map((group) => [group.group, group.people]), [['salons', 2], ['clinics', 1]]);
-  const [clash] = contradictions(items);
+  const [clash] = contradictions(items, rows);
   assert.equal(clash.claim, 'problem');
   assert.notEqual(clash.yes.interview_id, clash.no.interview_id);
 });

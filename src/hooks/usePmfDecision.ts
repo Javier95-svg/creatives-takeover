@@ -8,7 +8,7 @@ import { ensureMentorDemandNotification } from '@/lib/mentorDemandNotifications'
 import { syncPmfDecisionAction } from '@/lib/pmfDecisionActionSync';
 import * as api from '@/lib/pmfLab';
 import type { Claim, PmfSetup } from '../../supabase/functions/_shared/pmf-claims';
-import { compareGroups, contradictions, conversationEffects, repeatedPains, toVerdictInput, type ConversationRow, type EvidenceItem } from '../../supabase/functions/_shared/pmf-findings';
+import { verdictSignature, reviewed, compareGroups, contradictions, conversationEffects, repeatedPains, toVerdictInput, type ConversationRow, type EvidenceItem } from '../../supabase/functions/_shared/pmf-findings';
 import { decideVerdict, whatWouldChange } from '../../supabase/functions/_shared/pmf-verdict';
 
 export interface PmfDecisionScope {
@@ -44,6 +44,9 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
   const [readable, setReadable] = useState<Set<string>>(new Set());
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
   // The idea the loaded rows belong to, so nothing is shown or saved under another one.
+  const [syncFailed, setSyncFailed] = useState(false);
+  const failedEntry = useRef<string | null>(null);
+  const reconcile = useRef(false);
   const loadedFor = useRef<string | null>(null);
 
   const reload = useCallback(async () => {
@@ -54,6 +57,8 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
       if (scopeRef.current?.validationContextId !== contextId) return;
       setSetup(data.setup); setClaims(data.claims); setConversations(data.conversations);
       setItems(data.items); setHistory(data.history); setReadable(data.readable);
+      reconcile.current = true;
+      setSyncFailed(false);
       loadedFor.current = contextId;
       setStatus('ready');
     } catch (error) {
@@ -64,7 +69,9 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
   useEffect(() => { void reload(); }, [reload]);
 
   const group = setup?.groups[0] ?? setup?.customer ?? 'customers';
+  const eligible = useMemo(() => reviewed(items, setup), [items, setup]);
   const view = useMemo(() => {
+    const items = eligible;
     const { people, findings } = toVerdictInput(conversations, items, group);
     const result = decideVerdict(people, findings);
     const groups = compareGroups(conversations, items, group);
@@ -79,9 +86,9 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
       changes: (aimedAt.length ? aimedAt : [group]).flatMap((name) => whatWouldChange(people, findings, name)),
       effects: conversationEffects(conversations, items, group),
       pains: repeatedPains(conversations, items, group),
-      clashes: contradictions(items),
+      clashes: contradictions(items, conversations),
     };
-  }, [conversations, group, items, setup]);
+  }, [conversations, group, eligible, setup]);
 
   /** What the rest of the journey does with a new verdict: outcome, hand-off to the MVP, and one task. */
   const carryForward = useCallback(async (entry: api.VerdictEntry, people: number, previous: string | null) => {
@@ -109,8 +116,8 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
       }], entry.created_at),
     });
     const outcomeId = (saved.outcome as { id?: string } | null)?.id;
-    if (entry.verdict === 'build') fireJourneyUpgradePrompt('starter_pmf_complete');
-    if (entry.verdict === 'build' && outcomeId && ['ready', 'verified'].includes(saved.evaluation.status)) {
+    if (entry.verdict === 'build' && entry.is_firm) fireJourneyUpgradePrompt('starter_pmf_complete');
+    if (entry.verdict === 'build' && entry.is_firm && outcomeId && ['ready', 'verified'].includes(saved.evaluation.status)) {
       await createJourneyHandoff({
         sourceOutcomeId: outcomeId, destinationTool: 'mvp_builder', idempotencyKey: `pmf:${entry.id}:mvp`,
         payload: {
@@ -133,15 +140,41 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
     const current = scopeRef.current;
     if (!current) return null;
     const { validationContextId, originatingHandoffId, demoProjectId, demoId, surveyId } = current;
-    const answer = await api.decide(validationContextId, causeInterviewId, { originatingHandoffId, demoProjectId, demoId, surveyId });
-    if (answer.saved && answer.entry && scopeRef.current?.validationContextId === validationContextId) {
-      const entry = answer.entry;
-      setHistory((rows) => [entry, ...rows.filter((row) => row.id !== entry.id)]);
-      void carryForward(entry, answer.result.targetPeople, answer.previousVerdict ?? null)
-        .catch((error) => console.warn('The verdict was saved, but the next step was not prepared:', error));
+    setSyncFailed(false);
+    try {
+      const answer = await api.decide(validationContextId, causeInterviewId, { originatingHandoffId, demoProjectId, demoId, surveyId });
+      if (answer.entry && scopeRef.current?.validationContextId === validationContextId) {
+        const entry = answer.entry;
+        setHistory((rows) => [entry, ...rows.filter((row) => row.id !== entry.id)]);
+        if (answer.saved || failedEntry.current === entry.id) {
+          failedEntry.current = entry.id;
+          await carryForward(entry, answer.result.targetPeople, answer.previousVerdict ?? null);
+          failedEntry.current = null;
+        } else if (entry.verdict !== 'none') await syncPmfDecisionAction({
+          analysisId: entry.id, decision: entry.verdict, firm: entry.is_firm === true, focus: null,
+          nextExperiment: entry.analysis_data.nextExperiment, validationContextId, icpAnalysisId: current.icpAnalysisId,
+        });
+      }
+      return answer;
+    } catch (error) {
+      if (scopeRef.current?.validationContextId === validationContextId) setSyncFailed(true);
+      console.warn('PMF workspace refresh failed', error);
+      return null;
     }
-    return answer;
   }, [carryForward]);
+
+  useEffect(() => {
+    if (!reconcile.current || status !== 'ready' || loadedFor.current !== contextId) return;
+    reconcile.current = false;
+    const previous = history[0]?.analysis_data;
+    if (setup && (previous || view.result.verdict !== 'none') &&
+        (previous?.signature !== verdictSignature(view.result) || previous.evidenceSignalCount !== view.result.targetPeople
+          || (previous.revision ?? 1) !== (setup.revision ?? 1))) void recordVerdict();
+  }, [contextId, history, recordVerdict, setup, status, view]);
+
+  const assertCurrent = (id: string) => {
+    if (scopeRef.current?.validationContextId !== id) throw new Error('Idea changed. Reopen it to see your changes.');
+  };
 
   const need = () => { if (!userId || !contextId) throw new Error('Sign in and choose an idea first.'); return { userId, contextId }; };
   const keepRead = (read: api.ReadResult) => {
@@ -151,16 +184,19 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
   };
 
   return {
-    status, setup, claims, conversations, items, history, readable, view, reload, recordVerdict,
+    syncFailed, status, setup, claims, conversations, items, eligible, history, readable, view, reload, recordVerdict,
     saveSetup: async (next: PmfSetup, nextClaims: Claim[]) => {
       const ids = need();
       const saved = await api.saveSetup(ids.contextId, next, nextClaims);
+      assertCurrent(ids.contextId);
       setSetup(saved.setup); setClaims(saved.claims);
+      await recordVerdict();
       captureEvent(saved.firstTime ? 'pmf_claims_confirmed' : 'pmf_claims_edited', { groups: saved.setup.groups.length });
     },
     addConversation: async (input: Parameters<typeof api.addConversation>[1]) => {
       const ids = need();
       const read = await api.addConversation(ids.contextId, input);
+      assertCurrent(ids.contextId);
       keepRead(read);
       captureEvent('pmf_conversation_added', { kind: input.kind, found_through: input.person.foundThrough, suggested: read.items.length, quoted: read.items.filter((item) => item.origin === 'they_said').length, conversation_number: conversations.length + 1 });
       trackPrebuildLineageEvent('prebuild_evidence_collected', { validationContextId: ids.contextId, handoffId: scope?.originatingHandoffId, destinationTool: 'pmf_lab', artifactId: read.interview.id, evidenceType: 'founder_reported_interview' });
@@ -170,26 +206,36 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
       const ids = need();
       const read = await api.readAgain(ids.contextId, interviewId, fromPart);
       if (fromPart === 0 && read.readParts > 0) setItems((rows) => rows.filter((row) => row.interview_id !== interviewId || row.status !== 'suggested'));
+      assertCurrent(ids.contextId);
       keepRead(read);
       return read;
     },
     updatePerson: async (interviewId: string, person: api.ConversationPerson) => {
-      const { interview } = await api.updatePerson(need().contextId, interviewId, person);
+      const ids = need();
+      const { interview } = await api.updatePerson(ids.contextId, interviewId, person);
+      assertCurrent(ids.contextId);
       setConversations((rows) => upsert(rows, [interview]));
+      await recordVerdict(interviewId);
     },
     reviewItems: async (interviewId: string, edits: api.ItemEdit[]) => {
-      const saved = await api.updateItems(need().userId, edits);
+      const ids = need();
+      const saved = await api.updateItems(ids.userId, edits);
+      assertCurrent(ids.contextId);
       setItems((rows) => upsert(rows, saved));
       captureEvent('pmf_findings_reviewed', { accepted: saved.filter((item) => item.status === 'accepted').length, rejected: saved.filter((item) => item.status === 'rejected').length, quoted: saved.filter((item) => item.status === 'accepted' && item.origin === 'they_said').length });
       return recordVerdict(interviewId);
     },
     addItem: async (interviewId: string, item: Parameters<typeof api.addItem>[3]) => {
       const ids = need();
+      // Manual notes also go through review.
       const saved = await api.addItem(ids.userId, ids.contextId, interviewId, item);
+      assertCurrent(ids.contextId);
       setItems((rows) => upsert(rows, [saved]));
     },
     deleteConversation: async (interviewId: string) => {
-      await api.deleteConversation(need().userId, interviewId);
+      const ids = need();
+      await api.deleteConversation(ids.userId, interviewId);
+      assertCurrent(ids.contextId);
       setConversations((rows) => rows.filter((row) => row.id !== interviewId));
       setItems((rows) => rows.filter((row) => row.interview_id !== interviewId));
       await recordVerdict();
@@ -205,7 +251,6 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
       if (setup) { const saved = await api.saveSetup(ids.contextId, { ...setup, groups: [name] }, claims); setSetup(saved.setup); setClaims(saved.claims); }
       captureEvent('pmf_group_focused', { groups_before: setup?.groups.length ?? 0 });
       await reload();
-      await recordVerdict();
     },
   };
 }

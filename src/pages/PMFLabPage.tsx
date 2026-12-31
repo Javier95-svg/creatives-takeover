@@ -30,6 +30,7 @@ import { Standing } from '@/components/pmf/lab/Standing';
 import { placesFor, ThreeWays } from '@/components/pmf/lab/ThreeWays';
 import { useCustomerDiscovery } from '@/hooks/useCustomerDiscovery';
 import { useLeanStartupStore } from '@/store/leanStartupStore';
+import { followUpState } from '@/lib/pmfConversations';
 import { usePmfBooking } from '@/hooks/usePmfBooking';
 import { usePmfDecision } from '@/hooks/usePmfDecision';
 import { usePmfUserSurvey } from '@/hooks/usePmfUserSurvey';
@@ -98,10 +99,15 @@ export default function PMFLabPage() {
   const hubViewedRef = useRef(false);
   const linkedRef = useRef<string | null>(null);
 
+  const loadedProject = useRef<string | null>(null);
   const selectContext = (context: PrebuildValidationContext) => {
     setValidationContextId(context.id);
     setContextStartedAt(context.created_at);
     const next = new URLSearchParams(searchParams);
+    if (validationContextId && validationContextId !== context.id) {
+      setDemoProjectId(null); setDemoUrl(null); setDemoId(null); setOriginatingHandoffId(null);
+      for (const key of ['project','demo','handoff','lead','survey','analysis']) next.delete(key);
+    }
     next.set('context', context.id);
     if (context.icp_analysis_id) next.set('icp', context.icp_analysis_id);
     else next.delete('icp');
@@ -132,10 +138,11 @@ export default function PMFLabPage() {
   useEffect(() => {
     if (!user || projectContext.isLoading) return;
     let active = true;
+    loadedProject.current = null;
     setContexts(null);
     void listPrebuildContexts(user.id, projectContext.projectId)
-      .then((items) => { if (active) setContexts(items); })
-      .catch(() => { if (active) setContexts([]); });
+      .then((items) => { if (active) { loadedProject.current = projectContext.projectId ?? 'none'; setContexts(items); } })
+      .catch(() => { if (active) setContextOpenFailed(true); });
     return () => { active = false; };
   }, [user, projectContext.projectId, projectContext.isLoading]);
 
@@ -153,12 +160,12 @@ export default function PMFLabPage() {
   // (creating it if needed), and follow the project when the founder switches.
   // An explicit ?context= link is kept on first open.
   useEffect(() => {
-    if (!user || !hasAccess || icpParam || contexts === null || projectContext.isLoading) return;
+    if (!user || !hasAccess || contexts === null || projectContext.isLoading) return;
     const key = projectContext.projectId ?? 'none';
-    if (autoContextForRef.current === key) return;
+    if (loadedProject.current !== key || autoContextForRef.current === key) return;
     const firstOpen = autoContextForRef.current === null;
     autoContextForRef.current = key;
-    if (firstOpen && validationContextId) return;
+    if (firstOpen && (icpParam || validationContextId)) return;
     if (projectIcpId) {
       void ensurePrebuildContext({
         userId: user.id,
@@ -202,12 +209,13 @@ export default function PMFLabPage() {
     const loadContext = async () => {
       if (!validationContextId) return;
       const context = await getPrebuildContext(user.id, validationContextId);
+      if (!active) return;
       if (!context) {
         setValidationContextId(null);
         return;
       }
       setContextStartedAt(context.created_at);
-      const scopedIcpId = icpParam ?? context.icp_analysis_id;
+      const scopedIcpId = context.icp_analysis_id;
       const icpBase = supabase
         .from('icp_analysis_results')
         .select('id, target_audience, industry, business_description, analysis_data')
@@ -285,7 +293,10 @@ export default function PMFLabPage() {
   const { setup, conversations, view } = lab;
   const tested = Boolean(setup) && !problemClaimsOpen(Object.fromEntries(CLAIMS.map((key) => [key, view.result.claims[key].state])));
   // Findings nobody has checked yet come first: they are not counted until then.
-  const waiting = conversations.find((row) => lab.items.some((item) => item.interview_id === row.id && item.status === 'suggested'));
+  const waiting = conversations.find((row) => lab.items.some((item) => item.interview_id === row.id && (item.status === 'suggested' || (item.status === 'accepted' && (item.observation?.revision ?? 1) !== (setup?.revision ?? 1)))));
+  const booked = leadsApi.leads.find(l => l.status === 'interview_scheduled');
+  const due = leadsApi.leads.find(l => ['today','overdue'].includes(followUpState(l) ?? ''));
+  const nextLead = booked ?? due;
   const reviewId = reviewing?.id ?? null;
   const reviewed = conversations.find((row) => row.id === reviewId) ?? null;
 
@@ -318,7 +329,7 @@ export default function PMFLabPage() {
   useEffect(() => {
     if (lab.status !== 'ready') return;
     publishPulseToolState(pmfLabPulseState({
-      confirmed: Boolean(setup), customer: setup?.customer ?? null, conversations: conversations.length,
+      confirmed: Boolean(setup), customer: null, conversations: conversations.length,
       toCheck: lab.items.filter((item) => item.status === 'suggested').length, peopleToContact: leadsApi.leads.filter((lead) => lead.status === 'new' || lead.status === 'saved').length,
       verdict: verdictWord(view.result.verdict), firm: view.result.firm, confidence: view.result.confidence, missing: view.result.missing[0] ?? null,
       claims: CLAIMS.map((key) => `${CLAIM_TITLE[key]}: ${STATE_LABEL[view.result.claims[key].state].toLowerCase()}`),
@@ -504,17 +515,23 @@ export default function PMFLabPage() {
       <>
         {outcome}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-foreground">Testing <strong className="font-semibold">{setup.topic}</strong> with <strong className="font-semibold">{setup.customer}</strong></p>
+          <p className="text-foreground">Test {setup.revision ?? 1} · Testing <strong className="font-semibold">{setup.topic}</strong> with <strong className="font-semibold">{setup.customer}</strong></p>
           <Button type="button" variant="ghost" size="sm" onClick={() => setEditingSetup(true)}><Pencil className="mr-1.5 h-4 w-4" aria-hidden="true" />Change what you are testing</Button>
         </div>
 
+        {lab.syncFailed && <p role="alert">Changes saved. Workspace refresh failed. <Button variant="outline" onClick={() => void lab.recordVerdict()}>Retry refresh</Button></p>}
+        {!waiting && !reviewed && <aside className="rounded-xl border border-primary/50 bg-card p-4">
+          <strong>Next experiment</strong>
+          <p>{booked ? 'Prepare for your booked conversation or record what happened.' : due ? 'Follow up with the prospect who is due a reply.' : setup.payment && !view.result.claims.commitment.findingIds.length && tested ? `Test an actual offer at ${setup.payment.currency} ${setup.payment.amount}. Record a payment or refusal and who decided.` : view.result.missing[0] ?? (view.result.verdict === 'build' ? 'Test the smallest paid pilot with a target buyer.' : 'Check your decision against a new customer group.')}</p>
+          <Button type="button" variant="outline" onClick={() => { if (nextLead) setChosenLeadId(nextLead.id); scrollTo('pmf-next'); }}>{booked ? 'Open booked conversation' : due ? 'Open follow-up' : 'Prepare the interview or add notes'}</Button>
+        </aside>}
         {waiting && !reviewed && (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
             <p>What {waiting.interviewee_name} told you is not counted yet.</p>
             <Button type="button" onClick={() => openReview(waiting.id)}>Check it now</Button>
           </div>
         )}
-        {reviewed && <FindingsReview lab={lab} conversation={reviewed} left={reviewing?.left ?? null} onReadRest={readRest} onClose={() => { setReviewing(null); scrollTo('pmf-standing'); }} />}
+        {reviewed && <FindingsReview key={reviewed.id} lab={lab} conversation={reviewed} left={reviewing?.left ?? null} onReadRest={readRest} onClose={() => { setReviewing(null); scrollTo('pmf-standing'); }} />}
 
         <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
           <NextConversation key={validationContextId} lab={lab} setup={setup} leadsApi={leadsApi} chosenId={chosenLeadId} onChoose={setChosenLeadId}
@@ -528,7 +545,7 @@ export default function PMFLabPage() {
         <Patterns lab={lab} />
 
         <div id="pmf-people" className="scroll-mt-28 space-y-6">
-          <ThreeWays key={`ways-${validationContextId}`} setup={setup} leads={leadsApi.leads} interviews={conversations.length} search={search} onPeopleFound={leadsApi.reload}
+          <ThreeWays key={`ways-${validationContextId}`} setup={setup} leads={leadsApi.leads} interviews={view.result.targetPeople} search={search} onPeopleFound={leadsApi.reload}
             onWrite={(leadId) => { setChosenLeadId(leadId); scrollTo('pmf-next'); }} onAddPeople={() => scrollTo('pmf-add-people')}
             onAskPlaces={() => { setAsking(true); scrollTo('pmf-place-asks'); }} onSeeAll={() => scrollTo('pmf-list')}
             asking={asking && <PlaceAsks contextId={validationContextId} setup={setup} places={placesFor(setup, search.discovery?.engine === 2 ? search.discovery.communities : undefined)}

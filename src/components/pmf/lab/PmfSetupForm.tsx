@@ -8,7 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { PmfDecision } from '@/hooks/usePmfDecision';
 import { suggestSetup } from '@/lib/pmfLab';
-import { buildClaims, CLAIM_TITLE, type Claim } from '../../../../supabase/functions/_shared/pmf-claims';
+import { mentionsPrice, buildClaims, CLAIM_TITLE, type Claim } from '../../../../supabase/functions/_shared/pmf-claims';
 import { Card, Heading } from './shared';
 
 /**
@@ -27,6 +27,14 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
     const standard = buildClaims(lab.setup);
     return Object.fromEntries(lab.claims.filter((claim) => standard.find((item) => item.key === claim.key)?.statement !== claim.statement).map((claim) => [claim.key, claim.statement]));
   });
+  const [focus, setFocus] = useState<Claim['key']>(lab.setup?.focus ?? 'problem');
+  const [buyer,setBuyer] = useState(lab.setup?.buyer ?? '');
+  const [window,setWindow] = useState(lab.setup?.window ?? '');
+  const [behavior,setBehavior] = useState(lab.setup?.behavior ?? '');
+  const [eventType,setEventType] = useState(lab.setup?.requiredEvent ?? '');
+  const [amount, setAmount] = useState(String(lab.setup?.payment?.amount ?? ''));
+  const [currency, setCurrency] = useState(lab.setup?.payment?.currency ?? 'USD');
+  const [disproof, setDisproof] = useState<Record<string,string>>(Object.fromEntries(lab.claims.map(c => [c.key,c.disproof])));
   const [from, setFrom] = useState<string[]>([]);
   const [loading, setLoading] = useState(!lab.setup);
   const [saving, setSaving] = useState(false);
@@ -52,11 +60,15 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
+    if (!amount && (eventType === 'paid' || mentionsPrice(edited.commitment ?? ''))) {
+      toast.error('Set the minimum payment and currency to test your price claim.');
+      return;
+    }
     setSaving(true);
     try {
       await lab.saveSetup(
-        { customer, problem, topic, groups: groups.split(',').map((item) => item.trim()).filter(Boolean), bookingUrl: bookingUrl.trim() || undefined },
-        claims.map((claim) => ({ ...claim, statement: edited[claim.key] ?? claim.statement })),
+        { customer, problem, topic, focus, buyer, window, behavior, requiredEvent: amount ? 'paid' : eventType === 'pilot' || eventType === 'other' ? eventType : undefined, revision: lab.setup?.revision ?? 1, payment: amount ? { amount: Number(amount), currency } : undefined, groups: groups.split(',').map((item) => item.trim()).filter(Boolean), bookingUrl: bookingUrl.trim() || undefined },
+        claims.map((claim) => ({ ...claim, disproof: disproof[claim.key] ?? claim.disproof, statement: edited[claim.key] ?? claim.statement })),
       );
       onDone();
     } catch (error) {
@@ -100,6 +112,25 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
           </div>
         </div>
         {ready && (
+          <><label className="block">Which assumption is riskiest?
+            <select className="block w-full rounded border bg-background p-2" value={focus} onChange={e => setFocus(e.target.value as Claim['key'])}>
+              {claims.map(c => <option key={c.key} value={c.key}>{CLAIM_TITLE[c.key]}</option>)}
+            </select>
+          </label>
+          <details className="space-y-2">
+            <summary className="cursor-pointer">Define the buyer, time window and action</summary>
+            <label className="block">Who decides?<input className="block w-full rounded border bg-background p-2" maxLength={90} value={buyer} onChange={e => setBuyer(e.target.value)} placeholder="Unknown"/></label>
+            <label className="block">Time window<input className="block w-full rounded border bg-background p-2" maxLength={80} value={window} onChange={e => setWindow(e.target.value)} placeholder="e.g. Within 30 days of the offer"/></label>
+            <label className="block">Required evidence<select className="block w-full rounded border bg-background p-2" disabled={!!amount} value={amount ? 'paid' : eventType} onChange={e => setEventType(e.target.value)}>
+              <option value="">Any concrete commitment beyond a meeting</option><option value="paid">Actual payment</option><option value="pilot">Started a pilot</option><option value="other">Another costly action</option>
+            </select></label>
+            <label className="block">What must they actually do?<input className="block w-full rounded border bg-background p-2" maxLength={160} required={!amount && eventType === 'other'} value={behavior} onChange={e => setBehavior(e.target.value)} placeholder="e.g. Move their active project into the pilot"/></label>
+          </details>
+          <label className="block">Minimum actual payment for a positive commitment (optional)
+            <input className="ml-2 w-28 rounded border bg-background p-2" type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
+            <input aria-label="Currency" className="ml-2 w-20 rounded border bg-background p-2" required={!!amount} pattern="[A-Z]{3}" maxLength={3} value={currency} onChange={e => setCurrency(e.target.value.toUpperCase())} />
+          </label>
+          <p className="text-sm">Changing your customer, problem, claims, disproof or price starts a new test. Review prior findings again to include them. For price claims, enter the minimum above.</p>
           <details className="group border-t border-border/70 pt-4" open={Boolean(lab.setup)}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-foreground">
               The five claims your interviews will test<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
@@ -108,12 +139,14 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
               {claims.map((claim) => (
                 <li key={claim.key} className="space-y-1.5">
                   <Label htmlFor={`pmf-claim-${claim.key}`}>{CLAIM_TITLE[claim.key]}</Label>
-                  <Textarea id={`pmf-claim-${claim.key}`} rows={2} maxLength={240} value={edited[claim.key] ?? claim.statement} onChange={(event) => setEdited((current) => ({ ...current, [claim.key]: event.target.value }))} />
-                  <p className="text-sm text-muted-foreground">Proved wrong if: {claim.disproof}</p>
+                  <Textarea id={`pmf-claim-${claim.key}`} rows={2} minLength={10} required maxLength={240} value={edited[claim.key] ?? claim.statement} onChange={(event) => setEdited((current) => ({ ...current, [claim.key]: event.target.value }))} />
+                  <label className="block text-sm">Proved wrong if
+                    <Textarea minLength={10} required maxLength={240} value={disproof[claim.key] ?? claim.disproof} onChange={e => setDisproof({...disproof,[claim.key]:e.target.value})} />
+                  </label>
                 </li>
               ))}
             </ol>
-          </details>
+          </details></>
         )}
         <div className="flex flex-wrap gap-3">
           <Button type="submit" size="lg" disabled={!ready || saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{lab.setup ? 'Save changes' : 'Start testing this'}</Button>
