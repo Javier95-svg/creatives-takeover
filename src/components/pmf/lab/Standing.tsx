@@ -1,11 +1,14 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, ChevronDown, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { Button } from '@/components/ui/button';
 import type { PmfDecision } from '@/hooks/usePmfDecision';
+import { Textarea } from '@/components/ui/textarea';
+import type { VerdictEntry } from '@/lib/pmfLab';
 import { getPmfDecisionAction } from '@/lib/pmfDecisionAction';
+import { suggestedNote } from '@/lib/pmfHandover';
 import { cn } from '@/lib/utils';
 import { CLAIM_TITLE, type PmfSetup } from '../../../../supabase/functions/_shared/pmf-claims';
 import { explainVerdict, verdictWord, type EvidenceItem } from '../../../../supabase/functions/_shared/pmf-findings';
@@ -51,10 +54,46 @@ function Claim({ claimKey, statement, disproof, items, result, names }: {
   );
 }
 
-const whatIfText = (change: WhatIf, several: boolean) => {
-  const who = several ? change.group : 'customers';
-  return `${change.people} additional ${who} via ${change.source} give strong, quoted evidence ${change.answer === 'yes' ? 'for' : 'against'} ${change.claim} alone`;
+const CHANNEL: Record<string, string> = { network: 'people you know', referral: 'introductions', demo: 'your demo', event: 'events', community: 'online communities', research: 'research' };
+const BACKS: Record<ClaimKey, string> = {
+  problem: 'the problem is real', priority: 'they already act on it', gap: 'what they use today falls short', commitment: 'they will give something up', fit: 'your answer fits',
 };
+const listed = (items: string[]) => items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+
+/** Each line names every claim the imagined people speak to, so nobody reads one answer as enough. */
+const whatIfText = (change: WhatIf, several: boolean) => {
+  const one = change.people === 1;
+  const who = several ? `more ${one ? 'person' : 'people'} from ${change.group}` : `more ${one ? 'customer' : 'customers'}`;
+  return `${change.people} ${who}, found through ${listed(change.sources.map((source) => CHANNEL[source] ?? source))}, ${one ? 'gives' : 'give'} strong proof ${change.answer === 'yes' ? 'that' : 'against the claim that'} ${listed(change.claims.map((claim) => BACKS[claim]))}`;
+};
+
+/** ICP Builder and MVP Builder only learn what the founder writes and approves here. */
+function HandoffNote({ lab, entry, tool, suggestion }: { lab: PmfDecision; entry: VerdictEntry; tool: string; suggestion: string }) {
+  const shared = typeof entry.analysis_data.sharedNote === 'string' ? entry.analysis_data.sharedNote : '';
+  const [note, setNote] = useState(shared || suggestion);
+  const [busy, setBusy] = useState(false);
+  const [touched, setTouched] = useState(false);
+  useEffect(() => { if (!touched) setNote(shared || suggestion); }, [shared, suggestion, touched]);
+  const save = (value: string) => {
+    setBusy(true);
+    lab.shareNote(entry.id, value).then(() => { setTouched(false); toast.success(value ? `${tool} will use this text.` : `${tool} will not get this text.`); })
+      .catch((error) => toast.error(error instanceof Error ? error.message : 'Could not save. Try again.')).finally(() => setBusy(false));
+  };
+  return (
+    <details className="group mt-5 rounded-xl border border-border/70 p-4" open={!shared}>
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-x-2 font-medium text-foreground">
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+        <span className="flex min-w-0 flex-wrap gap-x-2">What {tool} should know<span className="font-normal text-muted-foreground">{shared ? 'Shared' : 'Not shared yet'}</span></span>
+      </summary>
+      <label htmlFor="pmf-handoff-note" className="mt-2 block text-sm text-muted-foreground">Your conversations stay private. {tool} only gets the verdict{entry.analysis_data.focus ? ', the group' : ''} and the text you share here. Remove names and anything private.</label>
+      <Textarea id="pmf-handoff-note" className="mt-2" rows={4} maxLength={600} value={note} placeholder="e.g. They keep a paper list because their booking tool cannot refill a slot." onChange={(event) => { setTouched(true); setNote(event.target.value); }} />
+      <div className="mt-3 flex flex-wrap gap-3">
+        <Button type="button" variant="outline" disabled={busy || !note.trim() || note.trim() === shared} onClick={() => save(note.trim())}>{busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Share with {tool}</Button>
+        {shared && <Button type="button" variant="ghost" disabled={busy} onClick={() => save('')}>Stop sharing</Button>}
+      </div>
+    </details>
+  );
+}
 
 /** The verdict, why, and what would change it. All of it follows from the saved findings. */
 export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome }: {
@@ -67,6 +106,7 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
   const action = result.verdict !== 'none' && latest ? getPmfDecisionAction({
     analysisId: latest.id, decision: result.verdict, firm: result.firm, focus: result.focus, nextExperiment: result.missing[0], validationContextId: contextId, icpAnalysisId,
   }) : null;
+  const suggestion = useMemo(() => suggestedNote(result, lab.eligible, lab.conversations.map((row) => row.interviewee_name)), [result, lab.eligible, lab.conversations]);
   const weakest = result.checks ? (Object.keys(CHECK) as Array<keyof typeof CHECK>).filter((key) => result.checks![key] === result.confidence) : [];
   const status = result.verdict === 'none' ? `${lab.conversations.length} ${lab.conversations.length === 1 ? 'conversation' : 'conversations'}`
     : `${result.firm ? 'Firm' : 'Provisional'} · ${result.confidence![0].toUpperCase()}${result.confidence!.slice(1)} confidence`;
@@ -82,7 +122,7 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
         {result.confidence && result.confidence !== 'high' && <p className="mt-2 text-sm text-muted-foreground">Confidence is {result.confidence} because of the {weakest.map((key) => CHECK[key]).join(' and the ')}.</p>}
         {(action || (result.verdict === 'narrow' && result.focus)) && (
           <div className="mt-5 flex flex-wrap gap-3">
-            {result.verdict === 'narrow' && result.focus && <Button type="button" disabled={focusing} onClick={() => {
+            {result.verdict === 'narrow' && result.focus && <Button type="button" className="h-auto min-h-11 max-w-full whitespace-normal py-2.5 text-left" disabled={focusing} onClick={() => {
               setFocusing(true);
               lab.focusOn(result.focus!).then(() => toast.success(`You are now testing only ${result.focus}. The other conversations stay in your history.`))
                 .catch((error) => toast.error(error instanceof Error ? error.message : 'Could not narrow. Try again.')).finally(() => setFocusing(false));
@@ -92,6 +132,7 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
               : <Button asChild variant={result.verdict === 'narrow' ? 'outline' : 'default'}><Link to={action.route}>{action.ctaLabel}<ArrowRight className="ml-2 h-4 w-4" aria-hidden="true" /></Link></Button>)}
           </div>
         )}
+        {latest && ['build', 'narrow', 'pivot'].includes(result.verdict) && <HandoffNote key={latest.id} lab={lab} entry={latest} tool={result.verdict === 'build' ? 'MVP Builder' : 'ICP Builder'} suggestion={suggestion} />}
         <div className="mt-6">
           {CLAIMS.map((key) => {
             const claim = lab.claims.find((item) => item.key === key);
@@ -105,7 +146,7 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
         {lab.conversations.length > 0 && changes.length > 0 && (
           <dl className="mt-5 divide-y divide-border/70 border-t border-border/70">
             {changes.slice(0, 4).map((change) => (
-              <div key={`${change.group}-${change.claim}-${change.answer}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
+              <div key={`${change.group}-${change.claims.join('-')}-${change.answer}`} className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 py-3">
                 <dt className="text-muted-foreground">{whatIfText(change, groups.length > 1)}</dt>
                 <dd className="font-semibold text-foreground">{change.verdict === 'narrow' && change.focus ? `Narrow to ${change.focus}` : verdictWord(change.verdict)} {change.firm ? '(firm)' : '(provisional)'}</dd>
               </div>

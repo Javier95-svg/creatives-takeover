@@ -4,7 +4,7 @@
  */
 import type { PmfSetup } from '../../supabase/functions/_shared/pmf-claims.ts';
 import { reviewed, compareGroups, personKey, toVerdictInput, type ConversationRow, type EvidenceItem } from '../../supabase/functions/_shared/pmf-findings.ts';
-import { decideVerdict, STRENGTH, type ClaimKey, type Verdict } from '../../supabase/functions/_shared/pmf-verdict.ts';
+import { decideVerdict, STRENGTH, type ClaimKey, type Verdict, type VerdictResult } from '../../supabase/functions/_shared/pmf-verdict.ts';
 
 export interface HandoverInput { setup: PmfSetup; conversations: ConversationRow[]; items: EvidenceItem[] }
 
@@ -47,6 +47,25 @@ export function winningCustomer({ setup, conversations, items }: HandoverInput):
 
 export const segmentText = (customer: Pick<WinningCustomer, 'group'>, setup: PmfSetup) =>
   setup.topic === 'this problem' ? `${customer.group}: ${setup.problem}` : `${customer.group} who deal with ${setup.topic}`;
+
+/**
+ * A first draft of what the next tool may read. The founder edits and approves
+ * it; without that, nothing from the conversations leaves PMF Lab.
+ */
+export function suggestedNote(result: Pick<VerdictResult, 'verdict' | 'focus' | 'claims'>, items: readonly EvidenceItem[], names: readonly string[]): string {
+  const hidden = [...new Set(names.flatMap((name) => [name.trim(), ...name.trim().split(/\s+/)]))].filter((name) => name.length > 2).sort((a, b) => b.length - a.length);
+  const withoutNames = (value: string) => hidden.reduce((text, name) =>
+    text.replace(new RegExp(`(?<![\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}])`, 'giu'), 'a customer'), value);
+  const said = (claim: ClaimKey, supports: boolean) => [...new Set(items.filter((item) => item.claim === claim && item.supports === supports && STRENGTH[item.strength] >= STRENGTH.example)
+    .sort((a, b) => STRENGTH[b.strength] - STRENGTH[a.strength]).map((item) => `- ${withoutNames(item.statement).slice(0, 140)}`))].slice(0, 3);
+  const block = (title: string, lines: string[]) => (lines.length ? `${title}\n${lines.join('\n')}` : '');
+  const missing = block('What they lack today:', said('gap', true));
+  const parts = result.verdict === 'narrow' ? [`The strongest evidence comes from ${withoutNames(result.focus ?? 'one group')}.`, missing]
+    : result.verdict === 'pivot' ? [result.focus ? `They describe a different problem: ${withoutNames(result.focus)}.`
+      : block('What held it back:', (['gap', 'commitment', 'fit'] as ClaimKey[]).filter((key) => ['rejected', 'mixed'].includes(result.claims[key].state)).flatMap((key) => said(key, false)).slice(0, 3))]
+    : [missing];
+  return parts.filter(Boolean).join('\n').slice(0, 600);
+}
 
 const NOTE = 'From PMF Lab interviews';
 /** Discard legacy automatically appended interview text before a draft is sent. */

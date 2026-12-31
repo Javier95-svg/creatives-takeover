@@ -1,4 +1,4 @@
-import { exclusion, type Observation } from '../../../../supabase/functions/_shared/pmf-findings';
+import { exclusion, inTest, type Observation } from '../../../../supabase/functions/_shared/pmf-findings';
 import { useEffect, useState } from 'react';
 import { Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -54,11 +54,13 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
     try { await work(); } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not save. Try again.'); } finally { setBusy(null); }
   };
   const revision = lab.setup?.revision ?? 1;
-  const pending = items.some(i => !dropped.has(i.id) && (i.status === 'suggested' || drafts[i.id] || (i.observation?.revision ?? 1) !== revision || (i.origin === 'ai_reading' && !i.observation?.verified))
+  const pending = items.some(i => !dropped.has(i.id) && (i.status === 'suggested' || drafts[i.id] || !inTest(i, lab.setup) || ((i.origin === 'ai_reading' || revision > 1) && !i.observation?.verified))
     && !drafts[i.id]?.observation?.verified);
   const save = () => run('save', async () => {
     const before = lab.view.result.verdict;
-    const answer = await lab.reviewItems(conversation.id, items.map((item) => ({ id: item.id, ...drafts[item.id], status: dropped.has(item.id) ? 'rejected' : 'accepted' })));
+    // What was already kept and not touched needs no second save.
+    const touched = items.filter((item) => item.status !== 'accepted' || drafts[item.id] || dropped.has(item.id));
+    const answer = await lab.reviewItems(conversation.id, touched.map((item) => ({ id: item.id, ...drafts[item.id], status: dropped.has(item.id) ? 'rejected' : 'accepted' })));
     if (!answer) { toast.error('Findings saved. Retry the workspace refresh.'); onClose(); return; }
     toast.success(answer.result.verdict !== before ? `The verdict is now: ${verdictWord(answer.result.verdict)}.` : 'Saved. Your evidence is up to date.');
     onClose();
@@ -111,7 +113,7 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
                     <label>What happened?
                       <select className="block w-full rounded border bg-background p-2" value={obs.event ?? ''} onChange={e => patch({}, {event:e.target.value as Observation['event']})}>
                         <option value="">Unknown</option><option value="paid">Paid for this offer</option><option value="declined">Refused this offer</option>
-                        <option value="booked">Booked meeting</option><option value="pilot">Started pilot</option><option value="intention">Expressed interest only</option><option value="other">Other action</option>
+                        <option value="booked">Booked meeting</option><option value="pilot">Started pilot</option><option value="intention">Expressed interest only</option><option value="other">Signed, introduced the person who decides, or gave up something else</option>
                       </select>
                     </label>
                     <label>Theme · use the same name to merge<Input maxLength={60} value={shown.theme ?? ''} onChange={e => patch({theme:e.target.value.toLowerCase() || null})}/></label>
@@ -124,7 +126,7 @@ export function FindingsReview({ lab, conversation, left, onReadRest, onClose }:
                   </div>
                 </details>
                 {reason && <p className="font-medium">Excluded · {reason}</p>}
-                <label className="flex gap-2"><input type="checkbox" checked={obs.revision === revision && !!obs.verified} onChange={e => patch({}, {verified:e.target.checked})}/>
+                <label className="flex gap-2"><input type="checkbox" checked={inTest(shown, lab.setup) && !!obs.verified} onChange={e => patch({}, {verified:e.target.checked})}/>
                   I checked the speaker, meaning and event against this test. Unmet criteria stay excluded.</label>
               </div>}
               {editing === item.id && !out && <div className="pl-6"><ClaimFields id={`pmf-item-${item.id}`} value={shown} onChange={value => patch({claim:value.claim, strength:value.strength, supports:value.supports})} /></div>}

@@ -7,6 +7,8 @@ import { CLAIMS, type ClaimKey, type ClaimState } from './pmf-verdict.ts';
 
 export interface PmfSetup {
   revision?: number;
+  /** Earlier versions of this same test. Their findings still count, except about commitment. Set by the database. */
+  alsoFrom?: number[];
   hypotheses?: Claim[];
   focus?: ClaimKey;
   buyer?: string;
@@ -86,6 +88,19 @@ export function cleanClaims(value: unknown, setup: PmfSetup): Claim[] {
     const disproof = text(edited?.disproof, 240);
     return { key: claim.key, statement: statement.length >= 10 ? statement : claim.statement, disproof: disproof.length >= 10 ? disproof : claim.disproof };
   });
+}
+
+/** What an edit does to the evidence. Mirrors pmf_save_test, so the page can say it before saving. */
+export function testChange(current: PmfSetup, next: PmfSetup, claims: readonly Claim[]): { changed: boolean; terms: boolean } {
+  const clean = cleanSetup(next);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+  const pay = (setup: PmfSetup) => setup.payment ? [Number(setup.payment.amount), setup.payment.currency] : null;
+  const wanted = (setup: PmfSetup) => setup.payment ? 'paid' : setup.requiredEvent;
+  const terms = !same(pay(current), pay(next)) || !same(wanted(current), wanted(next));
+  const before = current.hypotheses ?? buildClaims(current);
+  const wording = (['customer', 'problem', 'topic', 'buyer', 'window', 'behavior'] as const).some((key) => !same(current[key], clean?.[key]))
+    || cleanClaims(claims, clean ?? current).some((claim) => { const old = before.find((item) => item.key === claim.key); return old?.statement !== claim.statement || old?.disproof !== claim.disproof; });
+  return { changed: terms || wording, terms };
 }
 
 export interface Question { claim: ClaimKey | 'close'; text: string; provesWrong?: boolean }

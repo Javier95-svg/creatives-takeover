@@ -1,7 +1,7 @@
 /** What a search looks for, in words a source can use. No server imports: tests load it. */
 import { describeCountries } from "../../../../src/lib/researchCountries.ts";
 import type { PmfSetup } from "../pmf-claims.ts";
-import { guessKind, isSensitive, KIND_LABEL, type CustomerKind } from "./kinds.ts";
+import { guessKind, isHarmful, isSensitive, KIND_LABEL, type CustomerKind } from "./kinds.ts";
 
 /** What a source needs to know. No name, email or idea of the founder. */
 export interface SearchBrief {
@@ -25,18 +25,33 @@ export const whereText = (brief: Pick<SearchBrief, "countries">) => (brief.count
 const list = (value: unknown, max: number, length: number) => (Array.isArray(value) ? value : [])
   .map((item) => (typeof item === "string" ? item.replace(/\s+/g, " ").trim().slice(0, length) : "")).filter((item) => item.length > 2).slice(0, max);
 
-// Both an explicit model decision and an independent professional signal are
-// required. Unknown languages or ambiguous audiences still get places.
+const plain = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
+/** Never searched by name, wherever the words appear in who we look for. */
+const NEVER = /\b(minors?|teens?|teenagers?|underage|under.?18s?|high.?school(ers)?|schoolchildren|adolescen\w*|menores?|mineurs?|schuler\w*|minderjahrig\w*|newlyweds?|recien casados|personas con|diabet\w*|sexual\w*|deudas?|endeudad\w*|abuso|violencia|depresion|ansiedad|discapacidad|inmigrantes?|immigrants?|migrants?)\b|\b(?:[1-9]|1[0-7])[- ](?:year[- ]olds?|years old|anos)\b/;
+/** Private people, when the phrase is about them: "students at a university", not "student housing managers". */
+const PRIVATE_PERSON = new RegExp('\\b(students?|children|child|kids?|ninos?|ninas?|estudiantes?|alumnos?|enfants?|etudiants?|studenten|patients?|pacientes?|consumers?|consumidores?|people|persons?|individuals?|personas?|users?|adults?|women|men|parents?|padres|madres|mothers?|fathers?|moms?|dads?|families|familias|gamers?|travell?ers?|tourists?|renters?|tenants?|retirees|pensioners|job.?seekers?|hobbyists?|runners?|cyclists?|(pet|cat|dog|home|car) owners?|home.?buyers?)'
+  + "(?=\\s*$|\\s*[,;.()/]|\\s+(who|with|without|in|at|from|of|and|or|that|under|aged|over|on|for|to|looking|seeking|trying|living|que|con|de|en|y|qui|avec|mit|und)\\b)");
+/** "Student founders" and "kid entrepreneurs" may be young, whatever the job. */
+const YOUNG_WORKER = /\b(students?|kids?|child|young)\s+(founders?|entrepreneurs?|developers?|programmers?|creators?|coders?|artists?|influencers?|youtubers?|owners?)\b/;
+const RUNS_SOMETHING = /\b(people|persons?|individuals?|women|men|adults?|personas?|parents?|mothers?|fathers?)\s+(who|that|que)\s+(own|run|manage|lead|work|teach|sell|build|operate|dirigen|gestionan|trabajan)\b/;
+
+/**
+ * Names need two yeses: the model says plainly that these are adults known for
+ * their work, and nothing in who we look for says otherwise. Any profession
+ * passes, because no list of jobs is ever complete. The problem's own words do
+ * not decide who the person is: a dentist may talk about patients.
+ */
 export function permitsNames(answer: Record<string, unknown> | null, setup: PmfSetup, group: string | null): boolean {
   if (!answer || answer.sensitive !== false || answer.professionalAdults !== true ||
       typeof answer.kind !== 'string' || !['job_role', 'software', 'local_owner', 'founder_creator'].includes(answer.kind)) return false;
-  const audience = [setup.customer, group].filter(Boolean).join(' ');
-  const generated = [answer.roles, answer.companyQueries, answer.hnQueries, answer.organisation]
-    .flat().filter((v): v is string => typeof v === 'string');
-  const text = [audience, setup.problem, setup.topic, ...generated].join(' ').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase();
-  if (isSensitive(text) || guessKind(audience) === 'consumer') return false;
-  if (/\b(minors?|children|kids?|teens?|teenagers?|under.?18|students?|high.school|underage|schoolchildren|adolescen\w*|menores?|ninos?|ninas?|estudiantes?|enfants?|mineurs?|schuler|minderjahrig\w*|newlyweds|consumidores?|pacientes?|personas con|diabet\w*|salud|health|medical|religio\w*|sexual\w*|deuda\w*|debt|abuso|violencia|depresion|ansiedad|discapacidad|inmigrantes?)\b|\b(?:[1-9]|1[0-7])[- ](?:year[- ]olds?|years old|anos)\b/.test(text)) return false;
-  return /\b(owners?|managers?|directors?|founders?|developers?|engineers?|programmers?|designers?|operators?|administrators?|consultants?|accountants?|retailers?|entrepreneurs?|freelancers?|marketers?|creators?|professionals?|executives?|ceos?|ctos?|sysadmins?|gerentes?|directores?|fundadores?|empresarios?|desarrolladores?|ingenieros?|propietarios?)\b/i.test(group || setup.customer);
+  const words = (...values: unknown[]) => values.flat().filter((value): value is string => typeof value === 'string' && value.trim() !== '').map(plain);
+  const who = words(setup.customer, group, answer.roles);
+  const looked = words(answer.companyQueries, answer.hnQueries, answer.organisation);
+  // These checks read Latin letters only. Anything else keeps the places.
+  if (who.some((text) => /[^\p{Script=Latin}\p{Script=Common}]/u.test(text))) return false;
+  if (isSensitive(...who) || isHarmful(setup.problem, setup.topic, ...looked)) return false;
+  if ([...who, ...looked].some((text) => NEVER.test(text))) return false;
+  return !who.some((text) => YOUNG_WORKER.test(text) || (PRIVATE_PERSON.test(text) && !RUNS_SOMETHING.test(text)));
 }
 
 /** The AI's plan with every gap filled by code, so a search runs even when no model answers. */
@@ -48,7 +63,7 @@ export function toBrief(answer: Record<string, unknown> | null, setup: PmfSetup,
   return {
     namesAllowed: permitsNames(answer, setup, group),
     // Either one is enough: a wrong "sensitive" costs a few names, a missed one could hurt somebody.
-    sensitive: answer?.sensitive === true || isSensitive(customer, setup.problem, setup.topic),
+    sensitive: answer?.sensitive === true || isSensitive(customer) || isHarmful(setup.problem, setup.topic),
     brief: {
       customer, problem: setup.problem, topic: setup.topic, kind, countries,
       roles: roles.length ? roles : [customer.replace(/s$/i, "")],

@@ -11,7 +11,8 @@ const says = { problem:'+active', priority:'+active', gap:'+active', commitment:
 test('a dissenting second channel cannot unlock Build', () => {
   const { people, findings } = buildCase([{ n:12, source:'referral', says }, { n:1, source:'event', says:{problem:'-active'} }]);
   assert.notEqual(decideVerdict(people,findings).verdict,'build');
-  assert.ok(whatWouldChange(people, findings,'Main group').every(x => x.source === 'referral' && x.verdict !== 'build'));
+  // One claim from the same channel never unlocks it. The combined route may, and says it needs another channel.
+  assert.ok(whatWouldChange(people, findings,'Main group').every(x => x.claims.length === 1 ? x.source === 'referral' && x.verdict !== 'build' : x.sources.some(s => s !== 'referral')));
 });
 test('incentives or friends alone never make a firm decision', () => {
   for (const flag of ['friendOrFamily','paidToTalk']) {

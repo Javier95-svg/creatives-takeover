@@ -6,7 +6,7 @@
 import { mentionsPrice } from './pmf-claims.ts';
 import { decideVerdict, STRENGTH, type ClaimKey, type ClaimState, type Finding, type Person, type Strength, type VerdictResult, CLAIMS } from './pmf-verdict.ts';
 
-export const RULES_VERSION = '2026-12-31.1';
+export const RULES_VERSION = '2026-12-31.2';
 export type FindingClaim = Finding['claim'];
 export type FindingOrigin = 'they_said' | 'you_reported' | 'ai_reading';
 export type FindingStatus = 'suggested' | 'accepted' | 'rejected';
@@ -194,9 +194,15 @@ export const inOrder = <T extends Pick<ConversationRow, 'talked_on' | 'created_a
   [...rows].sort((a, b) => (a.talked_on ?? a.created_at.slice(0, 10)).localeCompare(b.talked_on ?? b.created_at.slice(0, 10))
     || a.created_at.localeCompare(b.created_at));
 
+/** Does this finding belong to what is being tested now? New terms ask only for the commitments again. */
+export function inTest(item: Pick<EvidenceItem, 'claim' | 'observation'>, setup?: import('./pmf-claims.ts').PmfSetup | null): boolean {
+  const from = item.observation?.revision ?? 1;
+  return from === (setup?.revision ?? 1) || (item.claim !== 'commitment' && Boolean(setup?.alsoFrom?.includes(from)));
+}
+
 export function exclusion(item: EvidenceItem, setup?: import('./pmf-claims.ts').PmfSetup | null): string | null {
   const o = item.observation;
-  if ((o?.revision ?? 1) !== (setup?.revision ?? 1)) return 'From another test. Recheck the source for this claim.';
+  if (!inTest(item, setup)) return 'From another test. Recheck the source for this claim.';
   if ((item.origin === 'ai_reading' || (setup?.revision ?? 1) > 1) && !o?.verified) return 'Check the speaker, context and exact claim.';
   if (o?.event === 'intention') return 'Intent alone is insufficient.';
   if (item.claim === 'commitment') {
@@ -211,9 +217,13 @@ export function exclusion(item: EvidenceItem, setup?: import('./pmf-claims.ts').
     return 'Set a minimum payment and currency in setup.';
   if (item.claim === 'commitment' && setup?.payment) {
     const { amount, currency } = setup.payment;
-    if (!o?.verified || o.currency !== currency || !Number.isFinite(o.amount) || (o.amount ?? 0) < amount
-        || o.event !== (item.supports ? 'paid' : 'declined'))
-      return 'Requires an actual payment or explicit refusal at ' + currency + ' ' + amount + ' or higher.';
+    const price = currency + ' ' + amount;
+    const given = Number.isFinite(o?.amount) ? o!.amount! : 0;
+    if (!o?.verified || o.currency !== currency || given <= 0 || o.event !== (item.supports ? 'paid' : 'declined'))
+      return item.supports ? 'Requires an actual payment of ' + price + ' or more.' : 'Requires an explicit refusal at ' + price + ' or less.';
+    // Paying more proves they would pay this. Refusing more proves nothing about this price; refusing less does.
+    if (item.supports && given < amount) return 'They paid less than the ' + price + ' you are testing.';
+    if (!item.supports && given > amount) return 'They refused a higher price. That says nothing about ' + price + '.';
   }
   return null;
 }
@@ -281,13 +291,15 @@ export const verdictSignature = (result: VerdictResult) => JSON.stringify([
   RULES_VERSION, result.verdict, Boolean(result.focus), result.firm, result.confidence, CLAIMS.map((key) => result.claims[key].state)]);
 
 /** Keep free text and segment labels in the founder's private evidence view. */
-export function verdictRecord(result: VerdictResult, _items: readonly EvidenceItem[], _customer: string, now: string) {
+export function verdictRecord(result: VerdictResult, _items: readonly EvidenceItem[], _customer: string, now: string, groups: readonly string[] = []) {
+  // Only a group the founder named in the setup leaves the evidence view by itself. Anything else needs their approval.
+  const focus = result.verdict === 'narrow' ? groups.find((group) => group.trim().toLowerCase() === result.focus?.trim().toLowerCase()) ?? null : null;
   const summary = result.verdict === 'narrow' ? 'A narrower group merits a separate test.'
     : result.focus ? 'Test the alternative problem identified in PMF Lab.'
     : explainVerdict(result, 'target customers');
   return {
     decision: result.verdict, verdictLabel: verdictWord(result.verdict), rulesVersion: RULES_VERSION,
-    firm: result.firm, confidence: result.confidence, checks: result.checks, focus: null,
+    firm: result.firm, confidence: result.confidence, checks: result.checks, focus,
     claims: Object.fromEntries(CLAIMS.map((key) => [key, { state: result.claims[key].state, people: result.claims[key].people, share: Math.round(result.claims[key].share * 100) / 100 }])),
     signature: verdictSignature(result),
     summaryInsight: summary,

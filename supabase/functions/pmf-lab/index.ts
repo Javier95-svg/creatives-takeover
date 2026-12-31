@@ -105,10 +105,42 @@ async function saveSetup(db: Db, userId: string, context: Context, body: Record<
   }
   setup.hypotheses = claims;
   const { data: saved, error } = await db.rpc("pmf_save_test", {
-    owner_id: userId, context_id: context.id, proposed: setup, expected: input.revision ?? 1,
+    owner_id: userId, context_id: context.id, proposed: { ...setup, sameTest: body.sameTest === true }, expected: input.revision ?? 1,
   });
-  if (error) throw error;
+  if (error) return testMoved(error);
   return json({ success: true, setup: saved, claims, firstTime: !context.pmf_setup });
+}
+
+/** Another tab changed the test first: say so instead of "something went wrong". */
+function testMoved(error: { message?: string }) {
+  if (/Test changed|Test not found/.test(error.message ?? "")) return fail("This test was changed somewhere else. Reload the page, then try again.", 409);
+  throw error;
+}
+
+/** Back to an earlier test, with the findings that were checked for it. */
+async function restoreTest(db: Db, userId: string, context: Context, body: Record<string, unknown>) {
+  const target = Number(body.revision), expected = Number(body.expected);
+  if (!Number.isInteger(target) || !Number.isInteger(expected) || target < 1) return fail("Choose an earlier test.");
+  const { data: setup, error } = await db.rpc("pmf_restore_test", { owner_id: userId, context_id: context.id, target, expected });
+  if (error) return testMoved(error);
+  return json({ success: true, setup, claims: setup.hypotheses });
+}
+
+/** The founder's own short text for ICP Builder or MVP Builder. Nothing else from the conversations goes there. */
+async function shareNote(db: Db, userId: string, context: Context, body: Record<string, unknown>) {
+  const id = text(body.analysisId, 60);
+  const note = typeof body.note === "string" ? body.note.replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, 600) : "";
+  const { data: rows, error } = await db.from("pmf_analysis_results").select("id,verdict,analysis_data").eq("user_id", userId)
+    .eq("validation_context_id", context.id).order("created_at", { ascending: false }).limit(20);
+  if (error) throw error;
+  // The next tool reads the newest report. It takes the text only while it gives the answer the founder was looking at.
+  const last = rows?.[0], seen = rows?.find((row: { id: string }) => row.id === id);
+  const answer = (row: { verdict: string; analysis_data: Record<string, unknown> | null }) => JSON.stringify([row.verdict, row.analysis_data?.focus ?? null, row.analysis_data?.revision ?? 1]);
+  if (!last || !seen || answer(last) !== answer(seen)) return fail("The verdict changed. Reload the page and check the text again.", 409);
+  const { data: entry, error: saveError } = await db.from("pmf_analysis_results").update({ analysis_data: { ...last.analysis_data, sharedNote: note || null } })
+    .eq("id", last.id).eq("user_id", userId).select("id,created_at,verdict,confidence_level,is_firm,cause_interview_id,analysis_data").single();
+  if (saveError) throw saveError;
+  return json({ success: true, entry });
 }
 
 // ── Reading a conversation ─────────────────────────────────────────────────
@@ -128,7 +160,7 @@ Claims:
 
 For each finding return: {"claim","supports","strength","statement","quote","theme"}
 - supports: true when it speaks for the claim, false when it speaks against it. Look just as hard for evidence AGAINST: it never happened, they never looked for an answer, they are happy with today's option, they said no.
-- strength: "opinion" (compliment, guess, "I would use it"), "general" ("this usually happens"), "example" (one specific past event), "active" (they spend time or money on it today, or booked a next step), "committed" (they paid, pre-ordered, signed, or introduced the person who decides).
+- strength: "opinion" (compliment, guess, "I would use it"), "general" ("this usually happens"), "example" (one specific past event), "active" (they spend time or money on it today, or started a trial), "committed" (they paid, pre-ordered, signed, or introduced the person who decides).
 - statement: one plain sentence in the third person, without names, under 160 characters.
 - quote: the customer's exact words copied from the text, 5 to 40 words, never the founder's words, never edited. Empty when there is none.
 - theme: for problem, gap and other_problem only: 2 to 5 lower-case words naming the pain.${themes.length ? ` Reuse one of these when it means the same: ${themes.join("; ")}.` : ""}
@@ -307,7 +339,9 @@ async function decide(db: Db, userId: string, context: Context, body: Record<str
   const previous = last.data?.analysis_data;
   const sameFocus = !result.focus || result.decidingFindingIds.some(id => previous?.decidingFindingIds?.includes(id));
   const changed = !sameFocus || verdictSignature(result) !== previous?.signature || revision !== (previous?.revision ?? 1);
-  const record = { ...verdictRecord(result, items, customer, now), revision };
+  // The text the founder approved stays while the answer it describes is the same.
+  const sharedNote = sameFocus && result.verdict === last.data?.verdict && revision === (previous?.revision ?? 1) ? previous?.sharedNote ?? null : null;
+  const record = { ...verdictRecord(result, items, customer, now, context.pmf_setup?.groups), revision, sharedNote };
   if (!last.data && result.verdict === "none") return json({ success: true, result, saved: false, analysisId: null });
   if (!changed || (result.verdict === "none" && last.data?.verdict === "none" && revision === (previous?.revision ?? 1))) {
     const { data: entry, error } = await db.from("pmf_analysis_results").update({
@@ -376,6 +410,8 @@ serve(withVisitorRegion(async (req: Request) => {
         return json({ success: true, setup, from, claims: setup ? buildClaims(setup) : [] });
       }
       case "save_setup": return await saveSetup(db, user.id, context, body);
+      case "restore_test": return await restoreTest(db, user.id, context, body);
+      case "share_note": return await shareNote(db, user.id, context, body);
       case "add_conversation": return await addConversation(db, user.id, context, body);
       case "read_again": return await readAgain(db, user.id, context, body);
       case "update_person": return await updatePerson(db, user.id, context, body);

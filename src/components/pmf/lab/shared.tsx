@@ -9,7 +9,7 @@ export const STATE_LABEL: Record<ClaimState, string> = {
 
 export const STRENGTH_LABEL: Record<Strength, string> = {
   opinion: 'An opinion or compliment (not counted)', general: 'It usually happens', example: 'A specific time it happened',
-  active: 'Spends time or money on it, or booked a next step', committed: 'Paid, signed or introduced the person who decides',
+  active: 'Spends time or money on it, or started a trial', committed: 'Paid, signed or introduced the person who decides',
 };
 
 /** Filled dot for evidence in favour, ring for evidence against. Always next to words. */

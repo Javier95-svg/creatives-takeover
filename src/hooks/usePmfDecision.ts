@@ -151,7 +151,7 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
           await carryForward(entry, answer.result.targetPeople, answer.previousVerdict ?? null);
           failedEntry.current = null;
         } else if (entry.verdict !== 'none') await syncPmfDecisionAction({
-          analysisId: entry.id, decision: entry.verdict, firm: entry.is_firm === true, focus: null,
+          analysisId: entry.id, decision: entry.verdict, firm: entry.is_firm === true, focus: entry.analysis_data.focus ?? null,
           nextExperiment: entry.analysis_data.nextExperiment, validationContextId, icpAnalysisId: current.icpAnalysisId,
         });
       }
@@ -185,13 +185,30 @@ export function usePmfDecision(scope: PmfDecisionScope | null) {
 
   return {
     syncFailed, status, setup, claims, conversations, items, eligible, history, readable, view, reload, recordVerdict,
-    saveSetup: async (next: PmfSetup, nextClaims: Claim[]) => {
+    saveSetup: async (next: PmfSetup, nextClaims: Claim[], sameTest = false) => {
       const ids = need();
-      const saved = await api.saveSetup(ids.contextId, next, nextClaims);
+      const saved = await api.saveSetup(ids.contextId, next, nextClaims, sameTest);
       assertCurrent(ids.contextId);
       setSetup(saved.setup); setClaims(saved.claims);
       await recordVerdict();
       captureEvent(saved.firstTime ? 'pmf_claims_confirmed' : 'pmf_claims_edited', { groups: saved.setup.groups.length });
+    },
+    earlierTests: async () => { const ids = need(); return api.loadEarlierTests(ids.userId, ids.contextId); },
+    restoreTest: async (revision: number) => {
+      const ids = need();
+      const saved = await api.restoreTest(ids.contextId, revision, setup?.revision ?? 1);
+      assertCurrent(ids.contextId);
+      setSetup(saved.setup); setClaims(saved.claims);
+      await recordVerdict();
+      captureEvent('pmf_test_restored', { revision });
+    },
+    /** An empty note stops sharing. */
+    shareNote: async (analysisId: string, note: string) => {
+      const ids = need();
+      const { entry } = await api.shareNote(ids.contextId, analysisId, note);
+      assertCurrent(ids.contextId);
+      setHistory((rows) => [entry, ...rows.filter((row) => row.id !== entry.id)]);
+      captureEvent('pmf_note_shared', { shared: Boolean(note.trim()), decision: entry.verdict });
     },
     addConversation: async (input: Parameters<typeof api.addConversation>[1]) => {
       const ids = need();

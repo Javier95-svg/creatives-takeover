@@ -64,10 +64,16 @@ export function guessKind(customer: string): CustomerKind {
  * Subjects where being on a list could hurt someone, and anyone under 18.
  * No named person is ever looked for: only places, introductions and paid services.
  */
-export const isSensitive = (...texts: Array<string | null | undefined>) => {
+export const isSensitive = (...texts: Array<string | null | undefined>) => isHarmful(...texts) || isAboutMinors(...texts);
+
+/** The subjects alone. A problem may mention children (a nursery owner's day) without the person asked being one. */
+export const isHarmful = (...texts: Array<string | null | undefined>) => {
   const text = texts.filter(Boolean).join(' ').toLowerCase();
   if (/\b(cancer|depress\w*|anxiety|mental health|suicid\w*|addict\w*|alcoholi\w*|hiv|dementia|autis\w*|adhd|eating disorder|miscarriage|infertil\w*|abortion|refugees?|asylum|undocumented|domestic (abuse|violence)|abuse survivors?|gay|lesbian|transgender|lgbt\w*|bankrupt\w*|in debt|gambl\w*|prison\w*|ex-offenders?)\b/.test(text)) return true;
-  if (/\b(patients? with|people (living )?with|sufferers?|diagnosed|chronic (illness|pain|disease))\b/.test(text)) return true;
+  return /\b(patients? with|people (living )?with|sufferers?|diagnosed|chronic (illness|pain|disease))\b/.test(text);
+};
+const isAboutMinors = (...texts: Array<string | null | undefined>) => {
+  const text = texts.filter(Boolean).join(' ').toLowerCase();
   return /\b(children|kids|teens?|teenagers?|minors?|pupils?|high.?school(ers)?|under.?18s?|schoolchildren)\b/.test(text)
     && !/\b(teachers?|heads?|parents?|schools? (leaders?|managers?|admin\w*)|nurser(y|ies)|owners?|managers?|directors?|coaches|tutors?)\b/.test(text);
 };

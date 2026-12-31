@@ -196,9 +196,13 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
     pmfOutcome?.artifact_id === asText(pmf.id) &&
     decision === 'build' && asText(pmfData.rulesVersion) === RULES_VERSION && evidence.firm === true,
   );
+  // The only words from the conversations: the short text the founder approved in PMF Lab.
+  const sharedNote = buildDecisionEvidence && typeof pmfData.sharedNote === 'string' ? pmfData.sharedNote.trim().slice(0, 600) : '';
+  const missingToday = sharedNote.split('\n').filter((line) => line.startsWith('- ')).map((line) => line.slice(2).trim()).filter(Boolean).slice(0, 3);
   if (buildDecisionEvidence) {
     sources.pmf = true;
-    sections.push('PMF Lab supports a small first version. Validate repeat usage before claiming product-market fit. ' + JSON.stringify(evidence));
+    sections.push('PMF Lab supports a small first version. Validate repeat usage before claiming product-market fit. ' + JSON.stringify(evidence)
+      + (sharedNote ? `\nWHAT CUSTOMERS SAID, IN MY OWN SUMMARY:\n${sharedNote}` : ''));
     manifestSources.push({
       sourceId: asText(pmf.id) || 'latest_pmf',
       sourceType: 'pmf_decision_report',
@@ -259,7 +263,7 @@ export async function fetchJourneyEvidenceBrief(userId: string, scope: JourneyEv
       coreCustomer,
       coreJob,
       successEvent,
-      essentialFeatures: ['Primary customer workflow'],
+      essentialFeatures: missingToday.length ? missingToday : ['Primary customer workflow'],
     },
   };
 }

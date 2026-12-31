@@ -50,7 +50,7 @@ import { markDiscoveryLeadsInterviewed, type PMFDiscoveryLead } from '@/lib/pmfD
 import { publishPulseToolState } from '@/lib/pulseToolState';
 import { pmfLabPulseState } from '@/lib/pulseToolStates';
 import { CLAIM_TITLE, problemClaimsOpen } from '../../supabase/functions/_shared/pmf-claims';
-import { verdictWord } from '../../supabase/functions/_shared/pmf-findings';
+import { inTest, verdictWord } from '../../supabase/functions/_shared/pmf-findings';
 import { CLAIMS } from '../../supabase/functions/_shared/pmf-verdict';
 import { STATE_LABEL } from '@/components/pmf/lab/shared';
 
@@ -293,7 +293,7 @@ export default function PMFLabPage() {
   const { setup, conversations, view } = lab;
   const tested = Boolean(setup) && !problemClaimsOpen(Object.fromEntries(CLAIMS.map((key) => [key, view.result.claims[key].state])));
   // Findings nobody has checked yet come first: they are not counted until then.
-  const waiting = conversations.find((row) => lab.items.some((item) => item.interview_id === row.id && (item.status === 'suggested' || (item.status === 'accepted' && (item.observation?.revision ?? 1) !== (setup?.revision ?? 1)))));
+  const waiting = conversations.find((row) => lab.items.some((item) => item.interview_id === row.id && (item.status === 'suggested' || (item.status === 'accepted' && !inTest(item, setup)))));
   const booked = leadsApi.leads.find(l => l.status === 'interview_scheduled');
   const due = leadsApi.leads.find(l => ['today','overdue'].includes(followUpState(l) ?? ''));
   const nextLead = booked ?? due;

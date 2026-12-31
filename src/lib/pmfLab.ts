@@ -44,8 +44,12 @@ async function call<T>(contextId: string, action: string, body: Record<string, u
 }
 
 export const suggestSetup = (contextId: string) => call<{ setup: PmfSetup | null; from: string[]; claims: Claim[] }>(contextId, 'suggest_setup');
-export const saveSetup = (contextId: string, setup: PmfSetup, claims: Claim[]) =>
-  call<{ setup: PmfSetup; claims: Claim[]; firstTime: boolean }>(contextId, 'save_setup', { setup, claims });
+export const saveSetup = (contextId: string, setup: PmfSetup, claims: Claim[], sameTest = false) =>
+  call<{ setup: PmfSetup; claims: Claim[]; firstTime: boolean }>(contextId, 'save_setup', { setup, claims, sameTest });
+export const restoreTest = (contextId: string, revision: number, expected: number) =>
+  call<{ setup: PmfSetup; claims: Claim[] }>(contextId, 'restore_test', { revision, expected });
+export const shareNote = (contextId: string, analysisId: string, note: string) =>
+  call<{ entry: VerdictEntry }>(contextId, 'share_note', { analysisId, note });
 export const addConversation = (contextId: string, input: { interviewId: string; person: ConversationPerson; kind: 'transcript' | 'notes'; text: string }) =>
   call<ReadResult>(contextId, 'add_conversation', input);
 export const readAgain = (contextId: string, interviewId: string, fromPart = 0) => call<ReadResult>(contextId, 'read_again', { interviewId, fromPart });
@@ -76,6 +80,12 @@ export async function loadPmfLab(userId: string, contextId: string) {
     history: (must<any[]>(history) ?? []) as VerdictEntry[],
     readable: new Set<string>((must<any[]>(sources) ?? []).map((row) => row.interview_id)),
   };
+}
+
+export interface EarlierTest { revision: number; setup: PmfSetup; replaced_at: string }
+export async function loadEarlierTests(userId: string, contextId: string): Promise<EarlierTest[]> {
+  return must<EarlierTest[]>(await db.from('pmf_test_history').select('revision,setup,replaced_at').eq('owner_id', userId).eq('context_id', contextId)
+    .order('revision', { ascending: false }).limit(20)) ?? [];
 }
 
 export type ItemEdit = Pick<EvidenceItem, 'id'> & Partial<Pick<EvidenceItem, 'claim' | 'supports' | 'strength' | 'status' | 'theme' | 'observation'>>;

@@ -8,8 +8,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import type { PmfDecision } from '@/hooks/usePmfDecision';
 import { suggestSetup } from '@/lib/pmfLab';
-import { mentionsPrice, buildClaims, CLAIM_TITLE, type Claim } from '../../../../supabase/functions/_shared/pmf-claims';
-import { Card, Heading } from './shared';
+import { mentionsPrice, buildClaims, testChange, CLAIM_TITLE, type Claim, type PmfSetup } from '../../../../supabase/functions/_shared/pmf-claims';
+import type { EarlierTest } from '@/lib/pmfLab';
+import { Card, dayLabel, Heading } from './shared';
 
 /**
  * What the founder is testing: who, which problem, and the five claims a
@@ -39,6 +40,18 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
   const [loading, setLoading] = useState(!lab.setup);
   const [saving, setSaving] = useState(false);
   const asked = useRef<string | null>(null);
+  const [sameTest, setSameTest] = useState<boolean | null>(null);
+  const [earlier, setEarlier] = useState<EarlierTest[]>([]);
+  const loadEarlier = useRef(lab.earlierTests);
+  loadEarlier.current = lab.earlierTests;
+  const current = lab.setup?.revision;
+  useEffect(() => {
+    if (!current) return;
+    let active = true;
+    loadEarlier.current().then((rows) => { if (active) setEarlier(rows.filter((row) => row.revision !== current)); })
+      .catch((error) => console.warn('Earlier tests could not load:', error));
+    return () => { active = false; };
+  }, [current]);
 
   useEffect(() => {
     if (lab.setup || asked.current === contextId) return;
@@ -57,19 +70,38 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
   const ready = customer.trim().length >= 3 && problem.trim().length >= 8;
   const claims = buildClaims({ customer: customer.trim() || 'these customers', topic: topic.trim() || 'this problem' });
 
+  const next: PmfSetup = { customer, problem, topic, focus, buyer, window, behavior, requiredEvent: amount ? 'paid' : eventType === 'pilot' || eventType === 'other' ? eventType : undefined, revision: lab.setup?.revision ?? 1, payment: amount ? { amount: Number(amount), currency } : undefined, groups: groups.split(',').map((item) => item.trim()).filter(Boolean), bookingUrl: bookingUrl.trim() || undefined };
+  const nextClaims = claims.map((claim) => ({ ...claim, disproof: disproof[claim.key] ?? claim.disproof, statement: edited[claim.key] ?? claim.statement }));
+  // An edit can put evidence aside, so the founder decides before saving.
+  const change = lab.setup && ready ? testChange(lab.setup, next, nextClaims) : { changed: false, terms: false };
+  const counted = lab.eligible.length;
+  const commitments = lab.eligible.filter((item) => item.claim === 'commitment').length;
+  const asks = change.changed && counted > 0;
+  const findingsText = (count: number) => `${count} ${count === 1 ? 'finding' : 'findings'}`;
+  const keeps = !change.terms || !commitments ? `Your ${findingsText(counted)} ${counted === 1 ? 'keeps' : 'keep'} counting.`
+    : `${findingsText(counted - commitments)} ${counted - commitments === 1 ? 'keeps' : 'keep'} counting. Check the ${commitments} about commitment again, because what you ask of people changed.`;
+
+  const restore = async (test: EarlierTest) => {
+    setSaving(true);
+    try {
+      await lab.restoreTest(test.revision);
+      toast.success(`You are back on test ${test.revision}. Its findings count again.`);
+      onDone();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not go back. Try again.');
+    } finally { setSaving(false); }
+  };
+
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!ready) return;
+    if (!ready || (asks && sameTest === null)) return;
     if (!amount && (eventType === 'paid' || mentionsPrice(edited.commitment ?? ''))) {
       toast.error('Set the minimum payment and currency to test your price claim.');
       return;
     }
     setSaving(true);
     try {
-      await lab.saveSetup(
-        { customer, problem, topic, focus, buyer, window, behavior, requiredEvent: amount ? 'paid' : eventType === 'pilot' || eventType === 'other' ? eventType : undefined, revision: lab.setup?.revision ?? 1, payment: amount ? { amount: Number(amount), currency } : undefined, groups: groups.split(',').map((item) => item.trim()).filter(Boolean), bookingUrl: bookingUrl.trim() || undefined },
-        claims.map((claim) => ({ ...claim, disproof: disproof[claim.key] ?? claim.disproof, statement: edited[claim.key] ?? claim.statement })),
-      );
+      await lab.saveSetup(next, nextClaims, asks ? sameTest === true : false);
       onDone();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save. Try again.');
@@ -130,7 +162,7 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
             <input className="ml-2 w-28 rounded border bg-background p-2" type="number" min="0.01" step="0.01" value={amount} onChange={e => setAmount(e.target.value)} />
             <input aria-label="Currency" className="ml-2 w-20 rounded border bg-background p-2" required={!!amount} pattern="[A-Z]{3}" maxLength={3} value={currency} onChange={e => setCurrency(e.target.value.toUpperCase())} />
           </label>
-          <p className="text-sm">Changing your customer, problem, claims, disproof or price starts a new test. Review prior findings again to include them. For price claims, enter the minimum above.</p>
+          <p className="text-sm text-muted-foreground">If one of your claims names a price, enter it above.</p>
           <details className="group border-t border-border/70 pt-4" open={Boolean(lab.setup)}>
             <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-foreground">
               The five claims your interviews will test<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
@@ -148,11 +180,39 @@ export function PmfSetupForm({ lab, contextId, onDone, onCancel }: { lab: PmfDec
             </ol>
           </details></>
         )}
+        {asks && (
+          <fieldset className="space-y-3 rounded-xl border border-primary/50 p-4">
+            <legend className="px-1 font-semibold text-foreground">Is this still the same test?</legend>
+            {([[true, 'Yes, the same test', keeps],
+              [false, 'No, a new test', `Your ${findingsText(counted)} ${counted === 1 ? 'stops' : 'stop'} counting until you check ${counted === 1 ? 'it' : 'them'} again. You can go back to this test later.`]] as const).map(([value, label, hint]) => (
+              <label key={label} className="flex min-h-11 cursor-pointer items-start gap-3">
+                <input type="radio" name="pmf-same-test" className="mt-1 h-4 w-4 accent-primary" checked={sameTest === value} onChange={() => setSameTest(value)} />
+                <span><span className="font-medium text-foreground">{label}</span><span className="block text-sm text-muted-foreground">{hint}</span></span>
+              </label>
+            ))}
+          </fieldset>
+        )}
         <div className="flex flex-wrap gap-3">
-          <Button type="submit" size="lg" disabled={!ready || saving}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{lab.setup ? 'Save changes' : 'Start testing this'}</Button>
+          <Button type="submit" size="lg" disabled={!ready || saving || (asks && sameTest === null)}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}{lab.setup ? 'Save changes' : 'Start testing this'}</Button>
           {onCancel && <Button type="button" size="lg" variant="outline" onClick={onCancel}>Cancel</Button>}
         </div>
       </form>
+      {earlier.length > 0 && (
+        <details className="group mt-6 border-t border-border/70 pt-4">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center gap-2 font-medium text-foreground">
+            Earlier tests ({earlier.length})<ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" />
+          </summary>
+          <ul className="mt-2 divide-y divide-border/70">
+            {earlier.map((test) => (
+              <li key={test.revision} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <span className="min-w-0"><span className="font-medium text-foreground">Test {test.revision}, until {dayLabel(test.replaced_at)}</span>
+                  <span className="block break-words text-sm text-muted-foreground">{test.setup.topic} with {test.setup.customer}{test.setup.payment ? `, ${test.setup.payment.currency} ${test.setup.payment.amount}` : ''}</span></span>
+                <Button type="button" variant="outline" disabled={saving} onClick={() => void restore(test)}>Go back to this test</Button>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </Card>
   );
 }

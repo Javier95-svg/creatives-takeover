@@ -29,6 +29,8 @@ const MEANING: Record<IcpRevisionDecision, string> = {
 };
 
 interface PmfFinding {
+  focus: string | null;
+  sharedNote: string | null;
   status: string | null;
   summary: string | null;
   nextExperiment: string | null;
@@ -57,6 +59,8 @@ async function loadFinding(userId: string, validationContextId: string | null, i
   const analysis = row.analysis_data ?? {};
   const heldBack = texts(analysis.commonObjections, 3);
   return {
+    focus: text(analysis.focus),
+    sharedNote: text(analysis.sharedNote),
     status: row.confidence_level ? `${row.is_firm ? 'Firm' : 'Provisional'}, ${row.confidence_level} confidence` : null,
     summary: text(analysis.summaryInsight),
     nextExperiment: text(analysis.nextExperiment),
@@ -110,6 +114,9 @@ export function PmfDecisionBanner({
               {MEANING[decision]}
               {finding?.status ? ` ${finding.status}.` : ''}
             </p>
+            {finding?.focus ? <p className="max-w-2xl text-sm leading-6"><span className="font-semibold">Strongest group: </span>{finding.focus}</p> : null}
+            {finding?.sharedNote ? <p className="max-w-2xl whitespace-pre-line break-words text-sm leading-6"><span className="font-semibold">What you shared: </span>{finding.sharedNote}</p>
+              : finding && !finding.focus ? <p className="max-w-2xl text-sm leading-6">You have not shared what your customers said. Write a short text in PMF Lab first, so the new draft can use it.</p> : null}
             {finding?.summary ? <p className="max-w-2xl text-sm leading-6">{finding.summary}</p> : null}
             {finding?.heldBack.length ? (
               <div>
