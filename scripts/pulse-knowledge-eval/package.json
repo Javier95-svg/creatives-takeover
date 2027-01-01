@@ -2,6 +2,6 @@
   "dependencies": {
     "@electric-sql/pglite": "0.6.4",
     "@electric-sql/pglite-pgvector": "0.2.0",
-    "@huggingface/transformers": "3.8.1"
+    "@huggingface/transformers": "4.4.0"
   }
 }
