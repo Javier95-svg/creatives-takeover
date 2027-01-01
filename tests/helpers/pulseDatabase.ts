@@ -10,7 +10,7 @@ export class PulseDatabase {
     chatbot_messages: [], mentors: [], projects: [], daily_tasks: [], traction_engine_experiments: [], stories_articles: [],
     profiles: [{ id: 'owner', user_type: 'founder', approval_status: 'approved', quiz_answers_v2: { answers: { goal: 'Validate demand' } } }],
     icp_analysis_results: [], pmf_analysis_results: [], mvp_projects: [], gtm_plans: [], demo_studio_projects: [], traction_engine_sprints: [],
-    pulse_memories: [], journey_assumptions: [], pulse_insights: [],
+    pulse_knowledge_settings: [], pulse_memories: [], journey_assumptions: [], pulse_insights: [],
     pulse_mentor_recommendation_impressions: [],
     subscribers: [], user_credits: [], cohort_members: [], launch_cohorts: [],
     gtm_research_runs: [], gtm_prospect_companies: [],
@@ -45,6 +45,7 @@ export class PulseDatabase {
       return { data: countOnly ? null : rows.slice(0, limit), error: null, count: rows.length };
     };
     const query = {
+      abortSignal: (_signal: AbortSignal) => query,
       select: (_fields: string, options?: { count?: string; head?: boolean }) => { countOnly = Boolean(options?.head); return query; },
       eq: (key: string, value: unknown) => { filters.push(row => read(row, key) === value); return query; },
       in: (key: string, values: unknown[]) => { filters.push(row => values.includes(read(row, key))); return query; },

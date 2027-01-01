@@ -1,0 +1,286 @@
+{
+  "project": {
+    "name": "LimaLoop",
+    "icp": "Independent dental clinics in Lima",
+    "pmf": "Narrow",
+    "interviews": 8,
+    "friday": "Test one paid pilot"
+  },
+  "questions": [
+    {
+      "id": 1,
+      "stage": "icp",
+      "question": "What is an ideal customer profile and why do I need one?",
+      "expected": "pedia:ideal-customer-profile",
+      "query": "ideal customer profile"
+    },
+    {
+      "id": 2,
+      "stage": "icp",
+      "question": "Can you give me a template to describe my best B2B customer?",
+      "expected": "pedia:ideal-customer-profile-template",
+      "query": "ideal customer profile template B2B"
+    },
+    {
+      "id": 3,
+      "stage": "icp",
+      "question": "How do I estimate how much of my market I can actually reach?",
+      "expected": "pedia:tam-sam-som",
+      "query": "TAM SAM SOM reachable market size"
+    },
+    {
+      "id": 4,
+      "stage": "icp",
+      "question": "How can I position my startup against a familiar alternative? Give me examples.",
+      "expected": "pedia:startup-positioning-examples",
+      "query": "startup positioning examples alternatives"
+    },
+    {
+      "id": 5,
+      "stage": "demo",
+      "question": "Should I put up a waitlist before building my product?",
+      "expected": "pedia:waitlist-before-mvp",
+      "query": "waitlist before MVP"
+    },
+    {
+      "id": 6,
+      "stage": "demo",
+      "question": "What is a unique selling proposition for a landing page?",
+      "expected": "pedia:unique-selling-proposition",
+      "query": "unique selling proposition"
+    },
+    {
+      "id": 7,
+      "stage": "demo",
+      "question": "During a demo should I ask for a pre-sale or a signed letter of intent?",
+      "expected": "pedia:pre-sales-and-letters-of-intent",
+      "query": "pre sales letter of intent"
+    },
+    {
+      "id": 8,
+      "stage": "demo",
+      "question": "What should I check before sharing a new product launch page?",
+      "expected": "pedia:startup-launch-checklist",
+      "query": "startup launch checklist"
+    },
+    {
+      "id": 9,
+      "stage": "pmf",
+      "question": "What questions should I ask in my first customer interviews?",
+      "expected": "pedia:customer-interview-questions",
+      "query": "customer interview questions"
+    },
+    {
+      "id": 10,
+      "stage": "pmf",
+      "question": "How can I survey users to find out if they would miss my product?",
+      "expected": "pedia:product-market-fit-survey-questions",
+      "query": "product market fit survey questions disappointed"
+    },
+    {
+      "id": 11,
+      "stage": "pmf",
+      "question": "What can my video startup learn from Synthesia about finding PMF?",
+      "expected": "article:how-synthesia-achieved-product-market-fit",
+      "query": "Synthesia product market fit"
+    },
+    {
+      "id": 12,
+      "stage": "pmf",
+      "question": "How should I validate a B2B idea before writing software?",
+      "expected": "pedia:how-to-validate-a-b2b-idea",
+      "query": "validate B2B startup idea"
+    },
+    {
+      "id": 13,
+      "stage": "pmf",
+      "question": "Where do I find my first customer interview participants outside my network?",
+      "expected": "pedia:how-to-find-customers-to-talk-to",
+      "query": "find customers to talk to interviews"
+    },
+    {
+      "id": 14,
+      "stage": "mvp",
+      "question": "How do I decide which MVP features to cut?",
+      "expected": "pedia:mvp-feature-prioritization",
+      "query": "MVP feature prioritization"
+    },
+    {
+      "id": 15,
+      "stage": "mvp",
+      "question": "Should we code the MVP or build it with no-code tools?",
+      "expected": "pedia:no-code-vs-code-for-mvp",
+      "query": "no code vs code MVP"
+    },
+    {
+      "id": 16,
+      "stage": "mvp",
+      "question": "How do we choose a tech stack as a small startup?",
+      "expected": "pedia:how-to-choose-a-startup-tech-stack",
+      "query": "choose startup tech stack"
+    },
+    {
+      "id": 17,
+      "stage": "mvp",
+      "question": "What is the minimum viable product supposed to prove?",
+      "expected": "pedia:minimum-viable-product",
+      "query": "minimum viable product"
+    },
+    {
+      "id": 18,
+      "stage": "gtm",
+      "question": "How should I price my first AI SaaS offer if charging per seat no longer makes sense?",
+      "expected": "article:saas-pricing-is-dying-founders-switching-models",
+      "query": "SaaS pricing models per seat"
+    },
+    {
+      "id": 19,
+      "stage": "gtm",
+      "question": "How do I write a cold email to a buyer who has never heard of us?",
+      "expected": "pedia:cold-email-for-startups",
+      "query": "cold email for startups"
+    },
+    {
+      "id": 20,
+      "stage": "gtm",
+      "question": "Can you find a Newspaper article on how Klarna used cold calling to get traction?",
+      "expected": "article:klarnas-cold-calling-lesson-for-early-traction",
+      "query": "Klarna cold calling early traction"
+    },
+    {
+      "id": 21,
+      "stage": "gtm",
+      "question": "How do we prepare for a Product Hunt launch?",
+      "expected": "pedia:product-hunt-launch-guide",
+      "query": "Product Hunt launch guide"
+    },
+    {
+      "id": 22,
+      "stage": "traction",
+      "question": "How do I calculate customer acquisition cost across channels?",
+      "expected": "pedia:customer-acquisition-cost",
+      "query": "customer acquisition cost CAC formula"
+    },
+    {
+      "id": 23,
+      "stage": "traction",
+      "question": "What can we learn from Cursor about a free tier driving growth?",
+      "expected": "article:how-cursor-cracked-product-led-growth-from-free-tier",
+      "query": "Cursor product led growth free tier"
+    },
+    {
+      "id": 24,
+      "stage": "traction",
+      "question": "What are DAU and MAU and how do I use them together?",
+      "expected": "pedia:dau-and-mau",
+      "query": "DAU MAU active users"
+    },
+    {
+      "id": 25,
+      "stage": "traction",
+      "question": "How do I convert recurring monthly revenue to ARR?",
+      "expected": "pedia:mrr-and-arr",
+      "query": "MRR ARR monthly recurring revenue"
+    },
+    {
+      "id": 26,
+      "stage": "es",
+      "question": "¿Qué preguntas hago en una entrevista para no influir en el cliente?",
+      "expected": "pedia:customer-interview-questions",
+      "query": "customer interview questions avoid bias"
+    },
+    {
+      "id": 27,
+      "stage": "es",
+      "question": "¿Qué funciones debo priorizar para mi producto mínimo viable?",
+      "expected": "pedia:mvp-feature-prioritization",
+      "query": "MVP feature prioritization"
+    },
+    {
+      "id": 28,
+      "stage": "es",
+      "question": "¿Cómo calculo cuánto me cuesta conseguir cada cliente?",
+      "expected": "pedia:customer-acquisition-cost",
+      "query": "customer acquisition cost"
+    },
+    {
+      "id": 29,
+      "stage": "es",
+      "question": "¿Qué puedo aprender de Uber sobre precios dinámicos durante los picos de demanda?",
+      "expected": "article:ubers-surge-pricing-genius-turning-demand-domination",
+      "query": "Uber surge pricing demand"
+    },
+    {
+      "id": 30,
+      "stage": "es",
+      "question": "¿Cómo reparto las acciones entre los cofundadores?",
+      "expected": "pedia:cofounder-equity-split",
+      "query": "cofounder equity split"
+    },
+    {
+      "id": 31,
+      "stage": "none",
+      "question": "What customs tariff applies to importing lithium cells into Peru today?",
+      "expected": null,
+      "query": "Peru customs lithium cells import tariff"
+    },
+    {
+      "id": 32,
+      "stage": "none",
+      "question": "Which exact ISO 14644 cleanroom class does my medical device plant require?",
+      "expected": null,
+      "query": "ISO 14644 cleanroom classification"
+    },
+    {
+      "id": 33,
+      "stage": "none",
+      "question": "Which Puno warehouse has available refrigerated pallets right now?",
+      "expected": null,
+      "query": "Puno refrigerated pallet warehouse availability"
+    },
+    {
+      "id": 34,
+      "stage": "none",
+      "question": "What is the current daily rate for a commercial berth at Callao port?",
+      "expected": null,
+      "query": "Callao port berth tariff"
+    },
+    {
+      "id": 35,
+      "stage": "none",
+      "question": "Which cryogenic pump meets the fuel flow requirements of our methane rocket?",
+      "expected": null,
+      "query": "cryogenic methane rocket pump specifications"
+    },
+    {
+      "id": 36,
+      "stage": "project",
+      "question": "Who is my saved target customer?",
+      "expected": null
+    },
+    {
+      "id": 37,
+      "stage": "project",
+      "question": "What did I call my project?",
+      "expected": null
+    },
+    {
+      "id": 38,
+      "stage": "project",
+      "question": "What was the last PMF decision in this project?",
+      "expected": null
+    },
+    {
+      "id": 39,
+      "stage": "project",
+      "question": "Which task did I set for Friday?",
+      "expected": null
+    },
+    {
+      "id": 40,
+      "stage": "project",
+      "question": "¿Cuántas entrevistas guardé en este proyecto?",
+      "expected": null
+    }
+  ]
+}

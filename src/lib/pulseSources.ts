@@ -1,3 +1,4 @@
+import { knowledgeRoute } from './pulseKnowledgeRoutes.ts';
 import { PULSE_UUID } from './pulseScope.ts';
 
 export const PULSE_STAGES = {
@@ -21,7 +22,7 @@ export interface PulseSourceReference {
   basis?: string;
 }
 export interface PulseRetrievalReference {
-  kind: 'pedia' | 'article' | 'podcast' | 'service' | 'mentor' | 'investor' | 'cofounder' | 'vc' | 'accelerator' | 'directory' | 'community';
+  kind: 'guide' | 'pedia' | 'article' | 'podcast' | 'service' | 'mentor' | 'investor' | 'cofounder' | 'vc' | 'accelerator' | 'directory' | 'community';
   id: string;
   title: string;
   route: string;
@@ -31,12 +32,14 @@ export interface PulseRetrievalReference {
 
 export function validatePulseRetrievalSources(value: unknown): PulseRetrievalReference[] {
   if (!Array.isArray(value)) return [];
-  const allowed = new Set(['pedia', 'article', 'podcast', 'service', 'mentor', 'investor', 'cofounder', 'vc', 'accelerator', 'directory', 'community']);
+  const allowed = new Set(['guide', 'pedia', 'article', 'podcast', 'service', 'mentor', 'investor', 'cofounder', 'vc', 'accelerator', 'directory', 'community']);
   return value.slice(0, 6).flatMap(item => {
     if (!item || typeof item !== 'object') return [];
     const source = item as PulseRetrievalReference;
     if (!allowed.has(source.kind) || typeof source.id !== 'string' || typeof source.title !== 'string' || typeof source.basis !== 'string') return [];
-    const expected = source.kind === 'pedia' ? `/startup-pedia/${encodeURIComponent(source.id)}`
+    const expected = ['article','guide','podcast'].includes(source.kind)
+      ? knowledgeRoute(source.kind,source.id,typeof source.route==='string' && source.route.startsWith('/newspaper/') ? source.route.slice(11) : '')
+      : source.kind === 'pedia' ? `/startup-pedia/${encodeURIComponent(source.id)}`
       : source.kind === 'cofounder' && PULSE_UUID.test(source.id) ? `/co-founder/listing/${source.id}`
       : source.kind === 'community' && PULSE_UUID.test(source.id) ? `/rooms/posts/${source.id}`
       : source.kind === 'directory' && /^[a-z0-9-]+$/.test(source.id) ? `/directories?source=pulse&directory=${encodeURIComponent(source.id)}`

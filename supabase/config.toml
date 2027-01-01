@@ -138,6 +138,9 @@ verify_jwt = false
 [functions.business-insights-generator]
 verify_jwt = false
 
+[functions.pulse-knowledge-indexer]
+verify_jwt = true
+
 [functions.chatbot-streaming]
 verify_jwt = false
 

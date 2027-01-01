@@ -66,7 +66,7 @@ const SLOW_ERROR = /abort|timed? ?out|stalled|exceeded time/i;
 const SLOW_REFUSAL_MS = 5000;
 
 /** Gemini models in the order given (minus any cooling down), then the free fallbacks. */
-export async function pulseCandidates(models: PulseModelSpec[]): Promise<PulseCandidate[]> {
+export async function pulseCandidates(models: PulseModelSpec[], knowledge=false): Promise<PulseCandidate[]> {
   const candidates: PulseCandidate[] = [];
   const gemini = env('GEMINI_API_KEY');
   if (gemini && googleAllowed() && !isOpen('gemini') && !(await paidProvidersPaused())) {
@@ -75,6 +75,9 @@ export async function pulseCandidates(models: PulseModelSpec[]): Promise<PulseCa
     }
   }
   for (const fallback of chatFallbacks('gpt-4o-mini', { skipPaid: true })) {
+    // The current gateway model is Google-backed. Keep it out of restricted
+    // knowledge turns until its eligibility for this route has been verified.
+    if (knowledge && !googleAllowed() && fallback.name === 'lovable') continue;
     candidates.push({ provider: fallback.name, url: fallback.url, key: fallback.key, model: fallback.model });
   }
   return candidates;
@@ -188,10 +191,10 @@ export interface PulseJsonResult { data: Record<string, unknown>; provider: Prov
 /** A JSON object from the first provider that returns a complete, parseable one. */
 export async function pulseJson(label: string, models: PulseModelSpec[], messages: ChatMessage[], options: { maxTokens: number; timeoutMs: number; totalMs: number; temperature?: number;
   /** Time the Gemini models may not use, so a slow Gemini cannot stop Lovable and Groq being asked. */
-  fallbackReserveMs?: number }): Promise<PulseJsonResult> {
+  fallbackReserveMs?: number; knowledge?: boolean }): Promise<PulseJsonResult> {
   const deadline = Date.now() + options.totalMs;
   const attempts: PulseAttempt[] = [];
-  const candidates = await pulseCandidates(models);
+  const candidates = await pulseCandidates(models, options.knowledge);
   const reserve = candidates.some(candidate => candidate.provider !== 'gemini') ? options.fallbackReserveMs ?? 0 : 0;
   for (const candidate of candidates) {
     const left = deadline - Date.now();
@@ -261,6 +264,7 @@ export function readPulseUsage(usage: unknown): PulseUsage | null {
  * Spend is recorded for the winner only; a cancelled request's few tokens are not.
  */
 export async function pulseStream(label: string, models: PulseModelSpec[], messages: ChatMessage[], options: {
+  knowledge?: boolean;
   maxTokens: (candidate: PulseCandidate) => number; connectTimeoutMs: (candidate: PulseCandidate) => number;
   deadline: number; onDelta: (text: string) => void; isCancelled: () => boolean;
   onReader?: (reader: ReadableStreamDefaultReader<Uint8Array>) => void;
@@ -271,10 +275,10 @@ export async function pulseStream(label: string, models: PulseModelSpec[], messa
   /** When everyone failed for a passing reason (busy, timed out), wait this long and ask them again. */
   retryPausesMs?: number[];
 }): Promise<PulseStreamResult> {
-  let queue = await pulseCandidates(models);
+  let queue = await pulseCandidates(models, options.knowledge);
   const groq = queue.find(candidate => candidate.provider === 'groq');
   if (options.rescueModels) {
-    queue.push(...(await pulseCandidates(options.rescueModels)).filter(candidate => candidate.provider === 'gemini' && !models.some(spec => spec.model === candidate.model)));
+    queue.push(...(await pulseCandidates(options.rescueModels, options.knowledge)).filter(candidate => candidate.provider === 'gemini' && !models.some(spec => spec.model === candidate.model)));
     if (groq) queue.push({ ...groq, rank: 1 });
   }
   const pauses = [...(options.retryPausesMs ?? [])];
