@@ -12,10 +12,12 @@ export interface NamedPerson { firstName: string; lastName: string; title: strin
 const LEGAL_PATH = /(impressum|imprint|legal-?notice|legal-?disclosure|mentions?-?_?l[eé]gales?|informations?-legales|aviso-?_?legal|nota-?legal|informacion-legal|note-?_?legali|informazioni-legali|colofon|disclaimer|aviso-lega|informacoes-legais|datos-legales|om-oss|om-os|kontakta?-oss|bedrijfsgegevens)/i;
 const PEOPLE_PATH = /\/[^/]*(about|our-story|the-story|history|who-we-are|meet-|founder|owner|team|staff|people|ueber-uns|uber-uns|%c3%bcber-uns|wir-ueber|equipe|%c3%a9quipe|notre-histoire|a-propos|qui-sommes|nosotros|quienes-somos|equipo|historia|chi-siamo|la-storia|over-ons|ons-team|om-oss|om-os|sobre|quem-somos|o-nas|contact|kontakt|contacto|contatti)[^/]*\/?$/i;
 const NOT_PEOPLE = /\/(products?|collections?|blogs?|news|shop|events?|recipes?|tag|category|wp-json|feed)\//i;
+/** Where a business prints its registration number when its menu has nothing better. */
+const NUMBER_PATH = /(terms|privacy|legal|conditions|podmink|podmienk|gdpr|personvern|osobn[iy]ch-udaj)/i;
 const key = (value: string) => value.replace(/^https?:\/\/(www\.)?/i, '').replace(/[?#].*$/, '').replace(/\/+$/, '').toLowerCase();
 
 /** The legal page first, then the pages that introduce people. */
-export function namePages(pages: readonly PageText[], limit = 3): string[] {
+export function namePages(pages: readonly PageText[], limit = 3, numbers = false): string[] {
   const home = pages[0] ? key(pages[0].url).split('/')[0] : '';
   const read = new Set(pages.map((page) => key(page.url)));
   const found = new Map<string, { url: string; score: number }>();
@@ -24,7 +26,7 @@ export function namePages(pages: readonly PageText[], limit = 3): string[] {
     try { const url = new URL(link); path = `${url.pathname}${url.search}`; } catch { continue; }
     const at = key(link);
     if (at.split('/')[0] !== home || read.has(at) || path.length > 90 || /\.(pdf|jpe?g|png|webp|docx?)$/i.test(path)) continue;
-    const score = LEGAL_PATH.test(path) ? 3 : PEOPLE_PATH.test(path) && !NOT_PEOPLE.test(path) ? (/contact|kontakt|contatti/i.test(path) ? 1 : 2) : 0;
+    const score = LEGAL_PATH.test(path) ? 3 : PEOPLE_PATH.test(path) && !NOT_PEOPLE.test(path) ? (/contact|kontakt|contatti/i.test(path) ? 1 : 2) : numbers && NUMBER_PATH.test(path) ? 0.5 : 0;
     if (score && (found.get(at)?.score ?? 0) < score) found.set(at, { url: link.replace(/#.*$/, ''), score });
   }
   const sorted = [...found.values()].sort((a, b) => b.score - a.score);

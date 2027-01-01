@@ -9,10 +9,11 @@ import { isPartOfLargerInstitution, normalizeDomain, parseSitePeople, pickSitePe
 import type { CrawledPage } from "./site-crawler.ts";
 import { companyPages, readPageCached, urlKey } from "./site-pages.ts";
 import { jobInEnglish, namePages, readNames } from "./discovery/owner-names.ts";
+import { numberOn, registerCountry, registeredPerson } from "./discovery/registers.ts";
 import { aroundJobs, readStaff, staffPages } from "./discovery/staff-names.ts";
 
 export interface PeopleTarget { id: string; name: string; domain: string; url?: string; roles: string[] }
-export interface PeopleFound { people: SitePerson[]; by: "code" | "search" | "ai" | null }
+export interface PeopleFound { people: SitePerson[]; by: "code" | "register" | "search" | "ai" | null }
 export interface PeopleTools {
   /** Result addresses for a query. Null when there is no search left to spend. */
   search: ((query: string) => Promise<string[]>) | null;
@@ -25,6 +26,19 @@ const RUNS_IT = /\b(?:owner|founder|co-?founder|partner|chief|ceo|cto|coo|princi
 /** The same area in other words: a "Head of Enterprise" runs what others call entrepreneurship. */
 const AREA = /entrepreneur|enterprise|start-?up|innovation|incubat|accelerat|venture|founder/i;
 export const inTheArea = (title: string, roles: readonly string[]) => titleMatch(title, roles).specific > 0 || (AREA.test(title) && roles.some((role) => AREA.test(role)));
+
+/** Who the official register says runs it: only when the founder wants whoever runs the business, and it prints its own number. */
+const RUNS_BUSINESS = /\b(?:owner|founder|co-?founder|proprietor|managing|ceo|principal|director)s?\b/i;
+export function hasRegisterEntry(pages: readonly CrawledPage[], target: PeopleTarget): string | null {
+  if (!target.roles.some((role) => RUNS_BUSINESS.test(role)) || isPartOfLargerInstitution(target.domain, target.url)) return null;
+  const country = registerCountry(target.domain, pages);
+  return country && numberOn(pages, country) ? country : null;
+}
+async function fromRegister(pages: readonly CrawledPage[], target: PeopleTarget): Promise<SitePerson[]> {
+  const country = hasRegisterEntry(pages, target);
+  const person = country ? await registeredPerson({ name: target.name, city: "", country }, pages).catch(() => null) : null;
+  return person ? [person] : [];
+}
 
 function allNames(pages: readonly CrawledPage[], target: PeopleTarget): SitePerson[] {
   const owners = target.roles.some((role) => RUNS_IT.test(role));
@@ -72,6 +86,10 @@ export async function findCompanyPeople(db: SupabaseClient, targets: readonly Pe
   const gathered = await Promise.all(targets.map(async (target) => {
     const pages = await pagesOf(db, target).catch(() => [] as CrawledPage[]);
     let people = namesByCode(pages, target);
+    if (!people.length) {
+      people = await fromRegister(pages, target);
+      if (people.length) { result.set(target.id, { people, by: "register" }); return { target, pages }; }
+    }
     if (people.length || !tools.search) { result.set(target.id, { people, by: people.length ? "code" : null }); return { target, pages }; }
     const urls = await tools.search(`${target.name} ${target.domain} team staff ${target.roles[0] ?? "director"}`).catch(() => [] as string[]);
     const extra = (await Promise.all(ownResults(urls, target, pages.map((page) => page.url)).map((url) => readPageCached(db, url).catch(() => [] as CrawledPage[])))).flat()

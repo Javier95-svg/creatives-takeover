@@ -150,7 +150,7 @@ export function FindPeople({ setup, leads, interviews, search, way, onWay, onTal
                 <span><span className="font-medium">{FINDER_LABEL[key]}</span><span className="text-muted-foreground">{used ? `: ${used.why}.` : ': not used last time.'}</span></span>
               </label></li>;
             })}</ul>
-            <p className="pt-2 text-sm text-muted-foreground">Your choice is used the next time you search. We only read public pages, and never collect from LinkedIn, Facebook or Reddit. Business list from <a href="https://overturemaps.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">Overture Maps</a>; Norwegian names from the Brønnøysund Register Centre (NLOD).</p>
+            <p className="pt-2 text-sm text-muted-foreground">Your choice is used the next time you search. We only read public pages, and never collect from LinkedIn, Facebook or Reddit. Business list from <a href="https://overturemaps.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">Overture Maps</a>; some names from official company registers: Norway (Brønnøysund Register Centre, NLOD), Czechia (ARES) and the UK (Companies House).</p>
           </details>
         )}
       </div>

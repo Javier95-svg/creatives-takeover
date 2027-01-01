@@ -16,11 +16,12 @@ import { searchWeb, type WebSearchResult } from "./web-research.ts";
 import { crawlSite, type CrawledPage } from "./site-crawler.ts";
 import { companyPages, pagesBlock, readPageCached, urlKey } from "./site-pages.ts";
 import { hasCompanySearch, searchCompanies } from "./company-search.ts";
-import { findCompanyPeople, namesByCode, type PeopleTarget, type PeopleTools } from "./company-people.ts";
+import { findCompanyPeople, hasRegisterEntry, namesByCode, type PeopleTarget, type PeopleTools } from "./company-people.ts";
 import { listedBusinesses } from "./discovery/business-lists.ts";
 import { typesFor } from "./discovery/business-types.ts";
 import { pickCountries } from "./discovery/targets.ts";
 import { readSite as readListedSite } from "./discovery/read-sites.ts";
+import { hasRegister } from "./discovery/registers.ts";
 import { isOwnPage } from "./discovery/owner-names.ts";
 import { countryNames, describeCountries } from "../../../src/lib/researchCountries.ts";
 import { resolvePulseContext } from "./pulse-context.ts";
@@ -333,8 +334,12 @@ async function listedFor(db: SupabaseClient, segment: Segment, skip: string[]): 
     const rows = await listedBusinesses(db, types, pickCountries(segment.countries ?? []), { skip, limit: LISTED_PER_ROUND });
     // There are always more businesses in the list, so only those that say who to write to join.
     const read = await Promise.all(rows.map(async (row) => ({ row, pages: await readListedSite(row).catch(() => []) })));
-    return read.filter(({ row, pages }) => pages.length && isOwnPage(row.name, row.domain, pages, row.url)
-      && namesByCode(pages, { id: row.domain, name: row.name, domain: row.domain, roles: segment.roles }).length)
+    return read.filter(({ row, pages }) => {
+      if (!pages.length || !isOwnPage(row.name, row.domain, pages, row.url)) return false;
+      const target = { id: row.domain, name: row.name, domain: row.domain, roles: segment.roles };
+      // A business that prints its number can be named from the official register later.
+      return namesByCode(pages, target).length > 0 || hasRegister(hasRegisterEntry(pages, target) ?? "");
+    })
       .map(({ row }) => ({ name: row.name, domain: row.domain, foundVia: "" }));
   } catch (error) {
     console.warn("gtm-research: business list unavailable", error instanceof Error ? error.message : error);

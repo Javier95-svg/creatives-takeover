@@ -11,6 +11,7 @@ import { CONTACT_FIND_CREDITS, personalizeDraft } from '@/lib/gtmResearch';
 import type { ProspectDraft, ProspectRow } from '@/hooks/useGtmResearch';
 import { cn } from '@/lib/utils';
 import { InterviewProspectButton } from './InterviewProspectButton';
+import { registerName } from '@/lib/officialRegisters';
 
 export const FEEDBACK_REASONS = ['Wrong industry', 'Too big', 'Too small', 'A competitor', 'Not a real business', 'Other'] as const;
 
@@ -192,7 +193,7 @@ export function ProspectSheet({ prospect, onClose, canAddToPipeline, onUpdate, o
           ) : null}
           {prospect.people.filter((person) => `${person.firstName} ${person.lastName}` !== prospect.contact?.full_name).length ? (
             <div className="mt-2 rounded-lg border border-border/60 p-3 text-sm">
-              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Named on their site</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{prospect.people.some((person) => registerName(person.sourceUrl)) ? 'Named in the official register' : 'Named on their site'}</p>
               <ul className="mt-1.5 space-y-1.5">
                 {prospect.people.filter((person) => `${person.firstName} ${person.lastName}` !== prospect.contact?.full_name).map((person) => (
                   <li key={`${person.firstName} ${person.lastName}`}>

@@ -10,7 +10,7 @@ export const COUNTRIES_PER_SEARCH = 6;
 const ANYWHERE = ['GB', 'US', 'IE', 'CA', 'AU', 'NZ'];
 
 /** Countries whose businesses most often name who runs them on their own site come first (law and habit, measured January 2027). */
-const NAMED_MORE = ['DE', 'FR', 'AT', 'NO', 'CH', 'GB', 'SE', 'DK', 'CZ', 'PT', 'ES', 'IE', 'NL', 'HU', 'BE', 'IT', 'SK', 'PL', 'FI', 'LU', 'US', 'CA', 'AU', 'NZ', 'MX', 'BR', 'AR', 'CO', 'CL', 'PE', 'ZA', 'IN', 'SG', 'AE'];
+const NAMED_MORE = ['DE', 'FR', 'AT', 'NO', 'CZ', 'CH', 'GB', 'SE', 'DK', 'PT', 'ES', 'IE', 'NL', 'HU', 'BE', 'IT', 'SK', 'PL', 'FI', 'LU', 'US', 'CA', 'AU', 'NZ', 'MX', 'BR', 'AR', 'CO', 'CL', 'PE', 'ZA', 'IN', 'SG', 'AE'];
 const place = (code: string) => { const at = NAMED_MORE.indexOf(code); return at < 0 ? NAMED_MORE.length : at; };
 
 /** Up to six countries, not used by earlier searches for the same idea while there are others left. */

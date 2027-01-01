@@ -1,3 +1,4 @@
+import { registerName } from './officialRegisters.ts';
 import { followUpState, type ConversationStatus } from './pmfConversations.ts';
 
 /**
@@ -38,7 +39,7 @@ const showsSigns = (lead: PersonLead) => lead.source === 'demo' || (PUBLIC.has(l
 export const isWarm = (lead: PersonLead) => ['network', 'referral', 'demo'].includes(lead.source) || ['introduced', 'friend_family'].includes(lead.relationship ?? '');
 export const isReachable = (lead: PersonLead) => isWarm(lead) || Boolean(lead.platform_user_id || lead.profile_url || lead.latest_permalink || lead.contact_route);
 
-const inRegister = (lead: Pick<PersonLead, 'latest_permalink'>) => /^https:\/\/virksomhet\.brreg\.no\//.test(lead.latest_permalink ?? '');
+const registerOf = (lead: Pick<PersonLead, 'latest_permalink'>) => registerName(lead.latest_permalink);
 /** Germany and Austria ask for consent before an unasked email, also to a business. */
 export const askByPhone = (lead: PersonLead) => !isWarm(lead) && lead.source === 'company' && /(^|, )(Germany|Austria)$/.test(lead.place ?? '');
 
@@ -48,7 +49,7 @@ export function fitReasons(lead: PersonLead, groups: readonly string[], wanted?:
   if (wanted && same(wanted, lead.customer_group)) reasons.push(`One of the ${wanted} you still need to hear from`);
   else if (matchesGroup(lead, groups)) reasons.push(`Matches ${lead.customer_group}`);
   if (lead.source === 'company') {
-    reasons.push(`${inRegister(lead) ? 'The Norwegian business register' : `${lead.company ?? 'Their company'}’s website`} names them${lead.role ? ` as ${lead.role.replace(/^Responsible/, 'responsible')}` : ''}${lead.place ? `, in ${lead.place}` : ''}`);
+    reasons.push(`${registerOf(lead) ? `The ${registerOf(lead)}` : `${lead.company ?? 'Their company'}’s website`} names them${lead.role ? ` as ${lead.role.replace(/^Responsible/, 'responsible')}` : ''}${lead.place ? `, in ${lead.place}` : ''}`);
     if (!lead.latest_pain_quote) reasons.push('We do not know if they have this problem: ask');
   } else if (lead.source === 'demo') reasons.push('Answered your demo');
   else if (showsSigns(lead)) reasons.push('Described this problem in public');
@@ -109,7 +110,7 @@ export interface InvitationInput {
 
 /** Said in the invitation to anyone our search found on a public page. */
 export function foundAt(lead: Pick<PersonLead, 'source' | 'company' | 'latest_permalink'>): string | null {
-  if (lead.source === 'company' && inRegister(lead)) return 'the Norwegian business register';
+  if (lead.source === 'company' && registerOf(lead)) return `the ${registerOf(lead)}`;
   if (lead.source === 'company') return lead.company ? `the ${lead.company} website` : 'your company website';
   return lead.source === 'hackernews' ? 'Hacker News' : null;
 }

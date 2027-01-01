@@ -9,7 +9,7 @@ import { crawlSite, type CrawledPage } from "../site-crawler.ts";
 import { businessType } from "./business-types.ts";
 import type { ListedBusiness } from "./business-lists.ts";
 import { isOwnPage, jobInEnglish, namePages, readNames, type NamedPerson } from "./owner-names.ts";
-import { norwayRunsIt } from "./registers.ts";
+import { hasRegister, registeredPerson } from "./registers.ts";
 import type { CustomerKind } from "./kinds.ts";
 import type { Evidence, FoundPerson } from "./score.ts";
 
@@ -17,15 +17,13 @@ import type { Evidence, FoundPerson } from "./score.ts";
 export const SITES_AT_ONCE = 30;
 /** One slow website must not hold up the others. */
 const SITE_DEADLINE_MS = 7_000;
-const KEEP_TEXT = 9_000;
 
-export async function readSite(business: Pick<ListedBusiness, "url" | "domain">): Promise<CrawledPage[]> {
+export async function readSite(business: Pick<ListedBusiness, "url" | "domain"> & { country?: string }): Promise<CrawledPage[]> {
   let home: CrawledPage[] = [], timer: ReturnType<typeof setTimeout> | undefined;
   // Out of time: whatever the home page says is still used.
   const late = new Promise<CrawledPage[]>((resolve) => { timer = setTimeout(() => resolve(home), SITE_DEADLINE_MS); });
-  const crawl = crawlSite(business.url, { maxPages: 4, timeoutMs: 4_500, robotsTimeoutMs: 2_500, pick: (page) => { home = [page]; return namePages([page]); } }).then((result) => result.pages);
-  const pages = await Promise.race([crawl, late]).finally(() => clearTimeout(timer));
-  return pages.map((page) => ({ ...page, text: page.text.slice(0, KEEP_TEXT) }));
+  const crawl = crawlSite(business.url, { maxPages: 4, timeoutMs: 4_500, robotsTimeoutMs: 2_500, pick: (page) => { home = [page]; return namePages([page], 3, hasRegister(business.country ?? "")); } }).then((result) => result.pages);
+  return await Promise.race([crawl, late]).finally(() => clearTimeout(timer));
 }
 
 const lineWith = (pages: readonly CrawledPage[], word: string) => {
@@ -83,8 +81,8 @@ export async function readSites(businesses: readonly ListedBusiness[], brief: { 
     // A website that fails is normal; a fault in our own reading must be seen, not counted as "nobody".
     const pages = await readSite(business).catch(() => [] as CrawledPage[]);
     const people = peopleAt(business, pages, brief, fits);
-    if (people.length || !pages.length || business.country !== "NO" || !(brief.kind === "local_owner" || brief.kind === "founder_creator")) return { business, pages, people };
-    const person = await norwayRunsIt(business).catch(() => null);
+    if (people.length || !pages.length || !hasRegister(business.country) || !(brief.kind === "local_owner" || brief.kind === "founder_creator")) return { business, pages, people };
+    const person = await registeredPerson(business, pages).catch(() => null);
     return { business, pages, people: person ? foundAt(business, pages, [{ ...person, job: person.title, rank: 1 }]) : [] };
   }));
   return {

@@ -18,6 +18,9 @@ export const CRAWLER_USER_AGENT = "CreativesTakeoverResearch/1.0 (+https://creat
 const MAX_PAGE_BYTES = 600_000;
 const MAX_REDIRECTS = 3;
 const MAX_TEXT_CHARS = 9_000;
+const END_CHARS = 1_500;
+/** The start of a page and its last lines: a footer often prints the company number and the owner. */
+export const startAndEnd = (text: string) => (text.length <= MAX_TEXT_CHARS + END_CHARS ? text : `${text.slice(0, MAX_TEXT_CHARS)}\n${text.slice(-END_CHARS)}`);
 
 export interface CrawledPage {
   url: string; title: string; description: string; text: string; links: string[];
@@ -248,7 +251,7 @@ const looksLikeBotWall = (html: string) =>
 
 function toPage(fetched: FetchedPage): CrawledPage {
   const { title, description, text } = htmlToText(fetched.html);
-  return { url: fetched.url, title, description, text: text.slice(0, MAX_TEXT_CHARS), links: extractLinks(fetched.html, fetched.url), ...extractContactLinks(fetched.html) };
+  return { url: fetched.url, title, description, text: startAndEnd(text), links: extractLinks(fetched.html, fetched.url), ...extractContactLinks(fetched.html) };
 }
 
 /** Reads the homepage and up to `maxPages - 1` internal pages. Never throws. */
