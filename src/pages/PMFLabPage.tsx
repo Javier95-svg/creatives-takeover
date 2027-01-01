@@ -27,7 +27,9 @@ import { NextConversation } from '@/components/pmf/lab/NextConversation';
 import { PlaceAsks } from '@/components/pmf/lab/PlaceAsks';
 import { PmfSetupForm } from '@/components/pmf/lab/PmfSetupForm';
 import { Standing } from '@/components/pmf/lab/Standing';
-import { placesFor, ThreeWays } from '@/components/pmf/lab/ThreeWays';
+import { FindPeople, placesFor, type FindWay } from '@/components/pmf/lab/FindPeople';
+import { ToolStepper } from '@/components/tool-shell/ToolStepper';
+import { FIRST_READ_INTERVIEWS } from '@/lib/pmfConversations';
 import { useCustomerDiscovery } from '@/hooks/useCustomerDiscovery';
 import { useLeanStartupStore } from '@/store/leanStartupStore';
 import { followUpState } from '@/lib/pmfConversations';
@@ -64,6 +66,11 @@ const structuredData = [
   },
 ];
 
+type Stage = 'find' | 'talk' | 'verdict';
+const STEP = 'space-y-6 [&_[id^=pmf-]]:scroll-mt-48';
+/** Which step holds a section, so a link or button opens the right one first. */
+const stageOf = (id: string): Stage => (['pmf-people', 'pmf-add-people', 'pmf-place-asks', 'pmf-list'].includes(id) ? 'find'
+  : ['pmf-standing', 'pmf-learned', 'pmf-outcome'].includes(id) ? 'verdict' : 'talk');
 const PURPOSE = 'Talk to the right people, keep what they said, and see whether to build, narrow, pivot or stop.';
 
 export default function PMFLabPage() {
@@ -288,6 +295,8 @@ export default function PMFLabPage() {
   const { counts: surveyCounts, saveSeanEllis } = usePmfUserSurvey(validationContextId, originatingHandoffId);
   const leadsApi = useDiscoveryLeads(Boolean(user && hasAccess && validationContextId), validationContextId);
   const search = useCustomerDiscovery(user && hasAccess ? validationContextId : null, originatingHandoffId);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [way, setWay] = useState<FindWay>('know');
   const [asking, setAsking] = useState(false);
   const [introducedBy, setIntroducedBy] = useState<{ name: string; at: number } | null>(null);
   const { setup, conversations, view } = lab;
@@ -300,13 +309,25 @@ export default function PMFLabPage() {
   const reviewId = reviewing?.id ?? null;
   const reviewed = conversations.find((row) => row.id === reviewId) ?? null;
 
-  const scrollTo = (id: string) => window.setTimeout(() => {
+  // Three steps, one on screen at a time. It opens on the step the evidence is at, then stays where the founder puts it.
+  const active = leadsApi.leads.filter((lead) => ['new', 'saved', 'contacted', 'replied', 'interview_scheduled'].includes(lead.status));
+  const counted = view.result.targetPeople;
+  const reached: Stage = waiting || reviewed ? 'talk' : view.result.verdict !== 'none' ? 'verdict' : active.length ? 'talk' : 'find';
+  const shown = stage ?? reached;
+  const scrollTo = (id: string) => { setStage(stageOf(id)); if (id === 'pmf-add-people') setWay('know'); return window.setTimeout(() => {
     const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     document.getElementById(id)?.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
-  }, 80);
+  }, 80); };
+
+  const openStep = (next: Stage) => {
+    setStage(next);
+    // Deep in one step, the next one opens at its start.
+    const bar = document.getElementById('pmf-steps');
+    if (bar && bar.getBoundingClientRect().top < 64) window.setTimeout(() => bar.scrollIntoView({ block: 'start' }), 0);
+  };
 
   // Another idea has its own people and conversations.
-  useEffect(() => { setChosenLeadId(null); setReviewing(null); setEditingSetup(false); setAsking(false); setIntroducedBy(null); }, [validationContextId]);
+  useEffect(() => { setChosenLeadId(null); setReviewing(null); setEditingSetup(false); setAsking(false); setIntroducedBy(null); setStage(null); setWay('know'); }, [validationContextId]);
 
   // Links from other tools: a person (?lead=), the people list (?mode=discover)
   // or the place to add a conversation (?step=interviews).
@@ -314,10 +335,11 @@ export default function PMFLabPage() {
   useEffect(() => {
     if (lab.status !== 'ready' || !setup || !leadsApi.loaded || linkedRef.current === validationContextId) return;
     linkedRef.current = validationContextId;
-    if (leadParam && leadsApi.leads.some((lead) => lead.id === leadParam)) setChosenLeadId(leadParam);
-    else if (searchParams.get('mode') === 'discover') scrollTo('pmf-people');
+    setStage(reached);
+    if (leadParam && leadsApi.leads.some((lead) => lead.id === leadParam)) { setChosenLeadId(leadParam); setStage('talk'); }
+    else if (searchParams.get('mode') === 'discover') { setWay('search'); setStage('find'); }
     else if (searchParams.get('step') === 'interviews') scrollTo('pmf-add-conversation');
-  }, [lab.status, leadParam, leadsApi.leads, leadsApi.loaded, searchParams, setup, validationContextId]);
+  }, [lab.status, leadParam, leadsApi.leads, leadsApi.loaded, searchParams, setup, validationContextId, reached]);
 
   useEffect(() => {
     if (lab.status !== 'ready' || hubViewedRef.current) return;
@@ -520,52 +542,66 @@ export default function PMFLabPage() {
         </div>
 
         {lab.syncFailed && <p role="alert">Changes saved. Workspace refresh failed. <Button variant="outline" onClick={() => void lab.recordVerdict()}>Retry refresh</Button></p>}
-        {!waiting && !reviewed && nextLead && nextLead.id !== chosenLeadId && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
-            <p>{booked ? `You agreed to talk with ${leadDisplayHandle(nextLead)}.` : `${leadDisplayHandle(nextLead)} is due a follow-up.`}</p>
-            <Button type="button" variant="outline" onClick={() => { setChosenLeadId(nextLead.id); scrollTo('pmf-next'); }}>{booked ? 'Get ready' : 'Follow up'}</Button>
-          </div>
-        )}
-        {waiting && !reviewed && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
-            <p>What {waiting.interviewee_name} told you is not counted yet.</p>
-            <Button type="button" onClick={() => openReview(waiting.id)}>Check it now</Button>
-          </div>
-        )}
-        {reviewed && <FindingsReview key={reviewed.id} lab={lab} conversation={reviewed} left={reviewing?.left ?? null} onReadRest={readRest} onClose={() => { setReviewing(null); scrollTo('pmf-standing'); }} />}
+        <div id="pmf-steps" className="!mt-0" aria-hidden="true" />
+        <ToolStepper<Stage> activeId={shown} onSelect={openStep} className="sticky top-0 z-20 -mx-2 rounded-xl bg-background p-2" steps={[
+          { id: 'find', label: 'Find people', status: active.length || counted >= FIRST_READ_INTERVIEWS ? 'done' : 'current', detail: active.length ? `${active.length} on your list` : 'Start here' },
+          { id: 'talk', label: 'Talk', status: counted >= FIRST_READ_INTERVIEWS && !waiting ? 'done' : reached === 'talk' ? 'current' : 'upcoming',
+            detail: waiting ? 'Answers to check' : counted < FIRST_READ_INTERVIEWS ? `${counted} of ${FIRST_READ_INTERVIEWS} conversations` : `${counted} conversations` },
+          { id: 'verdict', label: 'Verdict', status: reached === 'verdict' ? 'current' : 'upcoming',
+            detail: view.result.verdict === 'none' ? 'No verdict yet' : `${verdictWord(view.result.verdict)}, ${view.result.firm ? 'firm' : 'provisional'}` },
+        ]} />
 
-        {/* What to do next comes first, across the page. Where it stands sits underneath. */}
-          <NextConversation nextTask={conversations.length ? (setup.payment && !view.result.claims.commitment.findingIds.length && tested ? `Test an actual offer at ${setup.payment.currency} ${setup.payment.amount}. Record a payment or refusal and who decided.` : view.result.missing[0] ?? (view.result.verdict === 'build' ? 'Test the smallest paid pilot with a target buyer.' : 'Check your decision against a new customer group.')) : null} key={validationContextId} lab={lab} setup={setup} leadsApi={leadsApi} chosenId={chosenLeadId} onChoose={setChosenLeadId}
-            onFindPeople={() => scrollTo('pmf-people')} onRead={onRead} demoUrl={demoUrl} onOpenChat={(lead) => void openChat(lead)} booking={booking} />
-          <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
-            <Standing lab={lab} setup={setup} contextId={validationContextId} icpAnalysisId={icpDraftId} onRecordOutcome={recordOutcome} />
-          </div>
-          <Learned lab={lab} setup={setup} onReview={openReview} />
-
-        <Patterns lab={lab} />
-
-        <div id="pmf-people" className="scroll-mt-28 space-y-6">
-          <ThreeWays key={`ways-${validationContextId}`} setup={setup} leads={leadsApi.leads} interviews={view.result.targetPeople} search={search} onPeopleFound={leadsApi.reload}
-            onWrite={(leadId) => { setChosenLeadId(leadId); scrollTo('pmf-next'); }} onAddPeople={() => scrollTo('pmf-add-people')}
-            onAskPlaces={() => { setAsking(true); scrollTo('pmf-place-asks'); }} onSeeAll={() => scrollTo('pmf-list')}
+        {/* Hidden, not removed: a half-written transcript survives a look at another step. */}
+        <div hidden={shown !== 'find'} className={STEP}>
+          <FindPeople key={`find-${validationContextId}`} setup={setup} leads={leadsApi.leads} interviews={counted} search={search} onPeopleFound={leadsApi.reload} way={way} onWay={setWay}
+            onTalk={(leadId) => { setChosenLeadId(leadId); scrollTo('pmf-next'); }} onAskPlaces={() => { setAsking(true); scrollTo('pmf-place-asks'); }}
             asking={asking && <PlaceAsks contextId={validationContextId} setup={setup} places={placesFor(setup, search.discovery?.engine === 2 ? search.discovery.communities : undefined)}
-              onIntroduced={(name) => { setIntroducedBy({ name, at: Date.now() }); scrollTo('pmf-add-people'); }} onLeadAdded={() => void leadsApi.reload()} />} />
-          <AddPeople key={`add-${validationContextId}`} contextId={validationContextId} setup={setup} leads={leadsApi.leads} demoProjectId={demoProjectId} lastPerson={lastPerson} onAdded={leadsApi.reload} introducedBy={introducedBy} />
-          <BookingTimes key={`times-${validationContextId}`} booking={booking} />
-          <div id="pmf-list" className="scroll-mt-28">
-            <PMFDiscoveryPipeline key={validationContextId} api={leadsApi} interviewsLogged={conversations.length} focusLeadId={leadParam} groups={setup.groups}
-              latestDiscoveryId={search.discovery?.id ?? null} showToContactSignal={search.discovery?.suggestedCount ?? 0}
-              invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: booking.openLink ?? setup.bookingUrl, demoUrl, problemTested: tested }}
-              onOpenEvidence={() => scrollTo('pmf-learned')} onLogInterview={(seed) => { setChosenLeadId(seed.sourceLeadId); scrollTo('pmf-add-conversation'); }} />
+              onIntroduced={(name) => { setIntroducedBy({ name, at: Date.now() }); scrollTo('pmf-add-people'); }} onLeadAdded={() => void leadsApi.reload()} />}
+            known={<AddPeople key={`add-${validationContextId}`} contextId={validationContextId} setup={setup} leads={leadsApi.leads} demoProjectId={demoProjectId} lastPerson={lastPerson} onAdded={leadsApi.reload} introducedBy={introducedBy} />}
+            list={(leadsApi.leads.length > 0 || leadsApi.error) && <div id="pmf-list">
+              <PMFDiscoveryPipeline key={validationContextId} api={leadsApi} focusLeadId={leadParam} groups={setup.groups}
+                latestDiscoveryId={search.discovery?.id ?? null} showToContactSignal={search.discovery?.suggestedCount ?? 0}
+                invitation={{ topic: setup.topic, customer: setup.customer, bookingUrl: booking.openLink ?? setup.bookingUrl, demoUrl, problemTested: tested }}
+                onOpenEvidence={() => scrollTo('pmf-learned')} onLogInterview={(seed) => { setChosenLeadId(seed.sourceLeadId); scrollTo('pmf-add-conversation'); }} />
+            </div>} />
+        </div>
+
+        <div hidden={shown !== 'talk'} className={STEP}>
+          {!waiting && !reviewed && nextLead && nextLead.id !== chosenLeadId && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
+              <p>{booked ? `You agreed to talk with ${leadDisplayHandle(nextLead)}.` : `${leadDisplayHandle(nextLead)} is due a follow-up.`}</p>
+              <Button type="button" variant="outline" onClick={() => { setChosenLeadId(nextLead.id); scrollTo('pmf-next'); }}>{booked ? 'Get ready' : 'Follow up'}</Button>
+            </div>
+          )}
+          {waiting && !reviewed && (
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/50 bg-card p-4">
+              <p>What {waiting.interviewee_name} told you is not counted yet.</p>
+              <Button type="button" onClick={() => openReview(waiting.id)}>Check it now</Button>
+            </div>
+          )}
+          {reviewed && <FindingsReview key={reviewed.id} lab={lab} conversation={reviewed} left={reviewing?.left ?? null} onReadRest={readRest} onClose={() => { setReviewing(null); scrollTo('pmf-standing'); }} />}
+          {/* One job at a time: the next person waits until these answers are checked. */}
+          <div hidden={Boolean(reviewed)} className={STEP}>
+            <NextConversation key={validationContextId} nextTask={conversations.length ? (setup.payment && !view.result.claims.commitment.findingIds.length && tested ? `Test an actual offer at ${setup.payment.currency} ${setup.payment.amount}. Record a payment or refusal and who decided.` : view.result.missing[0] ?? (view.result.verdict === 'build' ? 'Test the smallest paid pilot with a target buyer.' : 'Check your decision against a new customer group.')) : null} lab={lab} setup={setup} leadsApi={leadsApi} chosenId={chosenLeadId} onChoose={setChosenLeadId}
+              onFindPeople={() => scrollTo('pmf-people')} onRead={onRead} demoUrl={demoUrl} onOpenChat={(lead) => void openChat(lead)} booking={booking} />
+            <BookingTimes key={`times-${validationContextId}`} booking={booking} />
           </div>
         </div>
 
-        <VerdictHistory lab={lab} />
+        <div hidden={shown !== 'verdict'} className={STEP}>
+          <div className="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
+            <Standing lab={lab} setup={setup} contextId={validationContextId} icpAnalysisId={icpDraftId} onRecordOutcome={recordOutcome}
+              next={{ label: waiting ? 'Check the answers waiting' : active.length ? 'Go to your next conversation' : 'Find people to talk to', go: () => openStep(waiting || active.length ? 'talk' : 'find') }} />
+          </div>
+          <Learned lab={lab} setup={setup} onReview={openReview} />
+          <Patterns lab={lab} />
+          <VerdictHistory lab={lab} />
 
         <DashboardDisclosure title="I already have users" summary="Ask them one question: how would they feel if they could no longer use it?">
           <PMFSurveyStep survey={survey} aggregate={surveyAggregate} shareUrl={surveyShareUrl} evidence={surveyCounts} onSaveManualCounts={saveSeanEllis}
             isCreating={isCreatingSurvey} onCreate={() => void createAndPublishSurvey({ productName: waitlistProductName ?? undefined, audience: setup.customer })} />
         </DashboardDisclosure>
+        </div>
       </>
     );
   };

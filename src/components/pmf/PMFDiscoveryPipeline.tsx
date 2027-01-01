@@ -10,14 +10,13 @@ import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
-import { Progress } from '@/components/ui/progress';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/AuthContext';
 import { useDiscoveryLeads } from '@/hooks/useDiscoveryLeads';
 import { useMessaging } from '@/hooks/useMessaging';
 import { captureEvent } from '@/lib/analytics';
 import {
-  CONVERSATION_TABS, conversationProgress, DEFAULT_FOLLOW_UP_DAYS, followUpDate, followUpLabel,
+  CONVERSATION_TABS, DEFAULT_FOLLOW_UP_DAYS, followUpDate, followUpLabel,
   followUpState, groupConversations, nextAction, STATUS_LABEL, tabFor, type ConversationTab,
 } from '@/lib/pmfConversations';
 import { followUpMessage } from '@/lib/pmfDiscoveryOutreach';
@@ -68,14 +67,13 @@ const communityLabel = (lead: PMFDiscoveryLead) =>
  * are; everything else sits in the "⋯" menu.
  */
 export default function PMFDiscoveryPipeline({
-  api, onLogInterview, onOpenEvidence, interviewsLogged = 0, focusLeadId = null,
+  api, onLogInterview, onOpenEvidence, focusLeadId = null,
   invitation = DEFAULT_INVITATION, groups: customerGroups = [], latestDiscoveryId = null, showToContactSignal = 0,
 }: {
   /** The list and its actions, owned by the page so the layout can follow it. */
   api: ReturnType<typeof useDiscoveryLeads>;
   onLogInterview?: (seed: PMFInterviewLeadSeed) => void;
   onOpenEvidence?: () => void;
-  interviewsLogged?: number;
   focusLeadId?: string | null;
   /** What every invitation is about, from the idea's setup. */
   invitation?: InvitationContext;
@@ -115,7 +113,6 @@ export default function PMFDiscoveryPipeline({
     return !query.trim() || text.includes(query.trim().toLowerCase());
   }), [leads, query, sourceFilter]);
   const { groups, dismissed } = useMemo(() => groupConversations(filtered), [filtered]);
-  const progress = useMemo(() => conversationProgress(leads, interviewsLogged), [interviewsLogged, leads]);
   const advice = outreachAdvice(leads);
   const inTab = showDismissed ? dismissed : tab === 'to_contact' ? rankPeople(groups.to_contact, customerGroups) : groups[tab];
   // Ten at a time, so writing to them stays personal.
@@ -236,20 +233,6 @@ export default function PMFDiscoveryPipeline({
             <DropdownMenuItem disabled={!leads.length} onSelect={exportCsv}><Download className="mr-2 h-4 w-4" />Export CSV</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-      </div>
-
-      {/* Where the founder stands against the five conversations a first read needs. */}
-      <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
-          <span className="font-medium">Conversations: {progress.interviews}{progress.interviews < progress.target ? ` of ${progress.target}` : ''}</span>
-          <span className="text-xs text-muted-foreground">
-            {[
-              progress.toContact ? `${progress.toContact} to contact` : null,
-              progress.followUpsDue ? `${progress.followUpsDue} follow-up${progress.followUpsDue === 1 ? '' : 's'} due` : null,
-            ].filter(Boolean).join(' · ') || (progress.interviews >= progress.target ? 'Enough for a first read' : 'Find people to talk to above')}
-          </span>
-        </div>
-        <Progress value={progress.percent} className="mt-2 h-1.5" aria-label={`${progress.interviews} of ${progress.target} conversations logged`} />
       </div>
 
       {!showDismissed && (

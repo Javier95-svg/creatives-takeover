@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { captureEvent } from '@/lib/analytics';
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { addPeople, type AddedPerson, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLeads';
@@ -16,9 +15,6 @@ const ROUTES: Array<{ value: AddedPerson['source']; label: string }> = [
   { value: 'network', label: 'I know them' }, { value: 'referral', label: 'Someone can introduce us' }, { value: 'event', label: 'I met them at an event' },
   { value: 'linkedin', label: 'I found them on LinkedIn' }, { value: 'web', label: 'I found them online' },
 ];
-
-/** Paid panels for live interviews (checked 2026-12-30). The founder's own account and money. */
-const PANELS = [['Respondent', 'https://www.respondent.io'], ['User Interviews', 'https://www.userinterviews.com/recruit']] as const;
 
 /** The free routes first: people the founder knows, introductions, and people who answered a demo. */
 export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, onAdded, introducedBy = null }: {
@@ -96,7 +92,7 @@ export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, 
           <select id="pmf-person-group" className={selectClass} value={group} onChange={(event) => setGroup(event.target.value)}>{setup.groups.map((item) => <option key={item} value={item}>{item}</option>)}</select></div>}
         {source === 'referral' && <div className="space-y-1.5"><Label htmlFor="pmf-person-by">Who introduces you?</Label><Input id="pmf-person-by" maxLength={80} value={referredBy} onChange={(event) => setReferredBy(event.target.value)} /></div>}
         {source !== 'network' && source !== 'referral' && <div className="space-y-1.5"><Label htmlFor="pmf-person-link">Public page or profile (optional)</Label><Input id="pmf-person-link" value={link} maxLength={500} onChange={(event) => setLink(event.target.value)} /></div>}
-        {source === 'network' && <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end text-sm"><input type="checkbox" checked={close} onChange={(event) => setClose(event.target.checked)} className="h-5 w-5 accent-[#6d36b8]" />Friend or family</label>}
+        {source === 'network' && <label className="flex min-h-11 cursor-pointer items-center gap-3 self-end text-sm"><input type="checkbox" checked={close} onChange={(event) => setClose(event.target.checked)} className="h-5 !min-h-0 w-5 !min-w-0 shrink-0 accent-[#6d36b8]" />Friend or family</label>}
         <div className="sm:col-span-2 lg:col-span-4"><Button type="submit" disabled={saving || !name.trim()}>{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />}Add to my list</Button></div>
       </form>
       {newFromDemo.length > 0 && (
@@ -111,11 +107,6 @@ export function AddPeople({ contextId, setup, leads, demoProjectId, lastPerson, 
           {objections.length > 0 && <ul className="list-disc space-y-1 pl-5 text-muted-foreground">{objections.map((text) => <li key={text}>{text}</li>)}</ul>}
         </div>
       )}
-      <div className="space-y-2 border-t border-border/70 pt-5">
-        <p className="font-medium">Pay to reach people you cannot find</p>
-        <p className="text-muted-foreground">These services find people and pay them for their time. You pay the service directly; we earn nothing. When you add the conversation, tick “I paid or rewarded them”: it counts for half, because paid people are kinder.</p>
-        <ul className="flex flex-wrap gap-x-6">{PANELS.map(([label, href]) => <li key={label}><a href={href} target="_blank" rel="noreferrer" onClick={() => captureEvent('pmf_paid_panel_opened', { panel: label })} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">{label}</a></li>)}</ul>
-      </div>
     </Card>
   );
 }

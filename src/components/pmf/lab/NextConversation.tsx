@@ -49,9 +49,9 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
   const guide = interviewGuide(setup.topic, states, setup.focus);
   const risk = lab.claims.find(c => c.key === setup.focus);
   if (setup.payment) guide.splice(1, 0, { claim: 'commitment', text: 'Walk me through the last purchase for this. Who approved it, what did you pay, and what made you decide?', provesWrong: true });
-  const step = !chosen ? 'Step 1 of 3 · Find someone to talk to'
-    : chosen.status === 'interview_scheduled' ? 'Step 3 of 3 · Talk, then add what they said'
-    : 'Step 2 of 3 · Agree a time to talk';
+  const now = !chosen ? 'Your next conversation'
+    : chosen.status === 'interview_scheduled' ? 'Talk, then add what they said'
+    : 'Invite them and agree a time';
   const questionIssue = question.trim().length >= 8 ? questionProblem(question) : null;
 
   const addQuestion = () => {
@@ -71,9 +71,9 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
       <div className="grid items-start gap-7 lg:grid-cols-2 lg:grid-rows-[auto_1fr] lg:gap-x-10">
       <div className="min-w-0 space-y-7">
       <div className="space-y-2">
-        <p className="text-[#dccff2]">{step}</p>
+        <p className="text-[#dccff2]">{now}</p>
         <h2 id="pmf-next" className="scroll-mt-32 break-words font-space-grotesk text-4xl font-semibold leading-none tracking-tight sm:text-5xl">
-          {chosen ? leadDisplayHandle(chosen) : lab.conversations.length ? 'Who is next?' : 'Who do you know?'}
+          {chosen ? leadDisplayHandle(chosen) : lab.conversations.length ? 'Who is next?' : 'Nobody to talk to yet'}
         </h2>
         {chosen?.role && <p className="text-lg">{chosen.role}</p>}
       </div>
@@ -105,9 +105,9 @@ export function NextConversation({ lab, setup, leadsApi, chosenId, onChoose, onF
       ) : (
         <>
           <p className="text-lg leading-relaxed">
-            Think of {setup.customer} you have met, or someone who knows them. People who know you, or were introduced, answer far more often than strangers.
+            Find someone first, and they will appear here. Already talked to someone? Add what they said below.
           </p>
-          <Button type="button" size="lg" className="bg-white text-[#2a1650] hover:bg-[#efe8fb]" onClick={onFindPeople}>Add people to talk to</Button>
+          <Button type="button" size="lg" className="bg-white text-[#2a1650] hover:bg-[#efe8fb]" onClick={onFindPeople}>Find people</Button>
         </>
       )}
       {advice && <p role="status" className="rounded-lg border border-[#a98fd4] p-4">{advice}</p>}

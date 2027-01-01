@@ -96,7 +96,9 @@ function HandoffNote({ lab, entry, tool, suggestion }: { lab: PmfDecision; entry
 }
 
 /** The verdict, why, and what would change it. All of it follows from the saved findings. */
-export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome }: {
+export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome, next }: {
+  /** Where the founder goes to close the gaps. */
+  next: { label: string; go: () => void };
   lab: PmfDecision; setup: PmfSetup; contextId: string; icpAnalysisId: string | null; onRecordOutcome: (analysisId: string) => void;
 }) {
   const { result, changes } = lab.view;
@@ -153,6 +155,7 @@ export function Standing({ lab, setup, contextId, icpAnalysisId, onRecordOutcome
             ))}
           </dl>
         )}
+        <Button type="button" size="lg" variant={result.verdict === 'none' ? 'default' : 'outline'} className="mt-6 h-auto min-h-11 max-w-full whitespace-normal py-2.5" onClick={next.go}>{next.label}</Button>
       </Card>
     </>
   );

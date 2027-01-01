@@ -23,6 +23,7 @@ const CALM_FILES = [
   'src/components/pmf/lab/Standing.tsx',
   'src/components/pmf/lab/Learned.tsx',
   'src/components/pmf/lab/AddPeople.tsx',
+  'src/components/pmf/lab/FindPeople.tsx',
   'src/components/pmf/PMFSurveyStep.tsx',
   'src/pages/pmf/PMFSurveyPage.tsx',
   // Tool wallpapers are allowed, but they are held to the same no-glow rules.

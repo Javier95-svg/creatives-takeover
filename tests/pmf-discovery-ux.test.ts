@@ -152,12 +152,12 @@ test('each idea has its own list, so the list matches that idea\'s progress', ()
   assert.match(source('src/components/pmf/PMFAskCommunity.tsx'), /upsertPlatformLead\(user\.id, \{\s*validationContextId,/);
 });
 
-test('the page offers three ways, warm people first, and one shared list', () => {
+test('finding people starts with someone you know, then a search, the places they meet and one shared list', () => {
   const page = source('src/pages/PMFLabPage.tsx');
   assert.match(page, /useCustomerDiscovery\(user && hasAccess \? validationContextId : null, originatingHandoffId\)/);
-  assert.match(page, /<ThreeWays[\s\S]*<AddPeople[\s\S]*<BookingTimes[\s\S]*<PMFDiscoveryPipeline/);
-  const ways = source('src/components/pmf/lab/ThreeWays.tsx');
-  assert.match(ways, /People you can reach warmly[\s\S]*Places they meet[\s\S]*you can write to/);
+  assert.match(page, /<FindPeople[\s\S]*known=\{<AddPeople[\s\S]*<PMFDiscoveryPipeline[\s\S]*<NextConversation[\s\S]*<BookingTimes/);
+  const ways = source('src/components/pmf/lab/FindPeople.tsx');
+  assert.match(ways, /Add someone you know[\s\S]*Search for people[\s\S]*Places they meet[\s\S]*\{list\}[\s\S]*Pay to reach people/);
   const pipeline = source('src/components/pmf/PMFDiscoveryPipeline.tsx');
   assert.match(pipeline, /From your latest search/);
   assert.match(pipeline, /fetchLeadActivities/);

@@ -41,7 +41,7 @@ export function ToolPageShell({ title, purpose, context, actions, theme, wallpap
   return (
     // pt-28 clears the public navigation bar; inside the signed-in workspace,
     // nav-offset-roomy replaces it with a small gap under the workspace header.
-    <section className={cn('nav-offset-roomy relative isolate overflow-hidden bg-background px-4 pb-20 pt-28 md:pt-32', theme && `tool-theme-${theme}`, className)}>
+    <section className={cn('nav-offset-roomy relative isolate overflow-clip bg-background px-4 pb-20 pt-28 md:pt-32', theme && `tool-theme-${theme}`, className)}>
       {wallpaper}
       <div className={cn('container relative mx-auto', wide ? 'max-w-7xl' : 'max-w-4xl')}>
         <header className="flex items-end justify-between gap-6 border-b border-border/60 pb-6">

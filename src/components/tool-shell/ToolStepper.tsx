@@ -25,23 +25,23 @@ interface ToolStepperProps<Id extends string> {
 export function ToolStepper<Id extends string>({ steps, activeId, onSelect, className }: ToolStepperProps<Id>) {
   return (
     <nav aria-label="Steps" className={className}>
-      <ol className="grid gap-2 sm:grid-cols-3">
+      <ol className="flex gap-2">
         {steps.map((step, index) => {
           const active = step.id === activeId;
           return (
-            <li key={step.id}>
+            <li key={step.id} className="min-w-0 flex-1 basis-0">
               <button
                 type="button"
                 onClick={() => onSelect(step.id)}
                 aria-current={active ? 'step' : undefined}
                 className={cn(
-                  'flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors',
+                  'flex h-full min-h-11 w-full flex-col items-start gap-1.5 rounded-lg border px-2.5 py-2 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:flex-row sm:items-center sm:gap-3 sm:px-3 sm:py-2.5',
                   active ? 'border-primary bg-card' : 'border-border/60 bg-background hover:border-primary/40',
                 )}
               >
                 <span
                   className={cn(
-                    'flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-semibold',
+                    'hidden h-7 w-7 shrink-0 sm:flex items-center justify-center rounded-full text-sm font-semibold',
                     step.status === 'done'
                       ? 'bg-primary/15 text-primary'
                       : step.status === 'current'
@@ -53,7 +53,7 @@ export function ToolStepper<Id extends string>({ steps, activeId, onSelect, clas
                 </span>
                 <span className="min-w-0">
                   <span className="block text-sm font-medium text-foreground">{step.label}</span>
-                  {step.detail ? <span className="block truncate text-xs text-muted-foreground">{step.detail}</span> : null}
+                  {step.detail ? <span className="block text-xs text-muted-foreground">{step.detail}</span> : null}
                 </span>
               </button>
             </li>

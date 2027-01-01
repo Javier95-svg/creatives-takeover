@@ -4,10 +4,12 @@ import { readFileSync } from 'node:fs';
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 
-test('pmf lab opens on the next conversation beside where the founder stands', () => {
+test('pmf lab shows one of three steps at a time and keeps the others loaded', () => {
   const page = read('src/pages/PMFLabPage.tsx');
 
-  assert.match(page, /<FindingsReview[\s\S]*<NextConversation[\s\S]*<Standing[\s\S]*<Learned[\s\S]*<Patterns[\s\S]*<ThreeWays[\s\S]*<AddPeople[\s\S]*<PMFDiscoveryPipeline[\s\S]*<VerdictHistory/);
+  assert.match(page, /<ToolStepper[\s\S]*hidden=\{shown !== 'find'\}[\s\S]*<FindPeople[\s\S]*hidden=\{shown !== 'talk'\}[\s\S]*<FindingsReview[\s\S]*<NextConversation[\s\S]*hidden=\{shown !== 'verdict'\}[\s\S]*<Standing[\s\S]*<Learned[\s\S]*<Patterns[\s\S]*<VerdictHistory/);
+  // Answers nobody checked come first, then the verdict, then people waiting, then finding them.
+  assert.match(page, /waiting \|\| reviewed \? 'talk' : view\.result\.verdict !== 'none' \? 'verdict' : active\.length \? 'talk' : 'find'/);
   // The survey is for products that already have users, so it is folded away.
   assert.match(page, /title="I already have users"[\s\S]*<PMFSurveyStep/);
 });
