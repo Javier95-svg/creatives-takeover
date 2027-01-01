@@ -6,6 +6,7 @@
 import type { Place, PlaceType } from "../kinds.ts";
 import { whereText, type SearchBrief } from "../brief.ts";
 import type { Tools } from "../tools.ts";
+import { countryLabel, pairQueries } from "../targets.ts";
 
 const TYPES: PlaceType[] = ["association", "forum", "group", "event"];
 const KEEP_MS = 30 * 86_400_000;
@@ -52,7 +53,7 @@ export function checkPlaces(answer: Record<string, unknown>, results: ReadonlyAr
 }
 
 async function keyFor(brief: SearchBrief): Promise<string> {
-  const raw = `v2|${words(brief.customer).sort().join(" ")}|${[...brief.countries].sort().join(",")}`;
+  const raw = `v3|${words(brief.customer).sort().join(" ")}|${brief.countries.length ? [...brief.targets].sort().join(",") : ""}`;
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
@@ -63,7 +64,7 @@ export async function findPlaces(tools: Tools, brief: SearchBrief, canSpend: boo
   if (saved && Date.now() - Date.parse(saved.found_at) < KEEP_MS) return saved.places as Place[];
   if (!canSpend) return [];
   const where = whereText(brief);
-  const lists = await Promise.allSettled(brief.placeQueries.slice(0, 3).map((query) => tools.web(`${query}${where ? ` ${where}` : ""}`, 8)));
+  const lists = await Promise.allSettled(pairQueries(brief.placeQueries.slice(0, 3), brief.countries.length ? brief.targets : [], 3).map(({ query, country }) => tools.web(country ? `${query} ${countryLabel(country)}` : query, 8)));
   if (lists.every((list) => list.status === "rejected")) throw new Error("The web search did not answer");
   const results = lists.flatMap((list) => (list.status === "fulfilled" ? list.value : []));
   if (!results.length) return [];
@@ -79,7 +80,7 @@ export async function findPlaces(tools: Tools, brief: SearchBrief, canSpend: boo
     if (isRightLink(place)) return place;
     if (lookups >= 3) return null;
     lookups += 1;
-    const own = (await tools.web(`${place.name}${where ? ` ${where}` : ""} official website`, 5).catch(() => [])).find((item) => isOwnSite(place.name, item.url));
+    const own = (await tools.web(`${place.name} official website`, 5).catch(() => [])).find((item) => isOwnSite(place.name, item.url));
     return own ? { ...place, url: own.url } : null;
   }));
   const places = checked.filter((place, index): place is Place => place !== null && checked.findIndex((other) => other?.url === place.url) === index);

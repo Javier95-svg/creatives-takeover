@@ -19,7 +19,7 @@ const json = (body: Record<string, unknown>, status = 200) => new Response(JSON.
 const refuse = (error: string, errorCode: string, status: number, extra: Record<string, unknown> = {}) => json({ success: false, error, errorCode, ...extra }, status);
 
 const SEARCHES_PER_DAY = 5;
-const FINDERS = ["companies", "hackernews"];
+const FINDERS = ["businesses", "companies", "hackernews"];
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });

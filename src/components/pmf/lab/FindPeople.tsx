@@ -11,6 +11,7 @@ import { leadDisplayHandle, type PMFDiscoveryLead } from '@/lib/pmfDiscoveryLead
 import { isWarm, rankPeople } from '@/lib/pmfPeople';
 import { invitationsNeeded } from '@/lib/pmfPlaces';
 import { captureEvent } from '@/lib/analytics';
+import { countryNames } from '@/lib/researchCountries';
 import { cn } from '@/lib/utils';
 import type { PmfSetup } from '../../../../supabase/functions/_shared/pmf-claims';
 import { FINDER_LABEL, findersFor, guessKind, searchPlaces, type FinderKey } from '../../../../supabase/functions/_shared/discovery/kinds';
@@ -25,7 +26,8 @@ export function placesFor(setup: PmfSetup, found: PMFCommunity[] | undefined): P
 const words = ['No', 'One', 'Two', 'Three', 'Four', 'Five'];
 const listed = (items: string[]) => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`);
 
-const sourceName = (key: FinderKey) => (key === 'companies' ? 'company websites' : FINDER_LABEL[key]);
+const sourceName = (key: FinderKey) => (key === 'companies' ? 'company websites' : key === 'businesses' ? 'a list of real businesses' : FINDER_LABEL[key]);
+const MAX_COUNTRIES = 6, FEW = 10;
 
 /** Paid panels for live interviews (checked 2026-12-30). The founder's own account and money. */
 const PANELS = [['Respondent', 'https://www.respondent.io'], ['User Interviews', 'https://www.userinterviews.com/recruit']] as const;
@@ -72,7 +74,11 @@ export function FindPeople({ setup, leads, interviews, search, way, onWay, onTal
   const available = findersFor(kind);
   const chosen = finders ?? (sources.length ? sources.map((item) => item.key) : available);
   const find = () => void start({ group: setup.groups.length > 1 ? group : null, countries: where, finders: finders ? available.filter((key) => finders.includes(key)) : null });
+  const findAnywhere = () => { setCountries([]); void start({ group: setup.groups.length > 1 ? group : null, countries: [], finders: null }); };
   const missed = latest?.plan.missed ?? [];
+  const looked = latest?.plan.countries?.length ? countryNames(latest.plan.brief?.targets ?? []) : [];
+  const checked = latest?.plan.progress;
+  const moreLeft = (latest?.plan.countries?.length ?? 0) > MAX_COUNTRIES;
   const noNames = latest?.plan.namesAllowed === false || latest?.plan.sensitive || (latest ? latest.customerKind === 'consumer' : false);
 
   return (
@@ -110,7 +116,7 @@ export function FindPeople({ setup, leads, interviews, search, way, onWay, onTal
           <div className={cn('grid gap-4', setup.groups.length > 1 && 'sm:grid-cols-2')}>
             {setup.groups.length > 1 && <label className="space-y-1.5"><span className="text-sm font-medium">Who</span>
               <select className={selectClass} value={group ?? ''} onChange={(event) => setGroup(event.target.value)}>{setup.groups.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>}
-            <div className="space-y-1.5"><span className="text-sm font-medium">Where</span><CountryPicker value={where} onChange={setCountries} /></div>
+            <div className="space-y-1.5"><span className="text-sm font-medium">Where</span><CountryPicker value={where} onChange={setCountries} note={where.length > MAX_COUNTRIES ? `Each search looks in ${MAX_COUNTRIES} of these countries. Search again to look in the next ones.` : where.length ? 'We look only in these countries.' : 'No country chosen: we look in several.'} /></div>
           </div>
           <div className="space-y-1.5 md:pt-6 md:text-right">
             <Button type="button" size="lg" variant={latest ? 'outline' : 'default'} disabled={running || starting || (finders !== null && !finders.length && available.length > 0)} onClick={find} className="w-full md:w-auto">
@@ -120,14 +126,17 @@ export function FindPeople({ setup, leads, interviews, search, way, onWay, onTal
           </div>
         </div>
         <div role="status" className="space-y-2">
-          {running && <p>{sources.length ? `Looking on ${listed(sources.map((item) => sourceName(item.key)))}, and for places where they meet.` : 'Choosing where to look.'} {latest!.suggestedCount > 0 ? `${latest!.suggestedCount} found so far.` : ''} This takes a few minutes. You can leave the page.</p>}
+          {running && <p>{checked ? `Checked ${checked.checked} businesses in ${listed(checked.towns.slice(-3))}.` : sources.length ? `Looking on ${listed(sources.map((item) => sourceName(item.key)))}, and for places where they meet.` : 'Choosing where to look.'} {latest!.suggestedCount > 0 ? `${latest!.suggestedCount} found so far.` : ''} This takes about two minutes. You can leave the page.</p>}
           {error && <p className="text-destructive">{error}</p>}
           {latest?.status === 'completed' && !running && (
             noNames
               ? <p>{latest.plan.sensitive ? 'This is a sensitive subject, so we do not look people up by name.' : 'We could not confirm an adult professional audience, so we searched for places only.'} Use the places below and ask for introductions.</p>
               : latest.suggestedCount === 0
-                ? <p>{missed.length ? `We could not reach ${listed(missed.map(sourceName))}, so this search found nobody. Nothing was charged. Try again in an hour, or start with the places below.` : `We found nobody${strangers.length ? ' new' : ''} who clearly fits, so nothing was charged. Try other countries, or start with the places below.`}</p>
-                : <p>{latest.suggestedCount} {latest.suggestedCount === 1 ? 'person fits' : 'people fit'} your customer.{latest.suggestedCount < 3 ? ' Fewer than three, so nothing was charged.' : ''}</p>
+                ? <p>{missed.length ? `We could not reach ${listed(missed.map(sourceName))}, so this search found nobody. Nothing was charged. Try again in an hour, or start with the places below.` : `We found nobody${strangers.length ? ' new' : ''} who clearly fits, so nothing was charged. ${moreLeft ? 'Search again to look in the next countries' : 'Try other countries'}, or start with the places below.`}</p>
+                : <p>{latest.suggestedCount} {latest.suggestedCount === 1 ? 'person fits' : 'people fit'} your customer.{looked.length ? ` We looked in ${listed(looked)}.` : ''}{latest.suggestedCount < 3 ? ' Fewer than three, so nothing was charged.' : moreLeft ? ' Search again to look in the next countries.' : ''}</p>
+          )}
+          {latest?.status === 'completed' && !running && !noNames && latest.suggestedCount < FEW && Boolean(latest.plan.countries?.length) && !moreLeft && (
+            <Button type="button" variant="outline" disabled={starting} onClick={findAnywhere}>Look in more countries</Button>
           )}
           {latest?.plan.limited && <p>We reached this month&rsquo;s limit for company searches, so this one only used free sources.</p>}
         </div>
@@ -141,7 +150,7 @@ export function FindPeople({ setup, leads, interviews, search, way, onWay, onTal
                 <span><span className="font-medium">{FINDER_LABEL[key]}</span><span className="text-muted-foreground">{used ? `: ${used.why}.` : ': not used last time.'}</span></span>
               </label></li>;
             })}</ul>
-            <p className="pt-2 text-sm text-muted-foreground">Your choice is used the next time you search. We only read public pages, and never collect from LinkedIn, Facebook or Reddit.</p>
+            <p className="pt-2 text-sm text-muted-foreground">Your choice is used the next time you search. We only read public pages, and never collect from LinkedIn, Facebook or Reddit. Business list from <a href="https://overturemaps.org" target="_blank" rel="noreferrer" className="underline underline-offset-4">Overture Maps</a>; Norwegian names from the Brønnøysund Register Centre (NLOD).</p>
           </details>
         )}
       </div>

@@ -12,7 +12,7 @@ const SEARCH_USD = 0.008;
 const monthlyBudgetUsd = () => Number(Deno.env.get("PMF_DISCOVERY_MONTHLY_BUDGET_USD") ?? "10") || 10;
 
 export interface SourceStep { batch: number; detail: Record<string, unknown> }
-export interface SourceResult { people: FoundPerson[]; detail?: Record<string, unknown>; more?: boolean }
+export interface SourceResult { people: FoundPerson[]; detail?: Record<string, unknown>; more?: boolean; /** Handed to the next batch of this source; detail stays with this one. */ state?: Record<string, unknown> }
 export interface Source {
   key: FinderKey;
   /** Uses the paid web search, so it stops at the monthly limit. */

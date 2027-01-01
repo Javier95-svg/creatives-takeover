@@ -70,9 +70,9 @@ const plain = (value: string) => value.toLowerCase().normalize('NFD').replace(/[
 export const personKeyOf = (person: Pick<FoundPerson, 'source' | 'name' | 'domain' | 'company'>) =>
   person.source === 'hackernews' ? `hn|${person.name.toLowerCase()}` : `${plain(person.name)}|${person.domain ?? plain(person.company ?? '')}`;
 
-export const PEOPLE_PER_SEARCH = 10;
+export const PEOPLE_PER_SEARCH = 20;
 /** At least four of ten are people whose problem we do not know: picking only people who complain would prove nothing. */
-export const MAX_PICKED_FOR_PAIN = 6;
+export const MAX_PICKED_FOR_PAIN = 12;
 
 export interface SavedPerson extends FoundPerson { score: number; parts: ScoreParts; likelihood: Likelihood; pickedForPain: boolean; personKey: string }
 

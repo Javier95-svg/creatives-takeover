@@ -1,5 +1,7 @@
 /** What a search looks for, in words a source can use. No server imports: tests load it. */
-import { describeCountries } from "../../../../src/lib/researchCountries.ts";
+import { listCountries, pairQueries } from "./targets.ts";
+import { typesFor } from "./business-types.ts";
+import { countryByCode } from "../../../../src/lib/researchCountries.ts";
 import type { PmfSetup } from "../pmf-claims.ts";
 import { guessKind, isHarmful, isSensitive, KIND_LABEL, type CustomerKind } from "./kinds.ts";
 
@@ -13,13 +15,31 @@ export interface SearchBrief {
   organisation: string;
   /** ISO codes; empty means anywhere. */
   countries: string[];
+  /** The few countries this search looks in, best first. Never empty. */
+  targets: string[];
+  /** Keys of the business types table. */
+  businessTypes: string[];
   companyQueries: string[];
+  /** The same search in the language of one country. */
+  localQueries: Array<{ country: string; query: string }>;
   hnQueries: string[];
   placeQueries: string[];
   /** Websites earlier searches for this idea already read. */
   skipSites?: string[];
 }
-export const whereText = (brief: Pick<SearchBrief, "countries">) => (brief.countries.length ? describeCountries(brief.countries) : "");
+/** Every web search names one country, never a list of them. */
+export function webQueries(brief: Pick<SearchBrief, "companyQueries" | "localQueries" | "targets" | "countries">, limit = 8): Array<{ query: string; country: string | null }> {
+  const where = brief.countries.length ? brief.targets : [];
+  const local = brief.localQueries.filter((item) => !where.length || where.includes(item.country));
+  const pairs = [...local.map((item) => ({ query: item.query, country: item.country as string | null })), ...pairQueries(brief.companyQueries, where, limit)];
+  const seen = new Set<string>();
+  return pairs.map(({ query, country }) => {
+    const name = country ? countryByCode(country)?.name ?? "" : "";
+    return { country, query: name && !query.toLowerCase().includes(name.toLowerCase()) ? `${query} ${name}` : query };
+  }).filter((item) => !seen.has(item.query.toLowerCase()) && Boolean(seen.add(item.query.toLowerCase()))).slice(0, limit);
+}
+/** For an instruction to the AI or a person to read: at most six names. */
+export const whereText = (brief: Pick<SearchBrief, "countries" | "targets">) => (brief.countries.length ? listCountries(brief.targets) : "");
 
 
 const list = (value: unknown, max: number, length: number) => (Array.isArray(value) ? value : [])
@@ -55,7 +75,7 @@ export function permitsNames(answer: Record<string, unknown> | null, setup: PmfS
 }
 
 /** The AI's plan with every gap filled by code, so a search runs even when no model answers. */
-export function toBrief(answer: Record<string, unknown> | null, setup: PmfSetup, group: string | null, countries: string[]): { brief: SearchBrief; sensitive: boolean; namesAllowed: boolean } {
+export function toBrief(answer: Record<string, unknown> | null, setup: PmfSetup, group: string | null, countries: string[], targets: string[] = countries.slice(0, 6)): { brief: SearchBrief; sensitive: boolean; namesAllowed: boolean } {
   const customer = group || setup.customer;
   const kinds = Object.keys(KIND_LABEL) as CustomerKind[];
   const kind = kinds.find((item) => item === answer?.kind) ?? guessKind(customer);
@@ -65,7 +85,12 @@ export function toBrief(answer: Record<string, unknown> | null, setup: PmfSetup,
     // Either one is enough: a wrong "sensitive" costs a few names, a missed one could hurt somebody.
     sensitive: answer?.sensitive === true || isSensitive(customer) || isHarmful(setup.problem, setup.topic),
     brief: {
-      customer, problem: setup.problem, topic: setup.topic, kind, countries,
+      customer, problem: setup.problem, topic: setup.topic, kind, countries, targets,
+      businessTypes: typesFor(answer?.businessTypes, customer, setup.customer, answer?.organisation as string),
+      localQueries: (Array.isArray(answer?.localQueries) ? answer.localQueries as Array<Record<string, unknown>> : []).flatMap((item) => {
+        const country = targets.find((code) => code === item?.country), [query] = list([item?.query], 1, 120);
+        return country && query ? [{ country, query }] : [];
+      }).slice(0, 8),
       roles: roles.length ? roles : [customer.replace(/s$/i, "")],
       organisation: (typeof answer?.organisation === "string" && answer.organisation.trim().slice(0, 160)) || `an organisation run by or employing ${customer}`,
       companyQueries: companyQueries.length ? companyQueries : [`${customer} about us meet the team`, `${customer} our story`],

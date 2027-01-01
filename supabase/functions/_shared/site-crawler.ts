@@ -43,14 +43,8 @@ const INTERNAL_PAGE_HINTS: Array<[RegExp, number]> = [
 ];
 
 async function hostResolvesPublic(hostname: string): Promise<boolean> {
-  const addresses: string[] = [];
-  for (const type of ["A", "AAAA"] as const) {
-    try {
-      addresses.push(...(await Deno.resolveDns(hostname, type)));
-    } catch {
-      // A host may have only one address family.
-    }
-  }
+  // A host may have only one address family.
+  const addresses = (await Promise.all((["A", "AAAA"] as const).map((type) => Deno.resolveDns(hostname, type).catch(() => [] as string[])))).flat();
   return addresses.length > 0 && !addresses.some(isPrivateAddress);
 }
 
@@ -74,7 +68,16 @@ async function readCapped(response: Response): Promise<string> {
     offset += slice.byteLength;
     if (offset >= bytes.length) break;
   }
-  return new TextDecoder().decode(bytes);
+  return decodePage(bytes, response.headers.get("content-type") ?? "");
+}
+
+/** Older sites are not in UTF-8: without this, "für" arrives as "f?r" and names lose their letters. */
+export function decodePage(bytes: Uint8Array, contentType: string): string {
+  const start = new TextDecoder("latin1").decode(bytes.subarray(0, 2_048));
+  const named = /charset\s*=\s*["']?([\w-]+)/i.exec(contentType)?.[1] ?? /<meta[^>]+charset\s*=\s*["']?([\w-]+)/i.exec(start)?.[1] ?? "utf-8";
+  const text = new TextDecoder().decode(bytes);
+  if (/^utf-?8$/i.test(named) && !text.slice(0, 200_000).includes("\uFFFD")) return text;
+  try { return new TextDecoder(/^utf-?8$/i.test(named) ? "windows-1252" : named).decode(bytes); } catch { return text; }
 }
 
 /** Absolute http(s) links from a page, without fragments, deduplicated. */
@@ -249,7 +252,7 @@ function toPage(fetched: FetchedPage): CrawledPage {
 }
 
 /** Reads the homepage and up to `maxPages - 1` internal pages. Never throws. */
-export async function crawlSite(input: string, options: { maxPages?: number; timeoutMs?: number } = {}): Promise<CrawlResult> {
+export async function crawlSite(input: string, options: { maxPages?: number; timeoutMs?: number; robotsTimeoutMs?: number; /** Chooses the internal pages instead of the usual about, pricing and contact. */ pick?: (home: CrawledPage) => string[] } = {}): Promise<CrawlResult> {
   const maxPages = Math.max(1, Math.min(options.maxPages ?? 5, 5));
   const timeoutMs = options.timeoutMs ?? 8_000;
   const check = checkPublicUrl(input);
@@ -257,7 +260,7 @@ export async function crawlSite(input: string, options: { maxPages?: number; tim
   const domain = check.url.hostname.toLowerCase().replace(/^www\d?\./, "");
 
   let robotsRules: RobotsRule[] = [];
-  const robots = await fetchPage(`${check.url.origin}/robots.txt`, 4_000);
+  const robots = await fetchPage(`${check.url.origin}/robots.txt`, options.robotsTimeoutMs ?? 4_000);
   if ("html" in robots) robotsRules = parseRobots(robots.html);
   if (isDisallowed(check.url, robotsRules)) {
     return { domain, pages: [], blocked: true, status: null, error: "The website asks automated readers not to visit." };
@@ -272,7 +275,7 @@ export async function crawlSite(input: string, options: { maxPages?: number; tim
 
   const homePage = toPage(home);
   const pages: CrawledPage[] = [homePage];
-  const extra = pickInternalPages(homePage.links, home.url, maxPages - 1)
+  const extra = (options.pick ? options.pick(homePage).slice(0, maxPages - 1) : pickInternalPages(homePage.links, home.url, maxPages - 1))
     .filter((url) => !isDisallowed(new URL(url), robotsRules));
   const results = await Promise.all(extra.map((url) => fetchPage(url, timeoutMs)));
   for (const result of results) {

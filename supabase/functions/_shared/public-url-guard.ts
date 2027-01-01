@@ -91,6 +91,14 @@ export async function checkPublicWebhookUrl(input: string): Promise<PublicUrlChe
   return checked;
 }
 
+const fromCode = (code: number) => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ' ');
+/** Letters older sites still write as codes: "Gesch&auml;ftsf&uuml;hrer". */
+const NAMED_ENTITIES: Record<string, string> = Object.fromEntries(
+  ('auml ä ouml ö uuml ü Auml Ä Ouml Ö Uuml Ü szlig ß eacute é egrave è ecirc ê euml ë Eacute É Egrave È agrave à aacute á acirc â Agrave À Aacute Á ccedil ç Ccedil Ç iacute í icirc î iuml ï igrave ì '
+    + 'oacute ó ocirc ô ograve ò Oacute Ó uacute ú ugrave ù ucirc û ntilde ñ Ntilde Ñ aring å Aring Å aelig æ AElig Æ oslash ø Oslash Ø atilde ã otilde õ oelig œ ndash – mdash — rsquo ’ lsquo ‘ ldquo “ rdquo ” raquo » laquo « middot · bull • copy ©')
+    .split(' ').reduce<Array<[string, string]>>((rows, part, index, all) => (index % 2 ? [...rows, [all[index - 1], part]] : rows), []),
+);
+
 /** Visible text of an HTML page, without scripts, styles or tags. */
 export function htmlToText(html: string): { title: string; description: string; text: string } {
   const decode = (value: string) => value
@@ -100,7 +108,9 @@ export function htmlToText(html: string): { title: string; description: string; 
     .replace(/&gt;/gi, '>')
     .replace(/&quot;/gi, '"')
     .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)));
+    .replace(/&#x([0-9a-f]{1,6});/gi, (_, code) => fromCode(parseInt(code, 16)))
+    .replace(/&#(\d{1,7});/g, (_, code) => fromCode(Number(code)))
+    .replace(/&([a-z]{2,8});/gi, (whole, name) => NAMED_ENTITIES[name] ?? whole);
   const title = decode(html.match(/<title[^>]*>([\s\S]*?)<\/title>/i)?.[1] ?? '').replace(/\s+/g, ' ').trim();
   const description = decode(
     html.match(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']*)["']/i)?.[1]
@@ -111,7 +121,7 @@ export function htmlToText(html: string): { title: string; description: string; 
     html
       .replace(/<(script|style|noscript|svg|template)[^>]*>[\s\S]*?<\/\1>/gi, ' ')
       .replace(/<!--[\s\S]*?-->/g, ' ')
-      .replace(/<\/(p|div|section|article|li|h[1-6]|br|tr)>/gi, '\n')
+      .replace(/<\/(p|div|section|article|li|h[1-6]|br|tr)>|<br\b[^>]*>/gi, '\n')
       .replace(/<[^>]+>/g, ' '),
   )
     .replace(/[ \t\f\v]+/g, ' ')

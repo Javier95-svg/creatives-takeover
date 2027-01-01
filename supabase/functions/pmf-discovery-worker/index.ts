@@ -14,9 +14,10 @@ import { kickDiscoveryWorker } from "../_shared/discovery/kick.ts";
 import { makeTools } from "../_shared/discovery/tools.ts";
 import { findPlaces } from "../_shared/discovery/sources/places.ts";
 import { toBrief } from "../_shared/discovery/brief.ts";
+import { pickCountries } from "../_shared/discovery/targets.ts";
 import { scorePerson } from "../_shared/discovery/score.ts";
 import { cleanSetup } from "../_shared/pmf-claims.ts";
-import type { FinderKey } from "../_shared/discovery/kinds.ts";
+import { nextFinder, type FinderKey } from "../_shared/discovery/kinds.ts";
 
 const CLAIM_WINDOW_MS = 20_000;
 const LEASE_SECONDS = 130;
@@ -55,7 +56,7 @@ async function processStep(db: SupabaseClient, step: Step): Promise<number> {
     if (step.attempt > MAX_BUSY_ATTEMPTS) throw new Error("This step stopped too many times");
     const outcome = await runStep(db, run, step);
     await add(db, step, outcome.next ?? []);
-    await end("done", { found: outcome.found ?? 0, detail: { ...step.detail, ...outcome.detail }, error: null });
+    await end("done", { found: outcome.found ?? 0, detail: outcome.detail ?? {}, error: null });
     if (step.key === "finish") {
       await report("pmf_customer_discovery_completed", { people_count: run.suggested_count, credits_used: outcome.detail?.charged ?? 0, sources: run.plan.sources?.map((item) => item.key) ?? [], duration_ms: Date.now() - Date.parse(run.created_at) });
       return 0;
@@ -78,6 +79,9 @@ async function processStep(db: SupabaseClient, step: Step): Promise<number> {
       return 0;
     }
     await report("pmf_customer_discovery_degraded", { step: step.key });
+    // A source that failed hands over to the next one.
+    const after = nextFinder(run.plan.sources, step.key, run.suggested_count);
+    if (after) await add(db, step, [{ key: after }]);
     await closeWhenDone(db, step);
     return 1;
   }
@@ -88,13 +92,13 @@ async function probe(db: SupabaseClient, body: Record<string, unknown>) {
   const setup = cleanSetup(body.setup);
   if (!setup) return json({ error: "setup" }, 400);
   const tools = makeTools(db, null);
-  const { brief, sensitive, namesAllowed } = toBrief((body.plan as Record<string, unknown> | undefined) ?? null, setup, null, (body.countries as string[] | undefined) ?? []);
+  const { brief, sensitive, namesAllowed } = toBrief((body.plan as Record<string, unknown> | undefined) ?? null, setup, null, (body.countries as string[] | undefined) ?? [], pickCountries((body.countries as string[] | undefined) ?? []));
   if (body.key === "places") return json({ sensitive, places: await findPlaces(tools, brief, true) });
   if (!namesAllowed) return json({ sensitive, people: [], placesOnly: true });
   const source = SOURCES[body.key as FinderKey];
   if (!source) return json({ error: "key" }, 400);
   const result = await source.search(tools, brief, { batch: Number(body.batch) || 0, detail: (body.detail as Record<string, unknown> | undefined) ?? {} });
-  return json({ sensitive, detail: result.detail, people: result.people.map((person) => ({ role: person.role, company: person.company, place: person.place, signals: person.signals, score: scorePerson(person.signals), evidence: person.evidence.map((item) => item.kind) })) });
+  return json({ sensitive, more: result.more ?? false, state: result.state ?? null, detail: result.detail, people: result.people.map((person) => ({ role: person.role, company: person.company, place: person.place, signals: person.signals, score: scorePerson(person.signals), evidence: person.evidence.map((item) => item.kind) })) });
 }
 
 serve(withUnknownRegion(async (req: Request) => {
@@ -112,6 +116,8 @@ serve(withUnknownRegion(async (req: Request) => {
     if (!step?.id) break;
     const waiting = await processStep(db, step);
     processed += 1;
+    // Reading many websites uses most of one call's processor time: the next batch gets a fresh one.
+    if (step.key === "businesses" || step.key === "companies") { kickDiscoveryWorker(waiting > 1 ? 2 : 1); return json({ processed }); }
     // This worker takes the next one itself; helpers take the rest.
     // One helper only: more at once and the AI services refuse the questions.
     if (waiting > 1) kickDiscoveryWorker(1);

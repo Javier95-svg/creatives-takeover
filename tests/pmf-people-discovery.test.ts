@@ -16,12 +16,12 @@ test('the kind of customer decides where to look', () => {
     ['First-time founders', 'founder_creator'], ['Freelance designers', 'founder_creator'], ['Solo travellers', 'consumer'], ['Pharma quality leads', 'job_role'],
   ];
   for (const [customer, kind] of cases) assert.equal(guessKind(customer), kind, customer);
-  assert.deepEqual(planFinders('local_owner').map((item) => item.key), ['companies']);
+  assert.deepEqual(planFinders('local_owner').map((item) => item.key), ['businesses', 'companies']);
   assert.deepEqual(planFinders('consumer'), [], 'private people are never looked up by name');
   assert.equal(planFinders('software')[0].key, 'hackernews');
   assert.ok(planFinders('job_role').every((item) => item.why.length > 10), 'every choice has a reason');
   assert.deepEqual(planFinders('software', { chosen: ['companies'] }).map((item) => item.key), ['companies'], 'the founder can change the choice');
-  assert.deepEqual(planFinders('software', { resting: ['hackernews'] }).map((item) => item.key), ['companies']);
+  assert.deepEqual(planFinders('software', { resting: ['hackernews'] }).map((item) => item.key), ['businesses', 'companies']);
   assert.ok(findersFor('software').includes('companies'));
   for (const kind of ['job_role', 'local_owner', 'software', 'founder_creator', 'consumer'] as const) {
     const places = searchPlaces(kind, 'deli owners', 'stock');
@@ -32,7 +32,7 @@ test('the kind of customer decides where to look', () => {
 test('real reply rates only count after twenty invitations', () => {
   const rates = (invited: number) => [{ customer_kind: 'software', source: 'company', invited, replied: invited / 2 }, { customer_kind: 'software', source: 'hackernews', invited, replied: 1 }];
   assert.equal(planFinders('software', { rates: rates(18) })[0].key, 'hackernews');
-  assert.equal(planFinders('software', { rates: rates(20) })[0].key, 'companies');
+  assert.equal(planFinders('software', { rates: rates(20) })[0].key, 'businesses');
   assert.match(planFinders('software', { rates: rates(20) })[0].why, /50% of people found there replied/);
 });
 
@@ -58,11 +58,11 @@ test('the score adds up checked facts and nothing else', () => {
 
 const person = (name: string, extra: Partial<FoundPerson> = {}): FoundPerson => ({ source: 'company', name, role: 'Owner', company: 'Deli', domain: 'deli.example', place: null, profileUrl: null, permalink: 'https://deli.example', contactRoute: null, problemQuote: null, evidence: [], signals: signals(), ...extra });
 test('a search never fills up with people who complained', () => {
-  const loud = Array.from({ length: 12 }, (_, index) => person(`dev${index}`, { source: 'hackernews', signals: signals({ problem: 'example', ageDays: 5 }) }));
-  const quiet = Array.from({ length: 8 }, (_, index) => person(`Quiet ${index}`));
+  const loud = Array.from({ length: 24 }, (_, index) => person(`dev${index}`, { source: 'hackernews', signals: signals({ problem: 'example', ageDays: 5 }) }));
+  const quiet = Array.from({ length: 16 }, (_, index) => person(`Quiet ${index}`));
   const chosen = choosePeople([...loud, ...quiet], { total: 0, forPain: 0 });
-  assert.equal(chosen.length, 10); assert.equal(chosen.filter((item) => item.pickedForPain).length, MAX_PICKED_FOR_PAIN);
-  assert.equal(choosePeople(quiet, { total: 8, forPain: 0 }).length, 2);
+  assert.equal(chosen.length, 20); assert.equal(chosen.filter((item) => item.pickedForPain).length, MAX_PICKED_FOR_PAIN);
+  assert.equal(choosePeople(quiet, { total: 18, forPain: 0 }).length, 2);
   assert.equal(choosePeople([person('José García'), person('Jose  Garcia')], { total: 0, forPain: 0 }).length, 1);
   assert.notEqual(personKeyOf(person('Tom Bell')), personKeyOf(person('Tom Bell', { domain: 'other.example' })));
 });

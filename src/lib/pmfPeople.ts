@@ -38,13 +38,17 @@ const showsSigns = (lead: PersonLead) => lead.source === 'demo' || (PUBLIC.has(l
 export const isWarm = (lead: PersonLead) => ['network', 'referral', 'demo'].includes(lead.source) || ['introduced', 'friend_family'].includes(lead.relationship ?? '');
 export const isReachable = (lead: PersonLead) => isWarm(lead) || Boolean(lead.platform_user_id || lead.profile_url || lead.latest_permalink || lead.contact_route);
 
+const inRegister = (lead: Pick<PersonLead, 'latest_permalink'>) => /^https:\/\/virksomhet\.brreg\.no\//.test(lead.latest_permalink ?? '');
+/** Germany and Austria ask for consent before an unasked email, also to a business. */
+export const askByPhone = (lead: PersonLead) => !isWarm(lead) && lead.source === 'company' && /(^|, )(Germany|Austria)$/.test(lead.place ?? '');
+
 /** Why this person is on the list, best reason first. */
 export function fitReasons(lead: PersonLead, groups: readonly string[], wanted?: string | null): string[] {
   const reasons: string[] = [];
   if (wanted && same(wanted, lead.customer_group)) reasons.push(`One of the ${wanted} you still need to hear from`);
   else if (matchesGroup(lead, groups)) reasons.push(`Matches ${lead.customer_group}`);
   if (lead.source === 'company') {
-    reasons.push(`${lead.company ?? 'Their company'}’s website names them${lead.role ? ` as ${lead.role}` : ''}${lead.place ? `, in ${lead.place}` : ''}`);
+    reasons.push(`${inRegister(lead) ? 'The Norwegian business register' : `${lead.company ?? 'Their company'}’s website`} names them${lead.role ? ` as ${lead.role}` : ''}${lead.place ? `, in ${lead.place}` : ''}`);
     if (!lead.latest_pain_quote) reasons.push('We do not know if they have this problem: ask');
   } else if (lead.source === 'demo') reasons.push('Answered your demo');
   else if (showsSigns(lead)) reasons.push('Described this problem in public');
@@ -102,7 +106,8 @@ export interface InvitationInput {
 }
 
 /** Said in the invitation to anyone our search found on a public page. */
-export function foundAt(lead: Pick<PersonLead, 'source' | 'company'>): string | null {
+export function foundAt(lead: Pick<PersonLead, 'source' | 'company' | 'latest_permalink'>): string | null {
+  if (lead.source === 'company' && inRegister(lead)) return 'the Norwegian business register';
   if (lead.source === 'company') return lead.company ? `the ${lead.company} website` : 'your company website';
   return lead.source === 'hackernews' ? 'Hacker News' : null;
 }
@@ -110,6 +115,18 @@ export const OPT_OUT_LINE = 'If you would rather not be found this way: https://
 
 export const MIN_DETAIL = 12;
 const ends = (value: string) => (/[.!?]$/.test(value) ? value : `${value}.`);
+
+/** What to say on the phone or at the counter: short, and it ends with a question. */
+export function buildCallScript(input: InvitationInput): string | null {
+  const detail = input.detail.replace(/\s+/g, ' ').trim();
+  if (detail.length < MIN_DETAIL) return null;
+  return [
+    `Hello, may I speak to ${input.name.trim()}?`,
+    `${input.foundAt ? `I found your name on ${input.foundAt}. ` : ''}${ends(detail)}`,
+    `I am learning how ${input.customer} deal with ${input.topic}. I have nothing to sell. Could I ask you about the last time it happened? It takes 20 minutes.`,
+    'When is a quiet moment for you this week or next?',
+  ].join('\n\n');
+}
 
 /** Null until there is a personal detail: nothing generic is ever ready to send. */
 export function buildInvitation(input: InvitationInput): string | null {

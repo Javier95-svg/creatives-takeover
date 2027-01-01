@@ -10,11 +10,18 @@ import { cn } from '@/lib/utils';
  * "Where" for customer research: any number of countries, with whole regions
  * one click away. No countries means any country.
  */
-export function CountryPicker({ value, onChange }: { value: readonly string[]; onChange: (codes: string[]) => void }) {
+export function CountryPicker({ value, onChange, note }: { value: readonly string[]; onChange: (codes: string[]) => void; /** What the choice means for this tool. */ note?: string }) {
   const [open, setOpen] = useState(false);
   const selected = new Set(value);
   const toggle = (code: string) => onChange(selected.has(code) ? value.filter((item) => item !== code) : [...value, code]);
   const regionCodes = (region: ResearchRegion) => RESEARCH_COUNTRIES.filter((country) => country.region === region).map((country) => country.code);
+  // A whole region is one chip, not 45.
+  const regions = RESEARCH_REGIONS.filter((region) => regionCodes(region).every((code) => selected.has(code)));
+  const inRegion = new Set(regions.flatMap(regionCodes));
+  const chips = [
+    ...regions.map((region) => ({ key: region as string, label: `${region} (${regionCodes(region).length})`, remove: () => addRegion(region) })),
+    ...value.filter((code) => !inRegion.has(code)).map((code) => ({ key: code, label: countryByCode(code)?.name ?? code, remove: () => toggle(code) })),
+  ];
   const addRegion = (region: ResearchRegion) => {
     const codes = regionCodes(region);
     const all = codes.every((code) => selected.has(code));
@@ -28,7 +35,7 @@ export function CountryPicker({ value, onChange }: { value: readonly string[]; o
           <Button type="button" variant="outline" role="combobox" aria-expanded={open} aria-label="Choose countries" className="w-full max-w-md justify-between font-normal">
             <span className="inline-flex items-center gap-2 truncate">
               <Globe2 className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-              {value.length ? `${value.length} ${value.length === 1 ? 'country' : 'countries'} selected` : 'Any country'}
+              {regions.length === 1 && chips.length === 1 ? `All of ${regions[0]}` : value.length ? `${value.length} ${value.length === 1 ? 'country' : 'countries'} selected` : 'Any country'}
             </span>
             <ChevronsUpDown className="h-4 w-4 shrink-0 opacity-50" aria-hidden="true" />
           </Button>
@@ -65,10 +72,10 @@ export function CountryPicker({ value, onChange }: { value: readonly string[]; o
       </Popover>
       {value.length ? (
         <div className="flex flex-wrap items-center gap-1.5">
-          {value.map((code) => (
-            <span key={code} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs text-foreground">
-              {countryByCode(code)?.name ?? code}
-              <button type="button" aria-label={`Remove ${countryByCode(code)?.name ?? code}`} className="text-muted-foreground hover:text-foreground" onClick={() => toggle(code)}>
+          {chips.map((chip) => (
+            <span key={chip.key} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 px-2.5 py-0.5 text-xs text-foreground">
+              {chip.label}
+              <button type="button" aria-label={`Remove ${chip.label}`} className="text-muted-foreground hover:text-foreground" onClick={chip.remove}>
                 <X className="h-3 w-3" aria-hidden="true" />
               </button>
             </span>
@@ -77,9 +84,9 @@ export function CountryPicker({ value, onChange }: { value: readonly string[]; o
         </div>
       ) : null}
       <p className="text-xs text-muted-foreground">
-        {value.length
+        {note ?? (value.length
           ? 'Only organisations whose own website confirms they are based in these countries are kept.'
-          : 'No countries chosen: research looks anywhere.'}
+          : 'No countries chosen: research looks anywhere.')}
       </p>
     </div>
   );
