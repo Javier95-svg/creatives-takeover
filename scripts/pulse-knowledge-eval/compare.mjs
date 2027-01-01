@@ -32,6 +32,12 @@ if(process.argv[1].endsWith('compare.mjs')){
    }
    return rows;
  };
+ // Record a first lookup before calibration warms the model or database.
+ // Index construction and loading model weights are excluded from lookup timings.
+ const initialBefore=await baseline();
+ const initialAfter=await sample();
+ const firstLookup={before:initialBefore[0].ms,after:initialAfter[0].ms};
+ console.log('First lookup (prepared runtime)',firstLookup);
  await db.exec(fn.replace('sim>='+gate,'sim>=0'));
  const candidates=await sample();
  const cutoff=Math.ceil((Math.max(...candidates.filter(x=>x.stage==='none').flatMap(x=>x.sim))+.005)*1000)/1000;
@@ -43,7 +49,12 @@ if(process.argv[1].endsWith('compare.mjs')){
    const before=await baseline(),after=await sample();
    report(after);runs.push({before,after});
  }
- const output={gate,cutoff,documents:sources.size,chunks:chunks.length,runs};
+ const output={firstLookup,gate,cutoff,documents:sources.size,chunks:chunks.length,runs};
+ for(const variant of ['before','after']){
+   const rows=runs.flatMap(run=>run[variant]);
+   const warm=rows.filter(r=>r.stage!=='project').map(r=>r.ms).sort((a,b)=>a-b);
+   console.log(variant,{median:warm[Math.ceil(warm.length*.5)-1],p95:warm[Math.ceil(warm.length*.95)-1]});
+ }
  writeFileSync(join(tmpdir(),'ct-pulse-measured.json'),JSON.stringify(output,null,2));
  await db.close();
 }

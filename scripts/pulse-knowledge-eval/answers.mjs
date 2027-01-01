@@ -5,16 +5,24 @@ import {handlePulseHome} from '../../supabase/functions/_shared/pulse-home.ts';
 import {withUnknownRegion} from '../../supabase/functions/_shared/visitor-region.ts';
 
 if(existsSync('../../.env.local'))process.loadEnvFile('../../.env.local');
-if(!process.env.GROQ_API_KEY)throw Error('Missing local GROQ_API_KEY for paired answer evaluation');
-globalThis.Deno={env:{get:key=>key==='GROQ_API_KEY'?process.env[key]:undefined}};
+const dry=process.argv.includes('--dry-run');
+if(!dry&&!process.env.GROQ_API_KEY)throw Error('Missing local GROQ_API_KEY for paired answer evaluation');
+globalThis.Deno={env:{get:key=>key==='GROQ_API_KEY'?(dry?'test-only':process.env[key]):undefined}};
 const {db,articles,questions,project}=await import('./baseline.mjs');
 const {encode}=await import('./compare.mjs');
 const {search}=await import('./schema.mjs');
 globalThis.Supabase={ai:{Session:class {run(text){return encode(text)}}}};
+// Exercise the full harness offline before using real model quota. No synthetic answers are reported.
+if(dry)globalThis.fetch=async(_url,opts)=>{
+ const body=JSON.parse(String(opts.body));
+ if(body.stream)return new Response('data: {"choices":[{"delta":{"content":"Test."},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+ return Response.json({choices:[{message:{content:JSON.stringify({depth:'quick',knowledgeIntent:'startup',knowledgeQuery:'customer interviews'})},finish_reason:'stop'}]});
+};
 const projectId='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 async function answer(message,mode){
  const local=new PulseDatabase();
- local.tables.projects=[{id:projectId,user_id:'owner',title:project.name,idea_summary:JSON.stringify(project),archived_at:null}];
+ local.tables.projects=[{id:projectId,user_id:'owner',title:project.name,idea_summary:'Appointment reminders for small dental practices',archived_at:null}];
+ local.tables.pmf_analysis_results=[{id:projectId,user_id:'owner',project_id:projectId,analysis_data:{decision:'narrow',firm:false,confidence:'low',focus:project.icp,diagnosis:'Eight interviews. Clinics reported no-shows. No paid pilot yet.'}}];
  local.tables.chatbot_conversations[0].business_context.pulseScope.projectId=projectId;
  local.tables.pulse_knowledge_settings=[{singleton:true,mode}];
  local.tables.stories_articles=articles.map(a=>({...a,status:'published'}));
@@ -28,12 +36,14 @@ async function answer(message,mode){
  await (await handlePulseHome(local,'owner',turn,local)).text();
  const saved=local.tables.chatbot_messages.find(m=>m.role==='assistant');
  if(!saved || (mode==='all'&&!saved.metadata.knowledgeRetrieval))throw Error('Incomplete answer evaluation');
- return {answer:saved.content,sources:saved.metadata.retrievalSources,search:saved.metadata.knowledgeRetrieval};
+ return {provider:saved.metadata.provider,model:saved.metadata.model,timing:saved.metadata.performance,answer:saved.content,sources:saved.metadata.retrievalSources,search:saved.metadata.knowledgeRetrieval};
 }
 try {
- for(const id of [18,10,26,36,31]){
-  const {question}=questions.find(q=>q.id===id);
+ for(const id of [18,9,26,'pmf',31]){
+  const question=id==='pmf'?'Based on my saved PMF findings, what should I validate before widening the segment?':questions.find(q=>q.id===id).question;
   const run=withUnknownRegion(answer);
-  console.log(JSON.stringify({id,question,before:await run(question,'off'),after:await run(question,'all')}));
+  const before=await run(question,'off'),after=await run(question,'all');
+  if(dry)console.log('Harness only',id,after.search.status);
+  else console.log(JSON.stringify({id,question,before,after}));
  }
 }finally{await db.close()}

@@ -33,7 +33,7 @@ type WorkspaceConcept = 'founder-guide' | 'command-center' | 'guided-journey';
 
 export function getWorkspacePreview(): WorkspaceConcept | null {
   // Review metadata is never a production eligibility decision.
-  if (!import.meta.env.DEV) return null;
+  if (!(import.meta as ImportMeta & { env?: { DEV?: boolean } }).env?.DEV) return null;
   try {
     const value = sessionStorage.getItem(WORKSPACE_PREVIEW_KEY);
     return ['founder-guide', 'command-center', 'guided-journey'].includes(value ?? '') ? value as WorkspaceConcept : null;

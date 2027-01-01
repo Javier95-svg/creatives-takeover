@@ -38,7 +38,7 @@ export async function loadPulseActivity(context: PulseContext, userId: string, c
     if (!Array.isArray(raw) || raw.some(row => !row || typeof row !== 'object' || Array.isArray(row))) throw new Error('Invalid activity response');
     const records = raw.slice(0, 10).map(row => {
       if (source.key === 'bookings') return { ...fields(row, ['id', 'status', 'scheduledFor', 'createdAt', 'founderName', 'founderUsername', 'responseDueAt']),
-        proposedSlots: Array.isArray(row.slots) ? row.slots.slice(0, 5).map(slot => fields(slot, ['startsAt', 'durationMinutes', 'timezone'])) : [] };
+        proposedSlots: Array.isArray(row.slots) ? row.slots.slice(0, 5).map((slot: unknown) => fields(slot, ['startsAt', 'durationMinutes', 'timezone'])) : [] };
       if (source.key === 'enquiries') return fields(row, ['name', 'username', 'occurredAt', 'interaction']);
       return fields(row, ['userId', 'name', 'username', 'sectors', 'investmentStage', 'projectTitle', 'projectSummary', 'score']);
     });

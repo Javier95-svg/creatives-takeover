@@ -117,6 +117,7 @@ export interface DashboardSurfaceAccessResult {
 }
 
 export type FeatureKey =
+  | 'first_customer_proof'
   | 'dashboard_mode'
   | 'icp_builder'
   | 'waitlist_maker'

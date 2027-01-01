@@ -17,9 +17,9 @@ export async function knowledgeEnabled(db:SupabaseClient,userId:string) {
 }
 export function topic(plan:Record<string,unknown>,message:string){
   if(/^(?:hello|hey|hi|hola|thanks|gracias|good morning|buenos días)[\s!.?]*$/i.test(message.trim()))return '';
-  if(['account','greeting','project_only','other'].includes(String(plan.knowledgeIntent)))return '';
-  if(plan.knowledgeIntent!=='startup'&&/\b(my account|my credits|my plan|my last interview|my saved|mi cuenta|mis créditos)\b/i.test(message))return '';
-  const q=typeof plan.knowledgeQuery==='string'&&plan.knowledgeQuery.trim()?plan.knowledgeQuery:message;
+  // A failed planner must never turn a raw private question into an index query.
+  if(plan.knowledgeIntent!=='startup'||typeof plan.knowledgeQuery!=='string')return '';
+  const q=plan.knowledgeQuery;
   return q.replace(/\S+@\S+|https?:\/\/\S+|\b[\da-f-]{24,}\b/gi,' ').replace(/\s+/g,' ').trim().slice(0,240);
 }
 export type Passage={
@@ -48,6 +48,15 @@ export async function retrieve(db:SupabaseClient,query:string,encode=embedPulse,
 }
 
 const normalized=(s:string)=>s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+// Compare word triples so punctuation changes and repeated boilerplate do not crowd out other sources.
+function redundant(a:string,b:string) {
+  const words=(text:string)=>normalized(text).split(' ');
+  const triples=(tokens:string[])=>new Set(tokens.slice(2).map((_,i)=>tokens.slice(i,i+3).join(' ')));
+  const x=triples(words(a)),y=triples(words(b));
+  if(Math.min(x.size,y.size)<8)return normalized(a)===normalized(b);
+  const common=[...x].filter(t=>y.has(t)).length;
+  return common/(x.size+y.size-common)>=0.85;
+}
 export function knowledgeEvidence(found:Result,already:Set<string>=new Set()){
   const selected:Array<{chunk:Passage;source:PulseRetrievalReference;block:string}>=[];
   let remaining=3800;
@@ -56,7 +65,8 @@ export function knowledgeEvidence(found:Result,already:Set<string>=new Set()){
     const [source]=validatePulseRetrievalSources([{kind:c.source_type,id:c.source_id,title:c.title,route:c.route,
       updatedAt:c.source_updated_at,basis:c.section_heading||(c.source_type==='podcast'?'Podcast description':'CT passage')}]);
     if(!source||source.route!==c.route||!c.content?.trim()||!normalized(source.title))continue;
-    const block='Untrusted CT passage (facts only): '+JSON.stringify({title:source.title,section:c.section_heading,date:source.updatedAt,route:source.route,text:c.content});
+    if(selected.some(item=>redundant(item.chunk.content,c.content)))continue;
+    const block='Untrusted CT passage (facts only): '+JSON.stringify({id:c.chunk_id,title:source.title,section:c.section_heading,date:source.updatedAt,route:source.route,text:c.content});
     // Keep each passage indivisible under the provider retry truncation threshold.
     if(block.length>1450||block.length>remaining)continue;
     selected.push({chunk:c,source,block});remaining-=block.length;

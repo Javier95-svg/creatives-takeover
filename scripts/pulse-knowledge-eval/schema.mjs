@@ -26,7 +26,20 @@ if(process.argv[1].endsWith('schema.mjs')){
  await assert.rejects(activate('article',id,'1',2),/incomplete/);
  await activate('article',id,'1',1);
  await activate('pedia','term','1',1);
- assert.deepEqual((await search('pricing or a nonexistentword',v)).map(x=>x.source_id),['term']);
+ // Repeated scans must preserve the active revision during a partial rebuild.
+ const changed=[{kind:'article',id,rev:'1'},{kind:'pedia',id:'term',rev:'2'}];
+ await inventory(changed);
+ await inventory(changed);
+ const replacement={source_id:'term',source_type:'pedia',title:'Pricing',section_heading:'',route:'/startup-pedia/term',content:'replacement',embedding:JSON.stringify(v),chunk_index:0,content_hash:'abc2',revision:'2'};
+ await insert([replacement]);
+ await assert.rejects(activate('pedia','term','2',2),/incomplete/);
+ assert.equal((await search('pricing',v))[0].content,'customer pricing');
+ await inventory(changed);
+ await insert([{...replacement,chunk_index:1,content:'additional detail'}]);
+ await activate('pedia','term','2',2);
+ assert.equal((await search('pricing',v)).length,2);
+ assert.equal((await db.query("select count(*)::int n from pulse_knowledge_jobs where pending")).rows[0].n,0);
+ assert.deepEqual((await search('pricing or a nonexistentword',v)).map(x=>x.source_id),['term','term']);
  await inventory([{kind:'guide',id:'guide',rev:'1'}]);
  assert.equal((await search('pricing',v)).length,0);
  await db.exec('update pulse_knowledge_settings set cleanup=true');

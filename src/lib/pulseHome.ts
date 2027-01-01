@@ -53,7 +53,7 @@ export interface PulseHomePriority { id: string; title: string; route: string }
 export function validateHomeActions(value: unknown): PulseHomeAction[] {
   if (!Array.isArray(value)) return [];
   // Three primary results plus one optional browse/more action.
-  return value.slice(0, 4).flatMap((item) => {
+  return value.slice(0, 4).flatMap<PulseHomeAction>((item) => {
     if (!item || typeof item !== 'object') return [];
     const action = item as PulseHomeAction;
     if (typeof action.id !== 'string' || typeof action.title !== 'string' || typeof action.reason !== 'string') return [];

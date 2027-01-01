@@ -29,6 +29,8 @@ test('only canonical sources, clean heading-aware chunks, hashes and safe routes
  assert.equal(knowledgeRoute('article',id,'../../bad'),null);
  assert.equal(knowledgeRoute('podcast',id),'/podcast?episode='+id);
  assert.equal(knowledgeRoute('guide','unknown'),null);
+ const forged={...row,source_type:'pedia',source_id:'invented',route:'/startup-pedia/invented'};
+ assert.deepEqual(knowledgeEvidence({status:'matched',durationMs:1,rows:[forged]}).messages,[]);
  const worker=readFileSync('supabase/functions/pulse-knowledge-indexer/index.ts','utf8');
  assert.match(worker,/requireAdminOrWorker\(req\)/);
  assert.doesNotMatch(worker,/chatbot_messages|pulse_memories|community_posts|pmf_interviews|profiles/);
@@ -42,6 +44,29 @@ test('settings fail closed, query selection uses English and excludes personal r
  for(const knowledgeIntent of ['greeting','account','project_only','other'])assert.equal(topic({knowledgeIntent},'How many credits?'),'');
  assert.equal(topic({knowledgeIntent:'startup',knowledgeQuery:'pricing'},'¿Qué precio debo cobrar?'),'pricing');
  assert.equal(topic({},'hola!'),'');
+});
+test('a malformed plan never embeds a private message',()=>{
+ for(const plan of [{},{knowledgeIntent:'startup',knowledgeQuery:123},{knowledgeQuery:'my saved project'},{knowledgeIntent:'unknown'}]){
+   assert.equal(topic(plan,'Who did I interview at the clinic?'),'');
+ }
+});
+test('near-identical evidence occupies one prompt slot and keeps the best chunk id',()=>{
+ const content='Ask about the most recent incident. What happened next? What did they try? How much time did they spend? Where did that leave them?';
+ const pair=[{...row,content},{...row,chunk_id:'181',content:content+' Why?'}];
+ const result=knowledgeEvidence({status:'matched',durationMs:5,rows:pair});
+ assert.equal(result.messages.length,1);
+ assert.match(result.messages[0].content,/"id":"180"/);
+ assert.deepEqual(result.finish(row.title).metadata.chunks.map(c=>c.id),['180']);
+});
+test('database work is aborted when the retrieval deadline passes',async()=>{
+ let aborted=false;
+ const db={rpc:()=>({abortSignal:(signal:AbortSignal)=>new Promise(resolve=>signal.addEventListener('abort',()=>{
+  aborted=true;resolve({data:[row]});
+ }))})};
+ const response=await retrieve(db as never,'pricing',async()=>Array(384).fill(.01),50);
+ assert.equal(aborted,true);
+ assert.equal(response.status,'timeout');
+ assert.deepEqual(response.rows,[]);
 });
 test('timeouts, provider errors, SQL errors and no matches degrade without citations',async()=>{
  const db={rpc:()=>({abortSignal:()=>({data:[]})})} as any;

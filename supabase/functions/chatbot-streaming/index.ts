@@ -482,7 +482,6 @@ serve(withVisitorRegion(async (req) => {
     const matchedTemplate = chatMode === 'pulse' ? null : matchTemplate(message, businessContext);
     logInfo('🔍 DEBUG: After template match', { 
       matched: !!matchedTemplate, 
-      hasResponse: !!matchedTemplate?.response,
       hasResponse: Boolean(matchedTemplate?.response)
     });
     if (matchedTemplate) {
@@ -498,8 +497,7 @@ serve(withVisitorRegion(async (req) => {
       logInfo('Template match - returning instant response', { 
         messageLength: message.length,
         templateType,
-        matchedPattern: templateType,
-        messageLength: message.length
+        matchedPattern: templateType
       });
       logInfo('🔍 DEBUG: Creating template stream', { templateType, responseLength: matchedTemplate.response.length });
       const templateResponse = matchedTemplate.response;
@@ -664,7 +662,7 @@ serve(withVisitorRegion(async (req) => {
     if (ragData?.answer) {
       // Enhance RAG sources with web search sources if available
       const enhancedRagData = webSearchData?.sources 
-        ? { ...ragData, sources: [...(ragData.sources || []), ...webSearchData.sources.map(s => ({ 
+        ? { ...ragData, sources: [...(ragData.sources || []), ...webSearchData.sources.map((s: {title: string; url: string; relevanceScore?: number; snippet?: string}) => ({
             title: s.title, 
             source: s.url, 
             similarity: s.relevanceScore || 0.8,
@@ -1241,7 +1239,7 @@ function createTemplateStream(templateContent: string, quickActions: Array<{text
           }
         });
       } catch (e) {
-        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e.message })}\n\n`));
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e instanceof Error ? e.message : 'Unexpected error' })}\n\n`));
         controller.close();
       }
     }
@@ -1303,7 +1301,7 @@ function createCachedStream(cachedContent: string, message: string, conversation
           }
         });
       } catch (e) {
-        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e.message })}\n\n`));
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e instanceof Error ? e.message : 'Unexpected error' })}\n\n`));
         controller.close();
       }
     }
@@ -2358,7 +2356,7 @@ function createRAGStream(ragData: any, message: string, conversation: any, busin
         controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
         controller.close();
       } catch (e) {
-        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e.message })}\n\n`));
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e instanceof Error ? e.message : 'Unexpected error' })}\n\n`));
         controller.close();
       }
     }
@@ -2439,7 +2437,7 @@ function createWebSearchStream(webSearchData: any, message: string, conversation
         controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
         controller.close();
       } catch (e) {
-        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e.message })}\n\n`));
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e instanceof Error ? e.message : 'Unexpected error' })}\n\n`));
         controller.close();
       }
     }
@@ -2523,7 +2521,7 @@ function createMergedSearchStream(mergedData: any, message: string, conversation
         controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
         controller.close();
       } catch (e) {
-        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e.message })}\n\n`));
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e instanceof Error ? e.message : 'Unexpected error' })}\n\n`));
         controller.close();
       }
     }
@@ -3334,7 +3332,7 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
               trackPerformanceMetrics(supabase, requestId, latency, tokenCount, selectedModel, false, 0)
             ]);
           } catch (e) {
-            logError('Background save error', { requestId, error: e.message });
+            logError('Background save error', { requestId, error: e instanceof Error ? e.message : 'Unexpected error' });
           }
         });
 
@@ -3346,7 +3344,7 @@ async function createAIStream(messages: ChatMessage[], userMessage: string, conv
         controller.enqueue(new TextEncoder().encode('data: [DONE]\n\n'));
         controller.close();
       } catch (e) {
-        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e.message })}\n\n`));
+        controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify({ type: 'error', error: e instanceof Error ? e.message : 'Unexpected error' })}\n\n`));
         controller.close();
       }
     },

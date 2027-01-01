@@ -63,7 +63,7 @@ const RETRIEVAL_BY_NAME: Partial<Record<string, WorkspaceRetrievalKind>> = {
   'GTM Strategist': 'project', 'Traction Engine': 'project', Tasks: 'project', Routine: 'project', Files: 'project',
 };
 
-const founderIds = new Map(FOUNDER_TOOL_CATALOG.map(tool => [tool.name, tool.key]));
+const founderIds = new Map<string,string>(FOUNDER_TOOL_CATALOG.map(tool => [tool.name, tool.key]));
 const capabilityId = (name: string) => founderIds.get(name) ?? name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
 
 const BASE_CAPABILITIES: WorkspaceCapability[] = ADOPTION_SECTIONS.flatMap(section =>

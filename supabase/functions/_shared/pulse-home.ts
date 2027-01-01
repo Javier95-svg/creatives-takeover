@@ -348,14 +348,16 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
 
   type PlannerOutcome = { plan: Record<string, unknown>; mode: string; attempts: PulseAttempt[] };
   const runPlanner = async (): Promise<PlannerOutcome> => {
-    const fast = pulseFastPlan(message);
-    if (fast) return { plan: knowledge ? { ...fast, knowledgeQuery: fast.catalogQuery } : fast, mode: 'explicit_catalog', attempts: [] };
+    const needsTranslation = knowledge && /[^\x00-\x7F]|\b(como|para|preguntas|clientes|validar|precio|sobre|articulos)\b/i.test(message);
+    const fast = needsTranslation ? null : pulseFastPlan(message);
+    if (fast) return { plan: knowledge ? { ...fast, knowledgeIntent: 'startup', knowledgeQuery: fast.catalogQuery } : fast, mode: 'explicit_catalog', attempts: [] };
     // A plain how-to question a verified guide answers needs no model to
     // classify it: no directory, person or content lookup is involved.
-    const guideAnswers = asksHowTo(message) && Boolean(findPulseGuide(message) ?? (pageTool ? pulseGuideForCapability(pageTool.id) : null))
+    const quickGuide = !needsTranslation && asksHowTo(message) ? findPulseGuide(message) ?? (pageTool ? pulseGuideForCapability(pageTool.id) : null) : null;
+    const guideAnswers = quickGuide
       && !asksForMentor(message) && !asksForInvestor(message) && !asksForPedia(message)
       && !requestedPulseResources(message).length && !requestedCatalogKinds(message).length;
-    if (guideAnswers) return { plan: { depth: 'quick' }, mode: 'guide', attempts: [] };
+    if (guideAnswers) return { plan: { depth: 'quick', ...(knowledge ? {knowledgeIntent:'startup',knowledgeQuery:quickGuide.title} : {}) }, mode: 'guide', attempts: [] };
     try {
       const planned = await pulseJson('pulse-planner', [PULSE_PLANNER_SPEC], [{ role: 'system', content:
         `Classify the user's latest request in conversation. Return JSON only: {"depth":"quick","toolKeys":[],"resourceKinds":[],"searchQuery":"","mentorSearch":null,"investorSearch":false,"investorSectors":[],"clarify":null,"catalogKinds":[],"catalogQuery":""}. ` +
@@ -730,7 +732,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
           if (guide && answer.toLowerCase().includes(guide.title.toLowerCase())) links.push({
             kind:'guide',id:guide.id,title:guide.title,route:'',basis:'Platform guide',
           });
-          retrievalSources.splice(0,retrievalSources.length,...validatePulseRetrievalSources(links));
+          retrievalSources.splice(0,retrievalSources.length,...validatePulseRetrievalSources(links.filter((link,index)=>links.findIndex(other=>other.kind===link.kind && other.id===link.id)===index)));
           if(retrievalSources.length)emit({type:'retrieved_sources',sources:retrievalSources});
         }
         stage = 'save';
