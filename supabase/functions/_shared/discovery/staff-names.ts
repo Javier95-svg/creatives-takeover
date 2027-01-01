@@ -37,11 +37,11 @@ export function readStaff(pages: readonly StaffPage[], business = '', options: {
     let path = '/';
     try { path = new URL(page.url).pathname; } catch { continue; }
     if (VISITORS.test(path) && !/\/(?:[^/]*-)?(?:team|staff|people)\/?$/i.test(path)) continue;
-    const lines = page.text.split('\n').map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const lines = page.text.split('\n').map((line) => line.replace(/\s+/g, ' ').replace(/ ,/g, ',').replace(/(\p{L}|\))[ :;,|–-]*(?: e\.)? *[\w.+-]+@[\w.-]+\.\w{2,}.*$/u, '$1').trim()).filter(Boolean);
     let visitors = false;
     const add = (rawName: string, title: string, quote: string) => {
       const person = JOB.test(rawName) || NOT_PERSON.test(rawName) ? null : personName(cleanName(rawName), business);
-      title = title.replace(/\s+\S+@\S+.*$/, '');
+      title = title.replace(/[ :]+(?:e\.)?$/, '');
       if (!person || PAST.test(title) || elsewhere(title, business) || common.has(person.firstName.split(/[ -]/)[0].toLowerCase())) return;
       // On a program's site a bare "Founder" is usually a startup it helped.
       if (!options.owners && /founder|^(?:ceo|president|owner)$/i.test(title) && !STAFF_URL.test(path)) return;

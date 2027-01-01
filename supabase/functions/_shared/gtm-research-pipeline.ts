@@ -16,10 +16,12 @@ import { searchWeb, type WebSearchResult } from "./web-research.ts";
 import { crawlSite, type CrawledPage } from "./site-crawler.ts";
 import { companyPages, pagesBlock, readPageCached, urlKey } from "./site-pages.ts";
 import { hasCompanySearch, searchCompanies } from "./company-search.ts";
-import { findCompanyPeople, type PeopleTarget, type PeopleTools } from "./company-people.ts";
+import { findCompanyPeople, namesByCode, type PeopleTarget, type PeopleTools } from "./company-people.ts";
 import { listedBusinesses } from "./discovery/business-lists.ts";
 import { typesFor } from "./discovery/business-types.ts";
 import { pickCountries } from "./discovery/targets.ts";
+import { readSite as readListedSite } from "./discovery/read-sites.ts";
+import { isOwnPage } from "./discovery/owner-names.ts";
 import { countryNames, describeCountries } from "../../../src/lib/researchCountries.ts";
 import { resolvePulseContext } from "./pulse-context.ts";
 import {
@@ -322,13 +324,18 @@ const whereBlock = (segment: Segment) => (segment.countries?.length
 
 /** Programs and communities are not local businesses, whatever other words their name holds. */
 const NOT_LISTED = /accelerat|incubat|universit|entrepreneur|program|association|communit|network|investor|venture/i;
-const LISTED_PER_ROUND = 20;
+/** Websites read per round: well under the processor time of one call. */
+const LISTED_PER_ROUND = 40;
 async function listedFor(db: SupabaseClient, segment: Segment, skip: string[]): Promise<Candidate[]> {
   const types = NOT_LISTED.test(segment.name) ? [] : typesFor(null, segment.name);
   if (!types.length) return [];
   try {
     const rows = await listedBusinesses(db, types, pickCountries(segment.countries ?? []), { skip, limit: LISTED_PER_ROUND });
-    return rows.map((row) => ({ name: row.name, domain: row.domain, foundVia: "" }));
+    // There are always more businesses in the list, so only those that say who to write to join.
+    const read = await Promise.all(rows.map(async (row) => ({ row, pages: await readListedSite(row).catch(() => []) })));
+    return read.filter(({ row, pages }) => pages.length && isOwnPage(row.name, row.domain, pages, row.url)
+      && namesByCode(pages, { id: row.domain, name: row.name, domain: row.domain, roles: segment.roles }).length)
+      .map(({ row }) => ({ name: row.name, domain: row.domain, foundVia: "" }));
   } catch (error) {
     console.warn("gtm-research: business list unavailable", error instanceof Error ? error.message : error);
     return [];
@@ -607,6 +614,9 @@ const peopleTools = (db: SupabaseClient, runId: string | null, allowed: () => bo
   ask: async (system, prompt) => listFrom(await askJson(db, runId, "gtm-research-people", system, prompt, 2_500, 50_000), "companies", "organisations", "results")
     .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === "object"),
 });
+
+/** Team-only check of the list source: which businesses would join a segment. Saves nothing. */
+export const probeListed = (db: SupabaseClient, segment: Segment) => listedFor(db, segment, []);
 
 /** Team-only check of the people step: saves nothing and returns no names. */
 export async function probePeople(db: SupabaseClient, targets: PeopleTarget[]): Promise<Array<Record<string, unknown>>> {

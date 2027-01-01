@@ -8,7 +8,7 @@ import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0
 import { isPartOfLargerInstitution, normalizeDomain, parseSitePeople, pickSitePeople, registrableDomain, titleMatch, type SitePerson } from "../../../src/lib/gtmResearch.ts";
 import type { CrawledPage } from "./site-crawler.ts";
 import { companyPages, readPageCached, urlKey } from "./site-pages.ts";
-import { readNames } from "./discovery/owner-names.ts";
+import { jobInEnglish, namePages, readNames } from "./discovery/owner-names.ts";
 import { aroundJobs, readStaff, staffPages } from "./discovery/staff-names.ts";
 
 export interface PeopleTarget { id: string; name: string; domain: string; url?: string; roles: string[] }
@@ -20,17 +20,22 @@ export interface PeopleTools {
 }
 
 /** Only these roles make an owner or founder the right person. */
-const RUNS_IT = /owner|founder|partner|chief|ceo|cto|coo|principal|proprietor|president|managing/i;
+const RUNS_IT = /\b(?:owner|founder|co-?founder|partner|chief|ceo|cto|coo|principal|proprietor|president|managing)s?\b/i;
 
-export function namesByCode(pages: readonly CrawledPage[], target: PeopleTarget): SitePerson[] {
+/** The same area in other words: a "Head of Enterprise" runs what others call entrepreneurship. */
+const AREA = /entrepreneur|enterprise|start-?up|innovation|incubat|accelerat|venture|founder/i;
+export const inTheArea = (title: string, roles: readonly string[]) => titleMatch(title, roles).specific > 0 || (AREA.test(title) && roles.some((role) => AREA.test(role)));
+
+function allNames(pages: readonly CrawledPage[], target: PeopleTarget): SitePerson[] {
   const owners = target.roles.some((role) => RUNS_IT.test(role));
   const listed = readStaff(pages, target.name, { owners });
   const seen = new Set(listed.map((person) => person.lastName.toLowerCase()));
   const named = readNames(pages, { roles: target.roles, owners, business: target.name })
     .filter((person) => !seen.has(person.lastName.toLowerCase()))
-    .map(({ firstName, lastName, title, quote, sourceUrl }): SitePerson => ({ firstName, lastName, title, quote, sourceUrl }));
-  return pickSitePeople([...listed, ...named], target.roles, target.name);
+    .map(({ firstName, lastName, title, quote, sourceUrl }): SitePerson => ({ firstName, lastName, title: jobInEnglish(title), quote, sourceUrl }));
+  return [...listed, ...named];
 }
+export const namesByCode = (pages: readonly CrawledPage[], target: PeopleTarget) => pickSitePeople(allNames(pages, target), target.roles, target.name);
 
 /** The organisation's pages and its staff pages, which are often two clicks away. */
 async function pagesOf(db: SupabaseClient, target: PeopleTarget): Promise<CrawledPage[]> {
@@ -39,6 +44,10 @@ async function pagesOf(db: SupabaseClient, target: PeopleTarget): Promise<Crawle
     const next = staffPages(pages, normalizeDomain(pages[0]?.url ?? "") ?? target.domain, target.url, limit);
     if (!next.length) break;
     pages.push(...(await Promise.all(next.map((url) => readPageCached(db, url)))).flat());
+  }
+  // An owner is often named only on the legal page.
+  if (target.roles.some((role) => RUNS_IT.test(role)) && !target.url) {
+    pages.push(...(await Promise.all(namePages(pages, 2).map((url) => readPageCached(db, url)))).flat());
   }
   return pages;
 }
@@ -68,7 +77,7 @@ export async function findCompanyPeople(db: SupabaseClient, targets: readonly Pe
     const extra = (await Promise.all(ownResults(urls, target, pages.map((page) => page.url)).map((url) => readPageCached(db, url).catch(() => [] as CrawledPage[])))).flat()
       .filter((page) => isAbout(page, target));
     // On a whole university's pages the title must name the area, not just "Director".
-    people = namesByCode(extra, target).filter((person) => !insideLarger(target) || titleMatch(person.title, target.roles, target.name).specific > 0);
+    people = insideLarger(target) ? pickSitePeople(allNames(extra, target).filter((person) => inTheArea(person.title, target.roles)), target.roles, target.name) : namesByCode(extra, target);
     result.set(target.id, { people, by: people.length ? "search" : null });
     return { target, pages: [...extra, ...pages] };
   }));

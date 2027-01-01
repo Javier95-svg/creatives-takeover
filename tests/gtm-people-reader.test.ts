@@ -26,6 +26,7 @@ test('leaves out people who do not work there, and words that are not people', (
 
 test('an address printed after the job is not part of the job', () => {
   assert.deepEqual(names('Michelle Jones\nProgram Director michelle@example.edu in'), ['Michelle Jones | Program Director']);
+  assert.deepEqual(names('Rachael Rose , Head of Careers: r.rose@uea.ac.uk'), ['Rachael Rose | Head of Careers']);
 });
 
 test('staff pages: own section only, mentors and news never, staff before contact', () => {
