@@ -12,7 +12,7 @@ import { withUnknownRegion } from "../_shared/visitor-region.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { isServiceRoleToken } from "../_shared/service-caller.ts";
-import { FinalStepError, notifyRunFinished, STEP_HANDLERS, type ResearchRun, type ResearchStep } from "../_shared/gtm-research-pipeline.ts";
+import { FinalStepError, notifyRunFinished, probePeople, STEP_HANDLERS, type ResearchRun, type ResearchStep } from "../_shared/gtm-research-pipeline.ts";
 import { kickResearchWorker } from "../_shared/gtm-research-kick.ts";
 import { ANALYSIS_STEPS } from "../../../src/lib/gtmResearch.ts";
 
@@ -99,6 +99,8 @@ serve(withUnknownRegion(async (req) => {
   const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
   if (!isServiceRoleToken(token, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "")) return json({ error: "Forbidden" }, 403);
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+  const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+  if (body.action === "probe_people" && Array.isArray(body.companies)) return json({ companies: await probePeople(db, body.companies) });
   const started = Date.now();
   let processed = 0;
   while (Date.now() - started < CLAIM_WINDOW_MS) {

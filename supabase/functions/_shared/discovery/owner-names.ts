@@ -156,7 +156,7 @@ function roleMatcher(roles: readonly string[]): RegExp[] {
 }
 
 /** "Portal", "Agent" or "Carpets" also appear without a capital somewhere on the site. A first name does not. */
-function commonWords(pages: readonly PageText[]): Set<string> {
+export function commonWords(pages: readonly PageText[]): Set<string> {
   const common = new Set<string>();
   for (const page of pages) for (const match of page.text.matchAll(/(?<![\p{L}\p{N}@./_-])\p{Ll}{3,}(?![\p{L}\p{N}@_/-]|\.\p{L})/gu)) common.add(match[0]);
   return common;
