@@ -30,7 +30,7 @@ const PrivacyPolicy = () => {
     <LegalLayout
       path="/privacy-policy"
       title="Privacy Policy"
-      lastUpdated="December 30, 2026"
+      lastUpdated="January 1, 2027"
       metaDescription="How Creatives Takeover Ltd collects, uses, shares, stores and protects personal data, which providers help us, which cookies we use and how to exercise your rights."
       lede={
         <>
@@ -88,7 +88,7 @@ const PrivacyPolicy = () => {
         </div>
 
         <h3>1.7 Finding people to interview (PMF Lab)</h3>
-        <p>When a founder asks PMF Lab for people to interview about a problem, we search public pages: company websites that name their owner or team, and public comments on Hacker News. We do not collect from LinkedIn, Facebook, Reddit or other social networks, and we do not look for people by name on sensitive subjects (such as health or money trouble) or who appear to be under 18.</p>
+        <p>When a founder asks PMF Lab for people to interview about a problem, we start from an open list of businesses (Overture Maps: business name, website, town and phone number) and read public pages: company websites that name their owner or team, and public comments on Hacker News. For Norwegian businesses we may also read who runs them in the official business register. We do not keep identity numbers or birth dates. We do not collect from LinkedIn, Facebook, Reddit or other social networks, and we do not look for people by name on sensitive subjects (such as health or money trouble) or who appear to be under 18.</p>
         <p>For each person we keep a name or username, job title, company, place, a link to the public page, short quotes from it, the contact page or general address it publishes, and a score of how well they match. We do not collect personal email addresses or phone numbers. Our legal basis is legitimate interest: helping founders ask a few suitable people for a conversation.</p>
         <p>Only the founder who searched can see the people found. We never write to them; the founder does, from their own account, and the message we prepare says where the person was found and how to opt out. People who never replied are deleted after 90 days. Anyone can be left out of all future searches, and removed from past ones, with the <Link to="/research-opt-out">research opt-out form</Link> or by writing to <a href="mailto:admin@creatives-takeover.com">admin@creatives-takeover.com</a>.</p>
       </LegalSection>

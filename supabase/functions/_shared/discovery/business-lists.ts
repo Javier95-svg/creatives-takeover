@@ -11,6 +11,9 @@ export const LISTS_BUCKET = "business-lists";
 /** One business: what the queue keeps about it while a search runs. */
 export interface ListedBusiness { domain: string; url: string; name: string; country: string; city: string; phone: string; type: string }
 
+/** "MAUERBACH" is Mauerbach. */
+const townName = (town: string) => (town.length > 3 && town === town.toUpperCase() ? town.toLowerCase().replace(/(^|[ -])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase()) : town);
+
 /** Businesses of these kinds in these countries, towns and countries taking turns, without the websites already read. */
 export async function listedBusinesses(db: SupabaseClient, types: readonly string[], countries: readonly string[], options: { skip?: readonly string[]; limit: number; seed?: number }): Promise<ListedBusiness[]> {
   const skip = new Set(options.skip ?? []);
@@ -22,7 +25,7 @@ export async function listedBusinesses(db: SupabaseClient, types: readonly strin
       const raw = JSON.parse(await data.text()) as string[][];
       const rows = raw.flatMap(([name, url, city, phone]): ListedBusiness[] => {
         const domain = normalizeDomain(url);
-        return domain && !skip.has(domain) ? [{ domain, url: /^https?:/i.test(url) ? url : `https://${url}`, name, country, city, phone, type }] : [];
+        return domain && !skip.has(domain) ? [{ domain, url: /^https?:/i.test(url) ? url : `https://${url}`, name, country, city: townName(city), phone, type }] : [];
       });
       return { missing: false, rows };
     }));

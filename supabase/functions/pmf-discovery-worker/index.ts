@@ -66,7 +66,9 @@ async function processStep(db: SupabaseClient, step: Step): Promise<number> {
   } catch (error) {
     const message = (error instanceof Error ? error.message : String(error)).slice(0, 300);
     console.error("pmf-discovery step failed", { run: run.id, key: step.key, batch: step.batch, attempt: step.attempt, message });
-    if (step.attempt < (isBusy(message) ? MAX_BUSY_ATTEMPTS : MAX_ATTEMPTS)) {
+    // A source that cannot even start gives way at once when another one is waiting: the founder is watching.
+    const tries = isBusy(message) ? MAX_BUSY_ATTEMPTS : step.batch === 0 && nextFinder(run.plan.sources, step.key, run.suggested_count) ? 1 : MAX_ATTEMPTS;
+    if (step.attempt < tries) {
       await db.from("pmf_discovery_steps").update({ status: "queued", lease_until: null, error: message, next_attempt_at: new Date(Date.now() + RETRY_SECONDS * 1000).toISOString() }).eq("id", step.id);
       return 0;
     }

@@ -48,7 +48,7 @@ export function fitReasons(lead: PersonLead, groups: readonly string[], wanted?:
   if (wanted && same(wanted, lead.customer_group)) reasons.push(`One of the ${wanted} you still need to hear from`);
   else if (matchesGroup(lead, groups)) reasons.push(`Matches ${lead.customer_group}`);
   if (lead.source === 'company') {
-    reasons.push(`${inRegister(lead) ? 'The Norwegian business register' : `${lead.company ?? 'Their company'}’s website`} names them${lead.role ? ` as ${lead.role}` : ''}${lead.place ? `, in ${lead.place}` : ''}`);
+    reasons.push(`${inRegister(lead) ? 'The Norwegian business register' : `${lead.company ?? 'Their company'}’s website`} names them${lead.role ? ` as ${lead.role.replace(/^Responsible/, 'responsible')}` : ''}${lead.place ? `, in ${lead.place}` : ''}`);
     if (!lead.latest_pain_quote) reasons.push('We do not know if they have this problem: ask');
   } else if (lead.source === 'demo') reasons.push('Answered your demo');
   else if (showsSigns(lead)) reasons.push('Described this problem in public');
@@ -70,6 +70,8 @@ export function rankPeople<T extends PersonLead>(leads: readonly T[], groups: re
       readiness[lead.status] ?? (due === 'today' || due === 'overdue' ? 2 : 0),
       wanted && same(wanted, lead.customer_group) ? 2 : matchesGroup(lead, groups) ? 1 : 0,
       challenge ? Number(!showsSigns(lead) && !isWarm(lead) && isReachable(lead)) : Number(showsSigns(lead)), isWarm(lead) ? 1 : 0, isReachable(lead) ? 1 : 0, lead.rank_score,
+      // A named owner before whoever signs the website.
+      Number(!/^Responsible for/.test(lead.role ?? '')),
     ];
   };
   return leads.map((lead) => ({ lead, key: key(lead) })).filter((item) => item.key[0] > 0)

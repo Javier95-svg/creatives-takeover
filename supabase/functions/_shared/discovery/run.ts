@@ -108,7 +108,7 @@ async function searchSource(db: SupabaseClient, tools: Tools, run: Run, step: St
   const total = run.suggested_count + found;
   const checked = Number(result.detail?.checked) || 0;
   if (step.key === "businesses" && checked) {
-    const towns = [...new Set([...(run.plan.progress?.towns ?? []), ...((result.detail?.towns as string[] | undefined) ?? [])])].slice(0, 6);
+    const towns = (result.detail?.towns as string[] | undefined) ?? [];
     await db.rpc("set_pmf_discovery_progress_v1", { p_run_id: run.id, p_progress: { checked, towns } });
   }
   const after = result.more ? null : nextFinder(run.plan.sources, step.key, total);
