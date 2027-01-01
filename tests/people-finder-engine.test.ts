@@ -155,3 +155,10 @@ test('in Germany and Austria the page prepares a call, not an email', async () =
   assert.doesNotMatch(buildCallScript({ name: 'Petra Lindner', detail: 'You change the menu each week', topic: 'no-shows', customer: 'restaurant owners' }) ?? '', /https?:|email/i);
   assert.equal(foundAt(lead('Oslo, Norway', { latest_permalink: 'https://virksomhet.brreg.no/nb/oppslag/enheter/123456789' })), 'the Norwegian business register');
 });
+
+test('a postcode is not shown as a town, and capitals are calmed', async () => {
+  const { townName } = await import('../supabase/functions/_shared/discovery/business-lists.ts');
+  assert.equal(townName('67550'), '');
+  assert.equal(townName('MAUERBACH'), 'Mauerbach');
+  assert.equal(townName('La Côte-St-André'), 'La Côte-St-André');
+});

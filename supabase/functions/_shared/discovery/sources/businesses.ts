@@ -56,7 +56,7 @@ export const businesses: Source = {
     for (const site of batch) tried[site.country] = (tried[site.country] ?? 0) + 1;
     const checked = (state.checked ?? 0) + batch.length, total = (state.people ?? 0) + people.length;
     return {
-      people, detail: { seen: batch.map((site) => site.domain), opened: opened.length, unnamed: unnamed.length, checked, towns: [...new Set(batch.map((site) => site.city))].slice(0, 3) },
+      people, detail: { seen: batch.map((site) => site.domain), opened: opened.length, unnamed: unnamed.length, checked, towns: [...new Set(batch.map((site) => site.city).filter(Boolean))].slice(0, 3) },
       state: { waiting: rest, counts, tried, checked, people: total },
       more: rest.length > 0 && !(total === 0 && checked >= GIVE_UP_AFTER),
     };

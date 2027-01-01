@@ -11,8 +11,8 @@ export const LISTS_BUCKET = "business-lists";
 /** One business: what the queue keeps about it while a search runs. */
 export interface ListedBusiness { domain: string; url: string; name: string; country: string; city: string; phone: string; type: string }
 
-/** "MAUERBACH" is Mauerbach. */
-const townName = (town: string) => (town.length > 3 && town === town.toUpperCase() ? town.toLowerCase().replace(/(^|[ -])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase()) : town);
+/** "MAUERBACH" is Mauerbach, and a postcode is no town. */
+export const townName = (town: string) => (!/\p{L}{2}/u.test(town) ? "" : town.length > 3 && town === town.toUpperCase() ? town.toLowerCase().replace(/(^|[ -])(\p{L})/gu, (_, before, letter) => before + letter.toUpperCase()) : town);
 
 /** Businesses of these kinds in these countries, towns and countries taking turns, without the websites already read. */
 export async function listedBusinesses(db: SupabaseClient, types: readonly string[], countries: readonly string[], options: { skip?: readonly string[]; limit: number; seed?: number }): Promise<ListedBusiness[]> {

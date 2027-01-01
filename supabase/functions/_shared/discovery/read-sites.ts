@@ -56,6 +56,7 @@ function foundAt(business: ListedBusiness, pages: readonly CrawledPage[], named:
   if (!named.length) return [];
   const label = businessType(business.type)?.label ?? "businesses";
   const country = countryByCode(business.country)?.name ?? business.country;
+  const where = [business.city, country].filter(Boolean).join(", ");
   const town = lineWith(pages, business.city);
   const contact = extractContactRoutes(pages, business.domain)[0]?.value ?? null;
   const phone = business.phone || (extractContactDetails(pages, business.domain, business.country).phones[0]?.value ?? "");
@@ -65,11 +66,11 @@ function foundAt(business: ListedBusiness, pages: readonly CrawledPage[], named:
   return named.slice(0, 1).map((person): FoundPerson => {
     const evidence: Evidence[] = [
       { kind: "role", quote: person.quote, url: person.sourceUrl },
-      { kind: "organisation", quote: `Listed under ${label} in ${business.city}, ${country} (open business list)`, url: business.url },
-      { kind: "place", quote: town?.quote ?? `${business.city}, ${country} (open business list)`, url: town?.url ?? business.url },
+      { kind: "organisation", quote: `Listed under ${label} in ${where} (open business list)`, url: business.url },
+      { kind: "place", quote: town?.quote ?? `${where} (open business list)`, url: town?.url ?? business.url },
     ];
     return {
-      source: "company", name: `${person.firstName} ${person.lastName}`, role: person.job, company: business.name, domain: business.domain, place: `${business.city}, ${country}`,
+      source: "company", name: `${person.firstName} ${person.lastName}`, role: person.job, company: business.name, domain: business.domain, place: where,
       profileUrl: person.sourceUrl, permalink: person.sourceUrl, contactRoute: route, problemQuote: null, evidence,
       signals: { role: true, organisation: true, problem: null, workaround: false, ageDays: null, checked: true, place: "confirmed" },
     };
