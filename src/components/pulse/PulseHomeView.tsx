@@ -3,6 +3,7 @@ import type React from 'react';
 import type { ReactNode } from 'react';
 import { ArrowRight, ArrowUp, Bookmark, BookmarkCheck, ChevronDown, Sparkles, SquarePen } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
+import { pulseLists } from './pulseLists';
 import { cn } from '@/lib/utils';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -226,7 +227,12 @@ export function PulseHomeView({ concept, name, stage, projectName, assignedStage
           {message.role === 'assistant' && <p className="mb-2 flex items-center gap-2 text-xs font-semibold text-primary"><Sparkles className="h-3.5 w-3.5" />Pulse</p>}
           {message.role === 'assistant' && !message.content && streaming && index === messages.length - 1
             ? <PulseThinking progress={message.progress} fallback={message.status} />
-            : <ReactMarkdown components={{ a: ({ children }) => <span>{children}</span>, img: () => null, p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p> }}>{message.content}</ReactMarkdown>}
+            : <ReactMarkdown components={{
+                ...(message.role === 'assistant' ? pulseLists : {}),
+                a: ({ children }) => <span>{children}</span>,
+                img: () => null,
+                p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+              }}>{message.content}</ReactMarkdown>}
           {message.role === 'assistant' && message.nextAction && renderNextAction && message.id.endsWith(':assistant') && renderNextAction(message, message.id.slice(0, -':assistant'.length))}
           {/* The next action card already opens its tool: that tool's card is not repeated. */}
           {message.actions?.some(action => action.id !== message.nextAction?.tool?.id) ? <div className="mt-4 space-y-2">{message.actions.filter(action => action.id !== message.nextAction?.tool?.id).map((action, index) => <a key={action.id} href={action.route} onClick={event => { if (action.kind === 'investor') onInvestorClick?.(action, index + 1); if (action.kind === 'mentor') onMentorClick?.(action, index + 1, message.id.replace(/:assistant$/, '')); if (action.kind === 'pedia' || action.kind === 'article' || action.kind === 'podcast' || action.kind === 'service') onSourceClick?.(action); openRoute(event, action.route); }} className="flex items-center gap-3 rounded-xl border border-border bg-card/80 px-4 py-3 transition-colors hover:border-primary/60 hover:bg-primary/5">

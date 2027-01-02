@@ -1,3 +1,4 @@
+import { pulseLists } from './pulseLists';
 import { lazy, Suspense, type MouseEvent, type ReactNode } from 'react';
 import { ArrowRight, Sparkles } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -64,9 +65,7 @@ export const PulseMessageBubble = ({ message, isStreaming }: PulseMessageBubbleP
               content={message.content}
               components={{
                 p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-                ul: ({ children }) => <ul className="mb-2 ml-4 list-disc space-y-1 last:mb-0">{children}</ul>,
-                ol: ({ children }) => <ol className="mb-2 ml-4 list-decimal space-y-1 last:mb-0">{children}</ol>,
-                li: ({ children }) => <li>{children}</li>,
+                ...pulseLists,
                 strong: ({ children }) => <strong className="font-semibold">{children}</strong>,
                 a: ({ children, href }) => message.guest ? (
                   // Signed-out replies only link to the public pages list; anything else stays plain text.
