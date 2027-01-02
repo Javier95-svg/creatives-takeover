@@ -99,6 +99,12 @@ test('evidence gaps name the earliest missing outcome and keep lookup failures a
   assert.equal(pulseEvidenceGaps({ ...context, activeProject: null }), null, 'no project, no gaps');
 });
 
+test('an unselected project does not mean the founder has no imports or interviews', async () => {
+  const { prompt } = await turn(new PulseDatabase(), { message: 'What do you know about my customers?' });
+  assert.match(prompt, /No project is selected. Project records are out of scope/);
+  assert.doesNotMatch(prompt, /Nothing saved yet says what this Founder/);
+});
+
 // ---- C2: a cold start that learns the business ------------------------------
 test('statements about the business are worth remembering; questions are not', () => {
   for (const statement of ["I'm building a booking app for dental clinics", 'Our customers are independent gyms in Lima',

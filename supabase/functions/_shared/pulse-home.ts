@@ -673,7 +673,9 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
            { role: 'system', content: contextData.memory ? MEMORY_RULE : '' },
            { role: 'system', content: followUp ? commitmentFollowUpRule(followUp) : '' },
            { role: 'system', content: actionCheck ? actionFollowUpRule(actionCheck) : '' },
-           { role: 'system', content: coldStart ? (contextData.journey?.userType === 'founder' && contextData.journey.projectImport === 'not_started' ? FOUNDER_COLD_START_RULE : COLD_START_RULE) : '' },
+           { role: 'system', content: founderToolsAllowed && !contextData.activeProject
+             ? 'No project is selected. Project records are out of scope. Never claim that files, customers, payments or interviews do or do not exist. Distinguish what the user or account memory says from what can be verified. For project-specific recall, explain the limit and invite them to select a project. Give useful general advice directly when possible. Avoid assuming they need to import materials.'
+             : coldStart ? (contextData.journey?.userType === 'founder' && contextData.journey.projectImport === 'not_started' ? FOUNDER_COLD_START_RULE : COLD_START_RULE) : '' },
            { role: 'system', content: contextData.journey ? JOURNEY_RULE : '' },
            { role: 'system', content: founderToolsAllowed ? importRoutesRule(contextData.outcomes) : '' },
            { role: 'system', content: PROJECT_SCOPE_RULE },
