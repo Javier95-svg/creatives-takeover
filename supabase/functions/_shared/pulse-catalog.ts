@@ -19,7 +19,7 @@ export function catalogKinds(value: unknown): CatalogKind[] {
 export function requestedCatalogKinds(message: string): CatalogKind[] {
   return CATALOG_KINDS.filter(kind => {
     if (kind === 'service' && !/\bmarketplace\b/i.test(message) && !/\b(?:recommend|find|hire|suggest|browse|looking for)\b.*\b(?:services?|providers?)\b/i.test(message)) return false;
-    const noun = kind === 'article' ? '(?:newspaper|articles?)' : kind === 'podcast' ? '(?:podcasts?|episodes?)' : '(?:marketplace|services?|providers?)';
+    const noun = kind === 'article' ? '(?:newspaper|articles?|artículos?)' : kind === 'podcast' ? '(?:podcasts?|episodes?)' : '(?:marketplace|services?|providers?)';
     if (new RegExp(`\\b(?:no|not|without)\\s+(?:any\\s+)?${noun}\\b`, 'i').test(message)) return false;
     return new RegExp(`\\b${noun}\\b`, 'i').test(message);
   });

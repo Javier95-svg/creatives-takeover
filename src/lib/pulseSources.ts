@@ -3,6 +3,7 @@ import { PULSE_UUID } from './pulseScope.ts';
 
 export const PULSE_STAGES = {
   icp: { title: 'ICP', route: '/icp-builder' },
+  pmfDiscovery: { title: 'PMF interview summary', route: '/pmf-lab' },
   pmf: { title: 'PMF Lab', route: '/pmf-lab' },
   mvp: { title: 'MVP Builder', route: '/mvp-builder' },
   gtm: { title: 'GTM Strategy', route: '/go-to-market' },
