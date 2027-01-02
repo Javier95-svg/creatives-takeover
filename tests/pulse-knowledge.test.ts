@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {knowledgeRoute} from '../src/lib/pulseKnowledgeRoutes.ts';
 import {codeDocuments,splitDocument,hash} from '../supabase/functions/_shared/pulse-knowledge-content.ts';
+import {advice} from '../supabase/functions/_shared/pulse-judgment.ts';
 import {enabled,knowledgeEvidence,retrieve,topic} from '../supabase/functions/_shared/pulse-knowledge.ts';
 import {handlePulseHome} from '../supabase/functions/_shared/pulse-home.ts';
 import {pulseCandidates,shortenMessages} from '../supabase/functions/_shared/pulse-llm.ts';
@@ -55,7 +56,8 @@ test('near-identical evidence occupies one prompt slot and keeps the best chunk 
  const pair=[{...row,content},{...row,chunk_id:'181',content:content+' Why?'}];
  const result=knowledgeEvidence({status:'matched',durationMs:5,rows:pair});
  assert.equal(result.messages.length,1);
- assert.match(result.messages[0].content,/"id":"180"/);
+ assert.ok(result.messages[0].content.includes(content));
+ assert.doesNotMatch(result.messages[0].content,/Why\?|"id":/);
  assert.deepEqual(result.finish(row.title).metadata.chunks.map(c=>c.id),['180']);
 });
 test('database work is aborted when the retrieval deadline passes',async()=>{
@@ -76,16 +78,28 @@ test('timeouts, provider errors, SQL errors and no matches degrade without citat
  assert.equal((await retrieve(db,'test',()=>new Promise(()=>{}),10)).status,'timeout');
  assert.equal((await retrieve(db,'')).status,'skipped');
 });
+test('pricing and interview prompts stay specific to the question in both languages',()=>{
+ for(const prompt of ['First customer interviews','Qué hago en una entrevista?']){
+  assert.match(advice('direct',false,prompt),/neutral questions/);
+ }
+ for(const prompt of ['How should I price my product?', '¿Cuánto cobrar?']){
+  assert.match(advice('direct',false,prompt),/billing unit/);
+ }
+ assert.doesNotMatch(advice('direct',false,'How do I hire?'),/billing unit|neutral questions/);
+});
 test('evidence fits retry blocks, rejects forged routes, and links only supplied named sources',()=>{
  const evidence=knowledgeEvidence({durationMs:12,status:'matched',rows:[row,{...row,route:'https://example.org/'}]});
  assert.equal(evidence.messages.length,1);
  assert.match(evidence.messages[0].content,/Untrusted CT passage/);
+ assert.doesNotMatch(evidence.messages[0].content,/"id":|"route":|"section":|180/);
  const shorter=shortenMessages([{role:'system',content:'rules'},...evidence.messages,{role:'system',content:'a'.repeat(5000)},{role:'user',content:'q'}],4500);
  assert.equal(shorter[1].content,evidence.messages[0].content);
  assert.equal(evidence.finish('According to a fake article').sources.length,0);
  const used=evidence.finish('See **Market pricing lessons**.');
  assert.equal(used.sources[0].route,row.route);
+ assert.equal(used.sources[0].basis,row.section_heading);
  assert.equal(used.metadata.chunks[0].cited,true);
+ assert.equal(used.metadata.chunks[0].id,row.chunk_id);
  assert.ok(!JSON.stringify(used.metadata).includes(row.content));
 });
 test('restricted knowledge turns cannot fall through to a Google-backed gateway',async t=>{

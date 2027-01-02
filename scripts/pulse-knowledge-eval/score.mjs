@@ -5,6 +5,14 @@ import {pathToFileURL} from 'node:url';
 export const weights={context:20,judgment:20,accuracy:15,personalization:15,actionability:10,sources:10,writing:5,continuity:5};
 const groups=JSON.parse(readFileSync(new URL('./review.json',import.meta.url),'utf8'));
 export const questions=groups.flatMap(group=>group.prompts);
+export function pairWarnings(before,after){
+ const flags=[];
+ if(before.model!==after.model)flags.push('different answer models');
+ if([before,after].some(turn=>turn.timing?.plannerMode==='fallback'))flags.push('planner fallback');
+ if([before,after].some(turn=>turn.cutShort))flags.push('incomplete answer');
+ if(after.search?.status!=='matched')flags.push('no retrieved passage');
+ return flags;
+}
 export function summarize(records){
  const seen=new Set(), totals=new Map(), times=[];
  let blocked=0;
@@ -13,7 +21,7 @@ export function summarize(records){
   const group=groups.find(g=>g.prompts.includes(question));
   assert.ok(group && !seen.has(question),'Unknown or duplicate scenario');
   seen.add(question);
-  assert.ok(response?.provider==='groq' && response.answer?.trim() && response.answer!=='Test.','Real Groq responses required');
+  assert.ok(response?.provider==='groq' && !response.cutShort && response.answer?.trim() && response.answer!=='Test.','Real Groq responses required');
   assert.ok(Array.isArray(issues),'Explicit issue review required');
   const points=Object.entries(weights).reduce((total,[key,max])=>{
    const n=scores?.[key];

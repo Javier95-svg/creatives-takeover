@@ -1,10 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {questions,weights,summarize} from '../scripts/pulse-knowledge-eval/score.mjs';
+import {questions,weights,summarize,pairWarnings} from '../scripts/pulse-knowledge-eval/score.mjs';
 
+test('comparison flags confounders and distinguishes a search miss from a model change',()=>{
+ const ok={model:'a',timing:{plannerMode:'model'},search:{status:'matched'}};
+ assert.deepEqual(pairWarnings(ok,ok),[]);
+ assert.deepEqual(pairWarnings(ok,{...ok,model:'b',timing:{plannerMode:'fallback'}}),['different answer models','planner fallback']);
+ assert.deepEqual(pairWarnings(ok,{...ok,search:{status:'empty'}}),['no retrieved passage']);
+ assert.deepEqual(pairWarnings(ok,{...ok,cutShort:true}),['incomplete answer']);
+});
 test('quality review rejects duplicates, incomplete ratings and dry runs',()=>{
  const sample={question:questions[0],response:{provider:'groq',answer:'Fixture for scoring logic'},scores:weights,issues:[]};
  assert.equal(summarize([sample]).qualityPassed,false);
+ assert.throws(()=>summarize([{...sample,response:{...sample.response,cutShort:true}}]),/Real Groq/);
  assert.throws(()=>summarize([sample,sample]),/duplicate/);
  assert.throws(()=>summarize([{...sample,scores:null}]),/score/);
  assert.throws(()=>summarize([{...sample,issues:null}]),/issue review/);

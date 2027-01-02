@@ -2,7 +2,7 @@ import type { PulseContext } from './pulse-context.ts';
 import type { Discovery } from './pulse-discovery.ts';
 import { pulseDepth } from './pulse-routing.ts';
 
-export const writing = 'Write naturally in the language of the question. Use complete sentences, everyday business terms and correct capitalization such as PMF and ICP. Avoid em dashes, chains of hyphenated phrases and mechanical headings. Preserve proper titles, necessary hyphens and technical terms. Never expose field names, storage labels or system messages. Use lists only when they help someone compare or act.';
+export const writing = 'Write naturally in the language of the question. Use complete sentences, everyday business terms and correct capitalization such as PMF and ICP. Prefer short sentences. Avoid em dashes, chains of hyphenated phrases and mechanical headings. Use a period or comma between clauses. Use standard spaces in plain prose. Preserve proper titles, necessary hyphens and technical terms. Never expose field names, storage labels or system messages. Use lists only when they help someone compare or act.';
 
 export function projectAssessment(ctx: PulseContext, discovery: Discovery) {
   if (!ctx.activeProject || !discovery) return null;
@@ -60,6 +60,8 @@ export function advice(level:ReturnType<typeof reasoningLevel>, repeat:boolean, 
     level==='contextual' ? 'Connect the answer to the most relevant saved fact and explain its implication.' : '',
     stageQuestion.test(message) ? 'Summarize the business, buyer and stage supported by observed results. Separate reported stage from demonstrated progress. Avoid a dated task inventory. If the stage is uncertain say why.' : '',
     validationQuestion.test(message) ? 'Use conflicting observations and evidence gaps to choose a concrete validation experiment. Even without a report give conditional advice based on available facts before asking for one missing detail.' : '',
+    /\b(interviews?|entrevistas?|entrevistar|entrevisto)\b/i.test(message) ? 'For discovery interviews, ask neutral questions about a recent specific event, actual consequences, current alternatives and past spending. Avoid assuming a loss, pitching features or asking hypothetical willingness to pay. Separate a real offer or commitment test from interview questions.' : '',
+    /\b(price|prices|pricing|precio|precios|cobrar|tarifa)\b/i.test(message) ? 'Choose a billing unit the buyer can observe and connect it to value in this project. Explain how to test the offer. Only suggest numerical prices if requested, and label unverified numbers as illustrative.' : '',
     repeat ? 'The founder repeated the question. Recheck the evidence, address the previous answer’s limitation and add a materially different test, example or explanation. Keep verified facts stable. Do not repeat the same clarification.' : '',
   ];
   return instructions.filter(Boolean).join(' ');

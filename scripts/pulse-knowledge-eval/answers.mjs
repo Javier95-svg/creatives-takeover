@@ -1,4 +1,5 @@
 // Run from this directory. Never reads live accounts or writes to Supabase.
+import {pairWarnings} from './score.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {existsSync,readFileSync,appendFileSync} from 'node:fs';
@@ -21,7 +22,23 @@ if(dry)globalThis.fetch=async(_url,opts)=>{
  return Response.json({choices:[{message:{content:JSON.stringify({depth:'quick',knowledgeIntent:'startup',knowledgeQuery:'customer interviews'})},finish_reason:'stop'}]});
 };
 const selected='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-async function answer(message,mode,scenario='Provisional verdict'){
+const interval=Number(process.env.PULSE_EVAL_INTERVAL_MS||0);
+if(!Number.isSafeInteger(interval)||interval<0||interval>3600000)throw Error('Invalid evaluation interval');
+let last=0;
+async function answer(message,mode,scenario){
+ for(let attempt=0;;attempt++){
+  if(interval>0)await new Promise(resolve=>setTimeout(resolve,Math.max(0,last+interval-Date.now())));
+  last=Date.now();
+  try{
+   const result=await evaluate(message,mode,scenario);
+   if(!dry&&(result.provider!=='groq'||!result.answer?.trim()||result.cutShort))throw Error('Incomplete answer evaluation');
+   return result;
+  }catch(error){
+   if(!interval||dry||attempt>=2||error.message!=='Incomplete answer evaluation')throw error;
+  }
+ }
+}
+async function evaluate(message,mode,scenario='Provisional verdict'){
  const projectId=scenario==='No project'?null:selected;
  const local=new PulseDatabase();
  local.tables.projects=[{id:projectId,user_id:'owner',title:project.name,idea_summary:'Appointment reminders for small dental practices',archived_at:null}];
@@ -61,7 +78,7 @@ async function answer(message,mode,scenario='Provisional verdict'){
  await (await handlePulseHome(local,'owner',turn,local)).text();
  const saved=local.tables.chatbot_messages.find(m=>m.role==='assistant' && m.metadata.homeTurnId===turn.turnId);
  if(!saved || (mode==='all'&&!saved.metadata.knowledgeRetrieval))throw Error('Incomplete answer evaluation');
- return {provider:saved.metadata.provider,model:saved.metadata.model,timing:saved.metadata.performance,answer:saved.content,sources:saved.metadata.retrievalSources,search:saved.metadata.knowledgeRetrieval};
+ return {nextAction:saved.metadata.nextAction??null,cutShort:Boolean(saved.metadata.cutShort),provider:saved.metadata.provider,model:saved.metadata.model,timing:saved.metadata.performance,answer:saved.content,sources:saved.metadata.retrievalSources,search:saved.metadata.knowledgeRetrieval};
 }
 const review=process.argv.includes('--review');
 const label=process.env.PULSE_EVAL_RUN;
@@ -89,6 +106,10 @@ try {
   const run=withUnknownRegion(answer);
   const before=await run(question,'off'),after=await run(question,'all');
   if(dry)console.log('Harness only',id,after.search.status);
-  else record({id,question,before,after});
+  else {
+   const warnings=pairWarnings(before,after);
+   if(warnings.length)console.warn('Comparison',id,warnings.join(', '));
+   record({id,question,before,after,warnings});
+  }
  }
 }finally{await db.close()}

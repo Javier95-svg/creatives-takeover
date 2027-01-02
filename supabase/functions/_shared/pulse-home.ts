@@ -121,7 +121,7 @@ const COFOUNDER_STANCE =
 function nextActionRule(basis: string[], tools: string[]): string {
   return 'When your answer recommends something the founder should do, end with exactly one block after all prose, on its own lines and never inside a code block: ' +
     '<next_action>{"action":"","why":"","basis":null,"tool":null,"output":"","done":"","evidence":"","decide":"","dueInDays":7}</next_action>. ' +
-    'It is shown as a card under your answer, so do not also write a next action, a success check or headings for them in the prose. ' +
+    'It is shown as a card under your answer, so do not also write a next action, a success check or headings for them in the prose. Finish the final sentence before the block. Never end prose with a standalone heading such as Next step. ' +
     'action: one specific task that starts with a verb and names who or what, and how many where it matters (max 140 characters), e.g. "Interview five operations managers about how they build their weekly report"; never "validate your idea" or "talk to customers" without saying who and about what. ' +
     'why: one sentence on why this comes before the alternatives, citing the saved evidence it relies on. ' +
     `basis: the saved source it relies on, exactly one of ${JSON.stringify(basis)}, or null when it rests only on this conversation. ` +
