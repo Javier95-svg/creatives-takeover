@@ -60,6 +60,7 @@ test('the tools read only the open startup\'s weeks, cases and handoffs', () => 
 test('Pulse and the tools\' AI context see only this startup\'s assumptions', async () => {
   const db = new PulseDatabase();
   db.tables.journey_assumptions = [
+    { user_id: 'owner', project_id: null, statement: 'Account preference', status: 'untested', latest_source_tool: 'onboarding' },
     { user_id: 'owner', project_id: 'orchards', statement: 'Orchard owners pay for fuel tracking', status: 'untested', latest_source_tool: 'icp_builder' },
     { user_id: 'owner', project_id: 'clinics', statement: 'Clinic managers book demos', status: 'confirmed', latest_source_tool: 'pmf_lab' },
   ];
@@ -68,6 +69,6 @@ test('Pulse and the tools\' AI context see only this startup\'s assumptions', as
   assert.match(memory!.assumptions!.provenance, /for this project/);
 
   const accountWide = await loadPulseMemory(db as never, 'owner', null);
-  assert.equal(accountWide?.assumptions?.items.length, 2, 'an account without a project still sees its assumptions');
+  assert.deepEqual(accountWide?.assumptions?.items.map(item=>item.statement), ['Account preference'], 'no project must not mix startup-specific assumptions');
   assert.match(accountWide!.assumptions!.provenance, /for this account/);
 });

@@ -1,5 +1,4 @@
-import type { StateStorage } from 'zustand/middleware';
-import { getSafeLocalStorage } from '../../lib/safeStorage.ts';
+import { getSafeLocalStorage, type BrowserStorage } from '../../lib/safeStorage.ts';
 
 export function getSupabaseAuthStorageKey(supabaseUrl: string): string | null {
   if (!supabaseUrl) return null;
@@ -66,7 +65,7 @@ export function clearSupabaseAuthStorage(supabaseUrl: string): void {
   }
 }
 
-export function createSupabaseAuthStorage(supabaseUrl: string): StateStorage {
+export function createSupabaseAuthStorage(supabaseUrl: string): BrowserStorage {
   const storage = getSafeLocalStorage();
   const authStorageKey = getSupabaseAuthStorageKey(supabaseUrl);
 

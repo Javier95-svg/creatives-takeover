@@ -41,7 +41,7 @@ export const MEMORY_RULE =
   '"assumption" is untested, "founder_reported" is what the founder logged, "verified" was measured by the platform. Use it: refer to it naturally ("You decided to…", "Your ICP targets…"), keep advice consistent with it, ' +
   'and if new evidence or their latest message contradicts an item, say so plainly and suggest updating it. Hypotheses and assumptions are unproven until evidence supports them. ' +
   'memory.pendingReview lists entries where a tool result disagrees with the founder\'s own call; mention it when relevant and ask which one stands, never pick for them. ' +
-  'memory.assumptions are tool-recorded assumptions, account-wide. Never claim to remember anything that is not in memory or this conversation.';
+  'memory.assumptions are tool-recorded assumptions scoped to the selected project, or to the account if none is selected. Never claim to remember anything that is not in memory or this conversation.';
 
 /** The follow-up question for a commitment that came due. */
 export function commitmentFollowUpRule(commitment: { text: string; dueOn: string | null }): string {

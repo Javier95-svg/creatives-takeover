@@ -1,12 +1,12 @@
-import type { StateStorage } from 'zustand/middleware';
+export type BrowserStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-const createNoopStorage = (): StateStorage => ({
+const createNoopStorage = (): BrowserStorage => ({
   getItem: () => null,
   setItem: () => {},
   removeItem: () => {},
 });
 
-export const getSafeLocalStorage = (): StateStorage => {
+export const getSafeLocalStorage = (): BrowserStorage => {
   if (typeof window === 'undefined') return createNoopStorage();
 
   try {
@@ -21,7 +21,7 @@ export const getSafeLocalStorage = (): StateStorage => {
   }
 };
 
-export const getSafeSessionStorage = (): StateStorage => {
+export const getSafeSessionStorage = (): BrowserStorage => {
   if (typeof window === 'undefined') return createNoopStorage();
 
   try {

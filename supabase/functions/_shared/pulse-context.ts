@@ -93,6 +93,7 @@ const PULSE_ACTIONS_BASIS = 'Next actions Pulse suggested earlier that the found
 
 export interface PulseMemoryItem {
   id: string; kind: string; text: string; scope: 'project' | 'account'; dueOn: string | null; savedOn: string | null;
+  updatedOn?: string | null;
   /** What it is about (target_customer, positioning, ...), when known. */
   topic?: string | null;
   /** pulse, onboarding, founder, or the tool whose saved result recorded it. */
@@ -115,18 +116,20 @@ const ASSUMPTION_PROVENANCE = 'Assumptions recorded by CT tools for this project
 const ACCOUNT_ASSUMPTION_PROVENANCE = 'Assumptions recorded by CT tools for this account (untested or confirmed), not project-specific proof.';
 
 type MemoryRow = {
+  updated_at?: string | null;
   id: string; kind: string; text: string; due_on: string | null; last_asked_on: string | null; created_at: string | null;
   topic?: string | null; source_tool?: string | null; evidence?: string | null;
 };
 const toItem = (row: MemoryRow, scope: 'project' | 'account'): PulseMemoryItem => ({
   id: row.id, kind: row.kind, text: String(row.text ?? '').slice(0, 280), scope,
+  updatedOn: typeof row.updated_at === 'string' ? row.updated_at.slice(0,10) : null,
   dueOn: row.due_on ?? null, savedOn: typeof row.created_at === 'string' ? row.created_at.slice(0, 10) : null,
   topic: row.topic ?? null, source: row.source_tool ?? 'pulse', evidence: row.evidence ?? null,
 });
 
 /** Loads memory for founders; failures are reported as unavailable, never as "no memory". */
 export async function loadPulseMemory(db: SupabaseClient, userId: string, projectId: string | null, today = new Date().toISOString().slice(0, 10)): Promise<PulseMemoryContext | null> {
-  const fields = 'id,kind,text,due_on,last_asked_on,created_at,topic,source_tool,evidence';
+  const fields = 'id,kind,text,due_on,last_asked_on,created_at,updated_at,topic,source_tool,evidence';
   const [projectRows, accountRows, assumptions, pending] = await Promise.all([
     projectId
       ? db.from('pulse_memories').select(fields).eq('user_id', userId).eq('project_id', projectId).eq('status', 'active').order('updated_at', { ascending: false }).limit(25)
@@ -135,7 +138,7 @@ export async function loadPulseMemory(db: SupabaseClient, userId: string, projec
     // Each startup tests its own assumptions (project_id since 20261123180000).
     (projectId
       ? db.from('journey_assumptions').select('statement,status,latest_source_tool,updated_at').eq('user_id', userId).eq('project_id', projectId)
-      : db.from('journey_assumptions').select('statement,status,latest_source_tool,updated_at').eq('user_id', userId))
+      : db.from('journey_assumptions').select('statement,status,latest_source_tool,updated_at').eq('user_id', userId).is('project_id', null))
       .in('status', ['untested', 'confirmed']).order('updated_at', { ascending: false }).limit(8),
     projectId
       ? db.from('pulse_memories').select(fields).eq('user_id', userId).eq('project_id', projectId).eq('status', 'needs_review').order('updated_at', { ascending: false }).limit(5)

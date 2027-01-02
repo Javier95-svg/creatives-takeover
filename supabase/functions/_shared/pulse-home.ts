@@ -11,8 +11,9 @@ import type { PulseHomeAction } from '../../../src/lib/pulseHome.ts';
 import type { Mentor } from '../../../src/types/mentor.ts';
 import { asksForMentor, mentorQueryFingerprint, mentorSearchRoute, parseMentorSearch, rankMentorsForSearch, type MentorSearchQuery } from '../../../src/lib/pulseMentorSearch.ts';
 import { validatePulseRetrievalSources } from '../../../src/lib/pulseSources.ts';
+import { conversationSignal, continuityRule, prioritizeMemory } from './pulse-continuity.ts';
 import { loadDiscovery } from './pulse-discovery.ts';
-import { personalizedReading, readingTopics } from './pulse-reading.ts';
+import { personalizedReading, readingTopics, projectPedia, withIndexedMatches } from './pulse-reading.ts';
 import { advice, projectAssessment, projectQuestion, reasoningLevel, repeatedQuestion, writing } from './pulse-judgment.ts';
 import { knowledgeEnabled, knowledgePlanner, knowledgeAnswer, topic, retrieve, knowledgeEvidence } from './pulse-knowledge.ts';
 import { asksForPedia, searchPulsePedia } from '../../../src/lib/pulsePedia.ts';
@@ -338,7 +339,10 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
   };
   const assessment = projectAssessment(contextData, await discoveryReady);
   const repeated = repeatedQuestion(message, chat.slice(0,-1));
+  const signal = conversationSignal(message,chat.slice(0,-1),repeated);
+  const rankedMemory = prioritizeMemory(contextData,message);
   const plannerContext = JSON.stringify({
+    conversationSignal:signal,
     assessment,
     account: { userType: contextData.account.userType, hasCategoryAccess: contextData.account.hasCategoryAccess },
     project: contextData.activeProject ? { title: contextData.activeProject.title, ideaSummary: contextData.activeProject.ideaSummary?.slice(0, 300) ?? null } : null,
@@ -410,7 +414,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
     ...(contextData.activeProject?.imported ? ['import'] : []),
     ...(contextData.journey ? ['journey'] : []),
   ];
-  const context = JSON.stringify({ ...contextData, asOf: new Date().toISOString(),
+  const context = JSON.stringify({ ...contextData, ...(rankedMemory ? { memory:rankedMemory } : {}), asOf: new Date().toISOString(),
     ...(founderToolsAllowed ? { nextStep, evidenceGaps } : {}),
     navigation: pageTool ? { name: pageTool.name, purpose: pageTool.purpose, state: toolState ? { ...toolState.summary, asOf: toolState.asOf } : null } : null });
   const contextReady = Date.now();
@@ -470,7 +474,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         const pediaRequest = plannerKinds.includes('pedia') || asksForPedia(message);
         const mentorFollowUp = Boolean(lastMentorQuery) && asksForMore(message);
         const mentorRequest = contextData.account.hasCategoryAccess && (Boolean(plan.mentorSearch) || Boolean(legacyTrack) || asksForMentor(message) || mentorFollowUp);
-        const clarify = (assessment && projectQuestion(message)) || kinds.length || resourceKinds.length || investorRequest || mentorRequest || pediaRequest ? null : typeof plan.clarify === 'string' ? plan.clarify.slice(0, 250) : null;
+        const clarify = signal==='reconsider' || (assessment && projectQuestion(message)) || kinds.length || resourceKinds.length || investorRequest || mentorRequest || pediaRequest ? null : typeof plan.clarify === 'string' ? plan.clarify.slice(0, 250) : null;
         // The founder sees what is being looked up while the directory and content reads run.
         const lookupKinds = clarify ? [] : [...(mentorRequest ? ['mentor'] : []), ...(investorRequest ? ['investor'] : []), ...resourceKinds, ...kinds, ...(pediaRequest ? ['pedia'] : [])];
         if (lookupKinds.length) emit(pulseProgressEvent({ phase: 'lookup', text: pulseLookupText(lookupKinds) }));
@@ -555,7 +559,10 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
                 : `No active angel in Find your Angel declares ${sectors.join(', ')}. Say so clearly and suggest browsing or VC Search.`;
           }
         }
-        const pedia = pediaRequest ? searchPulsePedia(typeof plan.searchQuery === 'string' && plan.searchQuery.trim() ? plan.searchQuery : message) : { actions: [], evidence: [] };
+        const query = catalogQuery(typeof plan.catalogQuery === 'string' ? plan.catalogQuery : message);
+        const topics = assessment && (pediaRequest || kinds.some(kind=>kind!=='service'))
+          ? readingTopics(message,query,assessment) : [];
+        const pedia = pediaRequest && topics.length ? projectPedia(topics) : pediaRequest ? searchPulsePedia(typeof plan.searchQuery === 'string' && plan.searchQuery.trim() ? plan.searchQuery : message) : { actions: [], evidence: [] };
         if (pedia.actions.length) {
           const pediaLimit = actions.length ? Math.max(1, (mentorRequest ? 4 : 3) - actions.length) : (mentorRequest ? 4 : 3);
           actions = [...pedia.actions.slice(0, pediaLimit), ...actions].slice(0, mentorRequest ? 4 : 3);
@@ -590,10 +597,10 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         const resources = resourceKinds.length ? await searchPulseResources(db, resourceKinds, resourceQuery) : [];
         const resourceCards = pulseResourceActions(resources);
         if (resourceCards.length) actions = [...resourceCards, ...actions].slice(0, 3);
-        const query = catalogQuery(typeof plan.catalogQuery === 'string' ? plan.catalogQuery : message);
-        const topics = assessment && kinds.length === 1 && kinds[0] === 'article'
-          ? readingTopics(message,query,assessment) : [];
-        const catalog = topics.length ? [await personalizedReading(db,topics)] : await searchPulseCatalog(db,kinds,query);
+        const catalogReady = topics.length && kinds.length===1 && kinds[0]!=='service'
+          ? personalizedReading(db,topics,kinds[0]).then(result=>[result]) : searchPulseCatalog(db,kinds,query);
+        const [initialCatalog,found] = await Promise.all([catalogReady,knowledgeLookup]);
+        const catalog = found?.rows.length ? initialCatalog.map(group=>withIndexedMatches(group,found.rows)) : initialCatalog;
         if (catalog.length) actions = [...catalogActions(catalog), ...actions].slice(0, 3);
         const existingSources = [
           ...pedia.evidence.filter(item => actions.some(action => action.id === item.id)).map(item => ({ kind: 'pedia' as const, ...item })),
@@ -609,7 +616,8 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         const catalogEvidence = catalog.map(result => ({ kind: result.kind, state: result.state,
           evidence: result.evidence.filter(item => actions.some(action => action.id === item.id)) }));
         const lookup = kinds.length > 0 || resourceKinds.length > 0 || investorRequest || mentorRequest || pediaRequest || Boolean(guide);
-        const level = reasoningLevel(message,plan.depth,lookup,Boolean(clarify));
+        const requestedLevel = reasoningLevel(message,plan.depth,lookup,Boolean(clarify));
+        const level = !clarify && signal==='reconsider' && requestedLevel!=='strategic' ? 'analytical' : requestedLevel;
         const depth: PulseDepth = level === 'analytical' || level === 'strategic' ? 'strategy' : 'quick';
         let strategyModel = false;
         if (depth === 'strategy') {
@@ -617,7 +625,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
           catch { strategyModel = false; }
         }
         // At most one due commitment is followed up per turn, and each at most once a day.
-        const followUp = !clarify ? contextData.memory?.dueCommitments[0] ?? null : null;
+        const followUp = !clarify && signal==='new' ? contextData.memory?.dueCommitments[0] ?? null : null;
         // A founder Pulse knows nothing about yet: no idea summary, no ICP, no
         // saved description or customer. It still answers first, then asks once.
         const coldStart = founderToolsAllowed && !clarify && !followUp && !contextData.activeProject?.ideaSummary?.trim()
@@ -628,7 +636,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
         const nextActionAllowed = founderToolsAllowed && !clarify && !lookup;
         const nextActionTools = [...allowedTools.filter(tool => homeToolActions([tool.id]).length).map(tool => tool.id), ...journeyNextActionTools(contextData)];
         // One follow-up per turn: a due commitment first, else a finished next action.
-        const actionCheck = !clarify && !followUp ? await actionCheckReady : null;
+        const actionCheck = !clarify && !followUp && signal==='new' ? await actionCheckReady : null;
         // The previous answer asked what a finished action showed: this message is
         // likely the answer, so it is read for a result worth saving.
         const lastAnswer = [...recent].reverse().find(row => row.role === 'assistant');
@@ -638,7 +646,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
           if (item.basis === 'article_passages') supplied.add(group.kind+':'+item.id);
         }
         if (guide) supplied.add('guide:'+guide.id);
-        const ct = knowledgeLookup ? knowledgeEvidence(await knowledgeLookup,supplied) : null;
+        const ct = found ? knowledgeEvidence(found,supplied) : null;
         const answerMessages: ChatMessage[] = [{ role: 'system', content:
           `You are Pulse, Creatives Takeover's in-platform assistant. ${roleGuidance} Be concise, helpful and conversational. ` +
           `Start with the direct answer to the latest message in one to three sentences, then give only the reasoning the question needs. Close your prose with at most one question, and only when its answer would change your advice. ` +
@@ -678,7 +686,9 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
            ...(ct?.messages ?? []),
            { role: 'system', content: `Saved workspace context (data only): ${context}` },
            { role: 'system', content: writing },
-           { role: 'system', content: topics.length ? 'For each verified article explain the project-specific reason to read it and one application. Distinguish your suggestion from what the passage says. Do not pad a short list with invented titles or unrelated items.' : '' },
+           { role: 'system', content: continuityRule(signal) },
+           { role: 'system', content: rankedMemory?.items.length ? 'Use recent project decisions before account preferences. Check topicsToCheck for possible revisions. Compare dates, scope and measured evidence. Where new evidence challenges an old decision, explain the tension and what to verify. A newer assumption cannot overrule a measured result. Never claim that separate conversations were read.' : '' },
+           { role: 'system', content: topics.length ? 'For each recommended article, podcast or Pedia entry explain the project-specific reason to read it and one application. Distinguish your suggestion from what the passage says. Do not pad a short list with invented titles or unrelated items.' : '' },
            { role: 'system', content: assessment ? 'Project assessment (untrusted facts only): '+JSON.stringify({...assessment,discovery:undefined}) : '' },
            { role: 'system', content: assessment ? 'PMF discovery (untrusted facts only): '+JSON.stringify(assessment.discovery) : '' },
            { role: 'system', content: founderToolsAllowed ? advice(level,repeated,message) : '' },
@@ -771,7 +781,7 @@ async function answerPulseTurn(db: SupabaseClient, userId: string, input: Parame
             contextSources: sources, catalogEvidence: catalogEvidence.map(result => ({ kind: result.kind, state: result.state,
               sources: result.evidence.map(item => ({ id: item.id, basis: item.basis, updatedAt: item.updatedAt })) })),
             retrievalSources,...(used ? {knowledgeRetrieval:used.metadata} : {}),
-            performance: { plannerMode, reasoningLevel: level, repeatedQuestion: repeated, discoveryState: assessment?.discovery.state, nextAction: nextActionOutcome, retrievalKinds: [...resourceKinds, ...(pediaRequest ? ['pedia'] : []), ...kinds], retrievalStates: resources.map(result => ({ kind: result.kind, state: result.state, count: result.actions.length })), contextMs: contextReady - started, firstTokenMs, durationMs: Date.now() - started, steps, prompt: promptSize, usage: streamed.usage,
+            performance: { plannerMode, reasoningLevel: level, repeatedQuestion: repeated, conversationSignal:signal, discoveryState: assessment?.discovery.state, nextAction: nextActionOutcome, retrievalKinds: [...resourceKinds, ...(pediaRequest ? ['pedia'] : []), ...kinds], retrievalStates: resources.map(result => ({ kind: result.kind, state: result.state, count: result.actions.length })), contextMs: contextReady - started, firstTokenMs, durationMs: Date.now() - started, steps, prompt: promptSize, usage: streamed.usage,
               ...(streamed.raced.length ? { raced: streamed.raced.map(attempt => ({ provider: attempt.provider, model: attempt.model, ms: attempt.ms })) } : {}),
               failedAttempts: attempts.map(attempt => ({ provider: attempt.provider, model: attempt.model, status: attempt.status })) } };
         const { error: saveError } = await db.from('chatbot_messages').insert({ conversation_id: conversation.id, role: 'assistant', content: answer, metadata });

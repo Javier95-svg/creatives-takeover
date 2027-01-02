@@ -67,7 +67,13 @@ export function FounderIdStartCard({ userType, projectId, navigate, onSlot }: {
     const imported = record(context.import);
     const journey = buildPulseJourney({
       userType: journeyType,
-      profile: profile as Parameters<typeof buildPulseJourney>[0]['profile'],
+      profile: {
+        username: text(profile.username), created_at: text(profile.created_at), user_preferences: preferences,
+        startup_name: text(profile.startup_name), startup_tagline: text(profile.startup_tagline),
+        startup_description: text(profile.startup_description), website_url: text(profile.website_url),
+        startup_links: Object.fromEntries(Object.entries(record(profile.startup_links))
+          .filter((pair): pair is [string,string] => typeof pair[1] === 'string')),
+      },
       answers: [], outcomes: outcomes as unknown as Parameters<typeof buildPulseJourney>[0]['outcomes'],
       posts: { count: updates, lastAt: lastPostAt }, projectImported: project ? Boolean(context.import) : null,
     });

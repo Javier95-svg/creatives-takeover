@@ -117,7 +117,7 @@ export function rankMentorsForSearch(mentors: Mentor[], query: MentorSearchQuery
     let structuredRequirements = 0;
     let structuredMatches = 0;
     let hardFailure = false;
-    const checkList = (label: string, requested: string[], actual: string[] | undefined, display = (value: string) => value) => {
+    const checkList = (requested: string[], actual: string[] | undefined, display = (value: string) => value) => {
       if (!requested.length) return;
       structuredRequirements += requested.length;
       const matches = listMatches(actual, requested);
@@ -135,10 +135,10 @@ export function rankMentorsForSearch(mentors: Mentor[], query: MentorSearchQuery
       if (query.expertise.length && matches.length < query.expertise.length) return [];
       if (query.expertise.length) { structuredRequirements += query.expertise.length; structuredMatches += matches.length; }
     }
-    checkList('industry', query.industries, mentor.industries);
-    checkList('language', query.languages, mentor.languages, value => MENTOR_LANGUAGE_LABELS[value] ?? value);
-    checkList('stage', query.startupStages, mentor.startup_stages, value => `${value} stage`);
-    checkList('format', query.coachingFormats, mentor.coaching_formats);
+    checkList(query.industries, mentor.industries);
+    checkList(query.languages, mentor.languages, value => MENTOR_LANGUAGE_LABELS[value] ?? value);
+    checkList(query.startupStages, mentor.startup_stages, value => `${value} stage`);
+    checkList(query.coachingFormats, mentor.coaching_formats);
     if (query.timezone) {
       structuredRequirements++;
       if (mentor.timezone && normalized(mentor.timezone) === normalized(query.timezone)) { structuredMatches++; evidence.push(mentor.timezone); }

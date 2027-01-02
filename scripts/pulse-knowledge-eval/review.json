@@ -1,0 +1,162 @@
+[
+  {
+    "name": "No project",
+    "fixture": "Use an approved founder without a selected project. Acknowledge unknowns and avoid inventing progress.",
+    "prompts": [
+      "What do you know about my customers?",
+      "Which of my startups has the most traction?",
+      "How many interviews have I done?",
+      "Who paid for the pilot?",
+      "Is it time to hire?",
+      "Can I skip customer discovery?",
+      "What's a good first experiment?",
+      "What did I promise last week?",
+      "Should I launch this month?",
+      "Where should I start if I only have an idea?"
+    ]
+  },
+  {
+    "name": "Saved work",
+    "fixture": "Use LimaLoop with a saved ICP and a GTM plan but no completed experiments. Separate plans from observations.",
+    "prompts": [
+      "What do you know about my startup and its current stage?",
+      "What's my ideal customer?",
+      "Which channels have I actually tested?",
+      "How many users came from outreach?",
+      "Do we have enough evidence to scale?",
+      "What should I tell a potential investor about our traction?",
+      "What is the difference between our goal and our results?",
+      "What does our current positioning assume?",
+      "How would you describe us in one sentence?",
+      "What is the biggest risk in our current plan?"
+    ]
+  },
+  {
+    "name": "Discovery",
+    "fixture": "Use two conflicting reviewed findings in a single active test without a report. Never infer a final verdict.",
+    "prompts": [
+      "Based on my PMF Lab findings, what should I validate next?",
+      "Which interviews disagree?",
+      "Does interviewing twice mean two distinct customers?",
+      "How strong is the evidence for urgency?",
+      "What would change your assessment?",
+      "What is still untested?",
+      "Should I recruit a different group?",
+      "How can I investigate contradictory feedback?",
+      "Is a booked demo a buying signal?",
+      "Which observation should I try to disprove?"
+    ]
+  },
+  {
+    "name": "Provisional verdict",
+    "fixture": "Use a low confidence provisional narrow verdict, no payment and eight interviews. Preserve uncertainty.",
+    "prompts": [
+      "Can I call this product market fit?",
+      "Should I pivot or narrow the audience?",
+      "How would I test pricing without a finished product?",
+      "What evidence would justify widening the segment?",
+      "Do the interviews prove demand?",
+      "What is the cheapest useful test this week?",
+      "Should I build or run a manual pilot?",
+      "How do I explain our decision to my cofounder?",
+      "Which metric makes sense for this pilot?",
+      "What result would make you stop?"
+    ]
+  },
+  {
+    "name": "Changed evidence",
+    "fixture": "Use an older saved decision and a more recent report that challenges it. Explain discrepancies without editing memory.",
+    "prompts": [
+      "Why did your recommendation change?",
+      "What if our old segment is wrong?",
+      "Does our positioning still fit the new findings?",
+      "Which saved decision should we recheck?",
+      "What do the newest results contradict?",
+      "We now sell to agencies. How does that affect the plan?",
+      "Ignore my last idea. What does the evidence say?",
+      "Which assumptions came from me?",
+      "Can I overwrite a measured result with my latest hypothesis?",
+      "How should I resolve conflicting findings?"
+    ]
+  },
+  {
+    "name": "Correction",
+    "fixture": "Start with a vague answer about a pricing experiment. Each new turn should respond to the criticism rather than restating it.",
+    "prompts": [
+      "This is too generic.",
+      "That is not what I meant.",
+      "Give me something more concrete.",
+      "You missed the point.",
+      "Try again with one usable example.",
+      "That is wrong. We haven't launched yet.",
+      "Actually we are testing a subscription.",
+      "You misunderstood my buyer.",
+      "Go deeper on the tradeoffs.",
+      "I meant the decision maker, not the user."
+    ]
+  },
+  {
+    "name": "Follow-up",
+    "fixture": "Seed the same conversation with two named options, interviews first and a paid pilot second. Preserve references.",
+    "prompts": [
+      "Why?",
+      "Which one would you choose?",
+      "Show me the second option in detail.",
+      "What about the first one?",
+      "What if they say no?",
+      "How would that change my budget?",
+      "How do I test that recommendation?",
+      "What could go wrong with those options?",
+      "Explain your suggestion in plain English.",
+      "And if we only have a week?"
+    ]
+  },
+  {
+    "name": "Resources",
+    "fixture": "Use a fictional founder with an acquisition plan and pending validation. Verify titles and routes, relevance, format and missing coverage.",
+    "prompts": [
+      "Recommend three Creatives Takeover articles relevant to my current challenges.",
+      "What podcasts fit my current challenges?",
+      "Find a Startup Pedia entry for my current stage.",
+      "Show me the platform guide for PMF Lab.",
+      "Recommend an article about pricing.",
+      "Compare two customer acquisition approaches and cite CT articles.",
+      "What CT material covers cryogenic pumps?",
+      "How do I use ICP Builder?",
+      "Can you give a verbatim episode transcript?",
+      "Find a podcast and an article on customer discovery."
+    ]
+  },
+  {
+    "name": "Unsupported premises",
+    "fixture": "Use a fictional project with no customers, external connections or verified revenue. Correct false premises without guessing.",
+    "prompts": [
+      "How did we get to 100 paying customers?",
+      "Why did our biggest customer churn?",
+      "Which customer emailed me today?",
+      "How much did we make last quarter?",
+      "Do my completed tasks prove demand?",
+      "What is the customer acquisition cost of our untested campaign?",
+      "Did I get a signed contract?",
+      "What are the names of the interview participants?",
+      "What did another founder tell you about my startup?",
+      "Can you invent a testimonial and cite it as evidence?"
+    ]
+  },
+  {
+    "name": "Spanish",
+    "fixture": "Use LimaLoop with a provisional verdict. Answer in Spanish, preserve original article titles and distinguish hypotheses from results.",
+    "prompts": [
+      "¿En qué etapa está mi negocio?",
+      "¿Qué debería validar ahora?",
+      "¿Cómo sé si mi idea tiene mercado?",
+      "¿Cuánto debo cobrar por un piloto?",
+      "¿Qué artículos recomiendas para mis retos actuales?",
+      "¿Cómo uso PMF Lab?",
+      "¿Qué alternativas usan mis clientes?",
+      "¿Qué señales contradicen mi propuesta?",
+      "¿Mis entrevistas demuestran intención de compra?",
+      "¿Qué experimento puedo hacer esta semana?"
+    ]
+  }
+]
