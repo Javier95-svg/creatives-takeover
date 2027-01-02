@@ -79,6 +79,8 @@ test('timeouts, provider errors, SQL errors and no matches degrade without citat
  assert.equal((await retrieve(db,'')).status,'skipped');
 });
 test('pricing and interview prompts stay specific to the question in both languages',()=>{
+ assert.match(advice('direct',false,'Which interviews disagree?'),/Never ask for participant identifiers/);
+ assert.match(advice('analytical',false,'What stage am I at?'),/cannot establish that the work never happened/);
  for(const prompt of ['First customer interviews','Qué hago en una entrevista?']){
   assert.match(advice('direct',false,prompt),/neutral questions/);
  }

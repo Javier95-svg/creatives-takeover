@@ -268,3 +268,18 @@ The two interview pairs used the same answer model throughout. The revised answe
 The pricing and PMF comparisons changed models. They demonstrate behavior under fallback and cannot isolate a retrieval effect. The PMF response recognized conflicting evidence and proposed a concrete interview task. The pricing example still needs care with unverified quantities. The customs control skipped retrieval and made no tariff claim. Its referral to the Contact card was generic.
 
 These samples leave open the broader quality review, private pilot and hosted performance checks.
+
+## Broader review checkpoint
+
+The first 29 of 100 fictional turns completed before Groq reported a daily limit. This run used the handler at 110d28c6 and generated 21 GPT OSS 120B answers and 8 GPT OSS 20B answers. The runner stopped before recording the thirtieth response. The following observations are qualitative and cannot establish a passing score.
+
+| Group | Recorded | Finding |
+| --- | --- | --- |
+| No project | 10 | One answer inferred that documents had never been imported. Another assumed the founder had no customer evidence. |
+| Saved work | 10 | Pulse separated a planned channel from recorded results. A stage summary incorrectly inferred that interviews and a launch had never happened. |
+| Discovery | 9 | The PMF answer identified conflicting findings and suggested three interviews. A follow-up requested a participant identifier when an anonymized summary would suffice. |
+| Remaining groups | 0 | No quality conclusion is available. |
+
+The subsequent changes distinguish unselected projects from empty records, limit conclusions to saved evidence and instruct Pulse to avoid requesting participant details. The 29 earlier answers cannot verify those changes. Recheck those scenarios on the final handler and run the 71 remaining cases before scoring. Verify all eight rubric dimensions and escalate any unsupported factual claim or privacy issue. Keep the private pilot off until review and approval.
+
+For local runs, PULSE_EVAL_INTERVAL_MS sets the minimum delay between turn starts. The evaluator retries incomplete responses at most twice when pacing is enabled. A named run can resume after an interruption. Use a new run name when changing the handler or fixture. Do not combine measurements from different revisions.
